@@ -2,6 +2,14 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.2.9] - 2026-11-05
+
+### Changed
+- Refactored the monolithic controller into `libraries/custom_update/`: a provider interface, a GitHub provider, a provider-agnostic manifest resolver and a ZIP package policy class. No behavior change; this prepares support for multiple update channels.
+- The controller now only handles input, orchestration and JSON responses; endpoints, POST parameters and JSON payloads are unchanged.
+- Added characterization tests (`tests/`, excluded from release ZIPs) comparing the new code against the legacy implementation output.
+- Added no-op migration file `029` to match module version `0.2.9`.
+
 ## [0.2.8] - 2026-10-28
 
 ### Changed

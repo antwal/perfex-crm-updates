@@ -1,0 +1,470 @@
+{
+    "scenarios": {
+        "core_manifest_asset_name": {
+            "resolution": {
+                "latest_version": 342,
+                "latest_version_display": "3.4.2",
+                "core_package": {
+                    "download_url": "https://github.com/o/r/releases/download/v3.4.2/perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+                    "name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+                    "from_version": 341,
+                    "to_version": 342
+                },
+                "module_package": [],
+                "package": {
+                    "download_url": "https://github.com/o/r/releases/download/v3.4.2/perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+                    "name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+                    "from_version": 341,
+                    "to_version": 342
+                },
+                "target": "core",
+                "update_available": true,
+                "dependency": [],
+                "manifest": {
+                    "latest_version": "3.4.2",
+                    "additional_data": "Note <b>x</b>\nline2",
+                    "packages": [
+                        {
+                            "from_version": "3.4.1",
+                            "to_version": "3.4.2",
+                            "asset_name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip"
+                        }
+                    ]
+                },
+                "module_latest_version": "0.2.7"
+            },
+            "html": "<div class=\"alert alert-info\"><p class=\"bold mbot10\">GitHub repository: o/r</p><p class=\"mbot5\"><strong>Current core version:</strong> 3.4.1</p><p class=\"mbot5\"><strong>Current custom_update version:</strong> 0.2.7</p><p class=\"mbot5\"><strong>Latest custom_update version:</strong> 0.2.7</p><ul class=\"mbot0\"><li><a href=\"https://github.com/o/r/releases/tag/v3.4.2\" target=\"_blank\" rel=\"noopener noreferrer\">Release v3.4.2 (v3.4.2)</a></li></ul></div><div class=\"alert alert-success mtop10\"><strong>Compatible core package:</strong> perfex-crm-update-from-3.4.1-to-3.4.2.zip</div><div class=\"alert alert-info mtop10\">Note &lt;b&gt;x&lt;/b&gt;<br />\nline2</div>"
+        },
+        "module_only_manifest": {
+            "resolution": {
+                "latest_version": 342,
+                "latest_version_display": "3.4.2 / module 0.2.8",
+                "core_package": [],
+                "module_package": {
+                    "download_url": "https://github.com/o/r/releases/download/v3.4.2/custom_update-0.2.8.zip",
+                    "name": "custom_update-0.2.8.zip",
+                    "from_version": 27,
+                    "to_version": 28,
+                    "from_version_display": "0.2.7",
+                    "to_version_display": "0.2.8"
+                },
+                "package": {
+                    "download_url": "https://github.com/o/r/releases/download/v3.4.2/custom_update-0.2.8.zip",
+                    "name": "custom_update-0.2.8.zip",
+                    "from_version": 27,
+                    "to_version": 28,
+                    "from_version_display": "0.2.7",
+                    "to_version_display": "0.2.8"
+                },
+                "target": "module",
+                "update_available": true,
+                "dependency": [],
+                "manifest": {
+                    "latest_version": "3.4.2",
+                    "module_latest_version": "0.2.8",
+                    "module_packages": [
+                        {
+                            "from_version": "0.2.7",
+                            "to_version": "0.2.8",
+                            "asset_name": "custom_update-0.2.8.zip"
+                        }
+                    ]
+                },
+                "module_latest_version": "0.2.8"
+            },
+            "html": "<div class=\"alert alert-info\"><p class=\"bold mbot10\">GitHub repository: o/r</p><p class=\"mbot5\"><strong>Current core version:</strong> 3.4.2</p><p class=\"mbot5\"><strong>Current custom_update version:</strong> 0.2.7</p><p class=\"mbot5\"><strong>Latest custom_update version:</strong> 0.2.8</p><ul class=\"mbot0\"><li><a href=\"https://github.com/o/r/releases/tag/v3.4.2\" target=\"_blank\" rel=\"noopener noreferrer\">Release v3.4.2 (v3.4.2)</a></li></ul></div><div class=\"alert alert-success mtop10\"><strong>Compatible custom_update module package:</strong> custom_update-0.2.8.zip</div>"
+        },
+        "module_package_direct_url": {
+            "resolution": {
+                "latest_version": 342,
+                "latest_version_display": "3.4.2 / module 0.2.8",
+                "core_package": [],
+                "module_package": {
+                    "download_url": "https://example.com/m/custom_update-0.2.8.zip",
+                    "name": "custom_update-0.2.8.zip",
+                    "from_version": 27,
+                    "to_version": 28,
+                    "from_version_display": "0.2.7",
+                    "to_version_display": "0.2.8"
+                },
+                "package": {
+                    "download_url": "https://example.com/m/custom_update-0.2.8.zip",
+                    "name": "custom_update-0.2.8.zip",
+                    "from_version": 27,
+                    "to_version": 28,
+                    "from_version_display": "0.2.7",
+                    "to_version_display": "0.2.8"
+                },
+                "target": "module",
+                "update_available": true,
+                "dependency": [],
+                "manifest": {
+                    "module_package": {
+                        "from_version": "0.2.7",
+                        "to_version": "0.2.8",
+                        "url": "https://example.com/m/custom_update-0.2.8.zip"
+                    }
+                },
+                "module_latest_version": "0.2.8"
+            },
+            "html": "<div class=\"alert alert-info\"><p class=\"bold mbot10\">GitHub repository: o/r</p><p class=\"mbot5\"><strong>Current core version:</strong> 3.4.2</p><p class=\"mbot5\"><strong>Current custom_update version:</strong> 0.2.7</p><p class=\"mbot5\"><strong>Latest custom_update version:</strong> 0.2.8</p><ul class=\"mbot0\"></ul></div><div class=\"alert alert-success mtop10\"><strong>Compatible custom_update module package:</strong> custom_update-0.2.8.zip</div>"
+        },
+        "core_assets_no_manifest": {
+            "resolution": {
+                "latest_version": 342,
+                "latest_version_display": "3.4.2",
+                "core_package": {
+                    "download_url": "https://github.com/o/r/releases/download/v3.4.2/perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+                    "name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+                    "from_version": 341,
+                    "to_version": 342
+                },
+                "module_package": [],
+                "package": {
+                    "download_url": "https://github.com/o/r/releases/download/v3.4.2/perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+                    "name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+                    "from_version": 341,
+                    "to_version": 342
+                },
+                "target": "core",
+                "update_available": true,
+                "dependency": [],
+                "manifest": [],
+                "module_latest_version": "0.2.8"
+            },
+            "html": "<div class=\"alert alert-info\"><p class=\"bold mbot10\">GitHub repository: o/r</p><p class=\"mbot5\"><strong>Current core version:</strong> 3.4.1</p><p class=\"mbot5\"><strong>Current custom_update version:</strong> 0.2.8</p><p class=\"mbot5\"><strong>Latest custom_update version:</strong> 0.2.8</p><ul class=\"mbot0\"><li><a href=\"https://github.com/o/r/releases/tag/v3.4.2\" target=\"_blank\" rel=\"noopener noreferrer\">Release v3.4.2 (v3.4.2)</a></li></ul></div><div class=\"alert alert-success mtop10\"><strong>Compatible core package:</strong> perfex-crm-update-from-3.4.1-to-3.4.2.zip</div>"
+        },
+        "core_history_fallback": {
+            "resolution": {
+                "latest_version": 343,
+                "latest_version_display": "3.4.3",
+                "core_package": {
+                    "download_url": "https://github.com/o/r/releases/download/v3.4.2/perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+                    "name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+                    "from_version": 341,
+                    "to_version": 342
+                },
+                "module_package": [],
+                "package": {
+                    "download_url": "https://github.com/o/r/releases/download/v3.4.2/perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+                    "name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+                    "from_version": 341,
+                    "to_version": 342
+                },
+                "target": "core",
+                "update_available": true,
+                "dependency": [],
+                "manifest": [],
+                "module_latest_version": "0.2.8"
+            },
+            "html": "<div class=\"alert alert-info\"><p class=\"bold mbot10\">GitHub repository: o/r</p><p class=\"mbot5\"><strong>Current core version:</strong> 3.4.1</p><p class=\"mbot5\"><strong>Current custom_update version:</strong> 0.2.8</p><p class=\"mbot5\"><strong>Latest custom_update version:</strong> 0.2.8</p><ul class=\"mbot0\"><li><a href=\"https://github.com/o/r/releases/tag/v3.4.3\" target=\"_blank\" rel=\"noopener noreferrer\">Release v3.4.3 (v3.4.3)</a></li><li><a href=\"https://github.com/o/r/releases/tag/v3.4.2\" target=\"_blank\" rel=\"noopener noreferrer\">Release v3.4.2 (v3.4.2)</a></li></ul></div><div class=\"alert alert-success mtop10\"><strong>Compatible core package:</strong> perfex-crm-update-from-3.4.1-to-3.4.2.zip</div>"
+        },
+        "depends_on_url": {
+            "resolution": {
+                "latest_version": 343,
+                "latest_version_display": "3.4.3",
+                "core_package": {
+                    "download_url": "https://example.com/p/perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+                    "name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+                    "from_version": 341,
+                    "to_version": 342
+                },
+                "module_package": [],
+                "package": {
+                    "download_url": "https://example.com/p/perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+                    "name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+                    "from_version": 341,
+                    "to_version": 342
+                },
+                "target": "core",
+                "update_available": true,
+                "dependency": {
+                    "version": "3.4.2",
+                    "url": "https://example.com/p/perfex-crm-update-from-3.4.1-to-3.4.2.zip"
+                },
+                "manifest": {
+                    "latest_version": "3.4.3",
+                    "depends_on": {
+                        "version": "3.4.2",
+                        "url": "https://example.com/p/perfex-crm-update-from-3.4.1-to-3.4.2.zip"
+                    }
+                },
+                "module_latest_version": "0.2.8"
+            },
+            "html": "<div class=\"alert alert-info\"><p class=\"bold mbot10\">GitHub repository: o/r</p><p class=\"mbot5\"><strong>Current core version:</strong> 3.4.1</p><p class=\"mbot5\"><strong>Current custom_update version:</strong> 0.2.8</p><p class=\"mbot5\"><strong>Latest custom_update version:</strong> 0.2.8</p><ul class=\"mbot0\"></ul></div><div class=\"alert alert-success mtop10\"><strong>Compatible core package:</strong> perfex-crm-update-from-3.4.1-to-3.4.2.zip</div>"
+        },
+        "depends_on_release_tag": {
+            "resolution": {
+                "latest_version": 343,
+                "latest_version_display": "3.4.3",
+                "core_package": {
+                    "download_url": "https://github.com/o/r/releases/download/v3.4.2/perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+                    "name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+                    "from_version": 341,
+                    "to_version": 342
+                },
+                "module_package": [],
+                "package": {
+                    "download_url": "https://github.com/o/r/releases/download/v3.4.2/perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+                    "name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+                    "from_version": 341,
+                    "to_version": 342
+                },
+                "target": "core",
+                "update_available": true,
+                "dependency": {
+                    "release_tag": "v3.4.2"
+                },
+                "manifest": {
+                    "latest_version": "3.4.3",
+                    "depends_on": {
+                        "release_tag": "v3.4.2"
+                    }
+                },
+                "module_latest_version": "0.2.8"
+            },
+            "html": "<div class=\"alert alert-info\"><p class=\"bold mbot10\">GitHub repository: o/r</p><p class=\"mbot5\"><strong>Current core version:</strong> 3.4.1</p><p class=\"mbot5\"><strong>Current custom_update version:</strong> 0.2.8</p><p class=\"mbot5\"><strong>Latest custom_update version:</strong> 0.2.8</p><ul class=\"mbot0\"></ul></div><div class=\"alert alert-success mtop10\"><strong>Compatible core package:</strong> perfex-crm-update-from-3.4.1-to-3.4.2.zip</div>"
+        },
+        "depends_on_scalar_history": {
+            "resolution": {
+                "latest_version": 343,
+                "latest_version_display": "3.4.3",
+                "core_package": {
+                    "download_url": "https://github.com/o/r/releases/download/v3.4.2/perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+                    "name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+                    "from_version": 341,
+                    "to_version": 342
+                },
+                "module_package": [],
+                "package": {
+                    "download_url": "https://github.com/o/r/releases/download/v3.4.2/perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+                    "name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+                    "from_version": 341,
+                    "to_version": 342
+                },
+                "target": "core",
+                "update_available": true,
+                "dependency": {
+                    "version": 342
+                },
+                "manifest": {
+                    "latest_version": "3.4.3",
+                    "depends_on": "3.4.2"
+                },
+                "module_latest_version": "0.2.8"
+            },
+            "html": "<div class=\"alert alert-info\"><p class=\"bold mbot10\">GitHub repository: o/r</p><p class=\"mbot5\"><strong>Current core version:</strong> 3.4.1</p><p class=\"mbot5\"><strong>Current custom_update version:</strong> 0.2.8</p><p class=\"mbot5\"><strong>Latest custom_update version:</strong> 0.2.8</p><ul class=\"mbot0\"><li><a href=\"https://github.com/o/r/releases/tag/v3.4.2\" target=\"_blank\" rel=\"noopener noreferrer\">Release v3.4.2 (v3.4.2)</a></li></ul></div><div class=\"alert alert-success mtop10\"><strong>Compatible core package:</strong> perfex-crm-update-from-3.4.1-to-3.4.2.zip</div>"
+        },
+        "module_from_history_assets": {
+            "resolution": {
+                "latest_version": 342,
+                "latest_version_display": "3.4.2 / module 0.2.7",
+                "core_package": [],
+                "module_package": {
+                    "download_url": "https://github.com/o/r/releases/download/v3.4.2/custom_update-from-0.2.7-to-0.2.8.zip",
+                    "name": "custom_update-from-0.2.7-to-0.2.8.zip",
+                    "from_version": 27,
+                    "to_version": 28
+                },
+                "package": {
+                    "download_url": "https://github.com/o/r/releases/download/v3.4.2/custom_update-from-0.2.7-to-0.2.8.zip",
+                    "name": "custom_update-from-0.2.7-to-0.2.8.zip",
+                    "from_version": 27,
+                    "to_version": 28
+                },
+                "target": "module",
+                "update_available": true,
+                "dependency": [],
+                "manifest": [],
+                "module_latest_version": "0.2.7"
+            },
+            "html": "<div class=\"alert alert-info\"><p class=\"bold mbot10\">GitHub repository: o/r</p><p class=\"mbot5\"><strong>Current core version:</strong> 3.4.2</p><p class=\"mbot5\"><strong>Current custom_update version:</strong> 0.2.7</p><p class=\"mbot5\"><strong>Latest custom_update version:</strong> 0.2.7</p><ul class=\"mbot0\"><li><a href=\"https://github.com/o/r/releases/tag/v3.4.2\" target=\"_blank\" rel=\"noopener noreferrer\">Release v3.4.2 (v3.4.2)</a></li></ul></div><div class=\"alert alert-success mtop10\"><strong>Compatible custom_update module package:</strong> custom_update-from-0.2.7-to-0.2.8.zip</div>"
+        },
+        "module_from_latest_assets": {
+            "resolution": {
+                "latest_version": 342,
+                "latest_version_display": "3.4.2 / module 0.2.7",
+                "core_package": [],
+                "module_package": {
+                    "download_url": "https://github.com/o/r/releases/download/v3.4.2/custom_update-from-0.2.7-to-0.2.8.zip",
+                    "name": "custom_update-from-0.2.7-to-0.2.8.zip",
+                    "from_version": 27,
+                    "to_version": 28
+                },
+                "package": {
+                    "download_url": "https://github.com/o/r/releases/download/v3.4.2/custom_update-from-0.2.7-to-0.2.8.zip",
+                    "name": "custom_update-from-0.2.7-to-0.2.8.zip",
+                    "from_version": 27,
+                    "to_version": 28
+                },
+                "target": "module",
+                "update_available": true,
+                "dependency": [],
+                "manifest": [],
+                "module_latest_version": "0.2.7"
+            },
+            "html": "<div class=\"alert alert-info\"><p class=\"bold mbot10\">GitHub repository: o/r</p><p class=\"mbot5\"><strong>Current core version:</strong> 3.4.2</p><p class=\"mbot5\"><strong>Current custom_update version:</strong> 0.2.7</p><p class=\"mbot5\"><strong>Latest custom_update version:</strong> 0.2.7</p><ul class=\"mbot0\"></ul></div><div class=\"alert alert-success mtop10\"><strong>Compatible custom_update module package:</strong> custom_update-from-0.2.7-to-0.2.8.zip</div>"
+        },
+        "everything_up_to_date": {
+            "resolution": {
+                "latest_version": 342,
+                "latest_version_display": "3.4.2",
+                "core_package": [],
+                "module_package": [],
+                "package": [],
+                "target": "none",
+                "update_available": false,
+                "dependency": [],
+                "manifest": {
+                    "latest_version": "3.4.2",
+                    "module_latest_version": "0.2.8"
+                },
+                "module_latest_version": "0.2.8"
+            },
+            "html": "<div class=\"alert alert-info\"><p class=\"bold mbot10\">GitHub repository: o/r</p><p class=\"mbot5\"><strong>Current core version:</strong> 3.4.2</p><p class=\"mbot5\"><strong>Current custom_update version:</strong> 0.2.8</p><p class=\"mbot5\"><strong>Latest custom_update version:</strong> 0.2.8</p><ul class=\"mbot0\"><li><a href=\"https://github.com/o/r/releases/tag/v3.4.2\" target=\"_blank\" rel=\"noopener noreferrer\">Release v3.4.2 (v3.4.2)</a></li></ul></div>"
+        },
+        "update_but_no_package": {
+            "resolution": {
+                "latest_version": 342,
+                "latest_version_display": "3.4.2",
+                "core_package": [],
+                "module_package": [],
+                "package": [],
+                "target": "none",
+                "update_available": true,
+                "dependency": [],
+                "manifest": [],
+                "module_latest_version": "0.2.8"
+            },
+            "html": "<div class=\"alert alert-info\"><p class=\"bold mbot10\">GitHub repository: o/r</p><p class=\"mbot5\"><strong>Current core version:</strong> 3.4.0</p><p class=\"mbot5\"><strong>Current custom_update version:</strong> 0.2.8</p><p class=\"mbot5\"><strong>Latest custom_update version:</strong> 0.2.8</p><ul class=\"mbot0\"><li><a href=\"https://github.com/o/r/releases/tag/v3.4.2\" target=\"_blank\" rel=\"noopener noreferrer\">Release v3.4.2 (v3.4.2)</a></li></ul></div><div class=\"alert alert-warning mtop10\">A newer release exists, but no compatible package was found for your current version. </div>"
+        },
+        "unparsable_version": {
+            "error": "Unable to determine latest version from GitHub release data."
+        },
+        "invalid_manifest_json": {
+            "error": "Release manifest exists but is not valid JSON."
+        },
+        "latest_release_missing": {
+            "error": "GitHub API returned HTTP 404 for https://api.github.com/repos/o/r/releases/latest"
+        },
+        "invalid_latest_payload": {
+            "error": "Invalid GitHub latest release response."
+        },
+        "null_module_version": {
+            "resolution": {
+                "latest_version": 342,
+                "latest_version_display": "3.4.2",
+                "core_package": {
+                    "download_url": "https://github.com/o/r/releases/download/v3.4.2/perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+                    "name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+                    "from_version": 341,
+                    "to_version": 342
+                },
+                "module_package": [],
+                "package": {
+                    "download_url": "https://github.com/o/r/releases/download/v3.4.2/perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+                    "name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+                    "from_version": 341,
+                    "to_version": 342
+                },
+                "target": "core",
+                "update_available": true,
+                "dependency": [],
+                "manifest": [],
+                "module_latest_version": ""
+            },
+            "html": "<div class=\"alert alert-info\"><p class=\"bold mbot10\">GitHub repository: o/r</p><p class=\"mbot5\"><strong>Current core version:</strong> 3.4.1</p><ul class=\"mbot0\"></ul></div><div class=\"alert alert-success mtop10\"><strong>Compatible core package:</strong> perfex-crm-update-from-3.4.1-to-3.4.2.zip</div>"
+        }
+    },
+    "paths": {
+        "pipe.php": {
+            "valid": true,
+            "allowed": true
+        },
+        "application": {
+            "valid": true,
+            "allowed": true
+        },
+        "assets": {
+            "valid": true,
+            "allowed": true
+        },
+        "system": {
+            "valid": true,
+            "allowed": true
+        },
+        "modules": {
+            "valid": true,
+            "allowed": true
+        },
+        "application/config/migration.php": {
+            "valid": true,
+            "allowed": true
+        },
+        "assets/js/app.js": {
+            "valid": true,
+            "allowed": true
+        },
+        "system/core/CodeIgniter.php": {
+            "valid": true,
+            "allowed": true
+        },
+        "modules/custom_update": {
+            "valid": true,
+            "allowed": true
+        },
+        "modules/custom_update/libraries/x.php": {
+            "valid": true,
+            "allowed": true
+        },
+        "modules/surveys/surveys.php": {
+            "valid": true,
+            "allowed": true
+        },
+        "modules/other/other.php": {
+            "valid": true,
+            "allowed": false
+        },
+        "modules/": {
+            "valid": true,
+            "allowed": false
+        },
+        "index.php": {
+            "valid": true,
+            "allowed": false
+        },
+        "uploads/shell.php": {
+            "valid": true,
+            "allowed": false
+        },
+        "/etc/passwd": {
+            "valid": false,
+            "allowed": false
+        },
+        "C:/x.php": {
+            "valid": false,
+            "allowed": false
+        },
+        "../evil.php": {
+            "valid": false,
+            "allowed": false
+        },
+        "application/../../evil.php": {
+            "valid": false,
+            "allowed": true
+        },
+        "application\\x.php": {
+            "valid": true,
+            "allowed": false
+        }
+    },
+    "zips": {
+        "valid_core": "ok",
+        "valid_module": "ok",
+        "disallowed_root": "Disallowed path found in ZIP: uploads/shell.php. Allowed roots are application/, assets/, system/, pipe.php, default core modules, and modules/custom_update only.",
+        "disallowed_mod": "Disallowed path found in ZIP: modules/other/o.php. Allowed roots are application/, assets/, system/, pipe.php, default core modules, and modules/custom_update only.",
+        "only_junk": "ZIP does not contain any allowed core files.",
+        "traversal": "Invalid path found in ZIP: application/../../x.php",
+        "empty_dirs": "ok"
+    }
+}
