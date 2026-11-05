@@ -5,7 +5,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
 /*
 Module Name: Custom Update Channel
 Description: Adds a custom update channel and ZIP upload to the core system update page.
-Version: 0.2.7
+Version: 0.2.8
 Requires at least: 3.4.*
 */
 

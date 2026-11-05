@@ -2,6 +2,14 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.2.8] - 2026-10-28
+
+### Changed
+- Added dynamic release tooling for core/module packaging and release uploads in `scripts/`.
+- Added manifest support for module-specific package metadata (`module_latest_version`, `module_package` / `module_packages`).
+- Extended remote resolver to detect and apply compatible `custom_update` module packages from GitHub releases in addition to core packages.
+- Added no-op migration file `028` to match module version `0.2.8`.
+
 ## [0.2.7] - 2026-10-26
 
 ### Changed
