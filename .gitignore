@@ -12,3 +12,6 @@
 
 # Local Copilot notes for this workspace
 /.github/*.md
+
+# Local fake update servers for module testing
+/server/
