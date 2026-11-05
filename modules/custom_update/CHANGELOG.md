@@ -2,6 +2,15 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.4.0] - 2026-11-05
+
+### Added
+- Channel type **Private server (public access)**: HTTPS base URL serving `update-manifest.json` and package ZIPs.
+- Channel type **Private server (purchase code)**: same as above with `Authorization: Bearer <purchase code>` and `X-Site-Url` headers; the code is stored encrypted and never returned to the browser (blank on edit keeps the current code).
+- Download URLs from these servers must be `https` on the configured host; redirects are limited to `https` and credentials are not forwarded to other hosts.
+- Unit tests for the HTTP provider and the extended channel factory.
+- Added no-op migration file `040` to match module version `0.4.0`.
+
 ## [0.3.0] - 2026-11-12
 
 ### Added

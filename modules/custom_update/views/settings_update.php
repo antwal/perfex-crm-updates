@@ -112,7 +112,21 @@
                         <?php } ?>
                     </select>
                 </div>
-                <div class="row">
+                <div class="custom-update-fields custom-update-fields-http" style="display:none;">
+                    <div class="form-group">
+                        <label for="custom_update_channel_form_url"><?= _l('custom_update_channel_url'); ?></label>
+                        <input type="url" class="form-control" id="custom_update_channel_form_url" autocomplete="off" placeholder="https://updates.example.com/perfex">
+                        <p class="text-muted mtop5"><?= _l('custom_update_channel_url_help'); ?></p>
+                    </div>
+                </div>
+                <div class="custom-update-fields custom-update-fields-license" style="display:none;">
+                    <div class="form-group">
+                        <label for="custom_update_channel_form_code"><?= _l('custom_update_channel_purchase_code'); ?></label>
+                        <input type="password" class="form-control" id="custom_update_channel_form_code" autocomplete="new-password">
+                        <p class="text-muted mtop5" id="custom_update_channel_form_code_help"><?= _l('custom_update_channel_purchase_code_help'); ?></p>
+                    </div>
+                </div>
+                <div class="row custom-update-fields custom-update-fields-github">
                     <div class="col-md-6 form-group">
                         <label for="custom_update_channel_form_owner"><?= _l('custom_update_github_owner'); ?></label>
                         <input type="text" class="form-control" id="custom_update_channel_form_owner" autocomplete="off" placeholder="antwal">
@@ -234,6 +248,15 @@
             });
         }
 
+        function syncChannelFields() {
+            var type = $('#custom_update_channel_form_type').val();
+            $('.custom-update-fields').hide();
+            $('.custom-update-fields-' + (type === 'github' ? 'github' : 'http')).show();
+            $('.custom-update-fields-license').toggle(type === 'license');
+        }
+
+        $('#custom_update_channel_form_type').on('change', syncChannelFields);
+
         function rowId($el) {
             return $el.closest('tr').data('id');
         }
@@ -246,8 +269,11 @@
             $('#custom_update_channel_form_type').val($('#custom_update_channel_form_type option:first').val());
             $('#custom_update_channel_form_owner').val('');
             $('#custom_update_channel_form_repo').val('');
+            $('#custom_update_channel_form_url').val('');
+            $('#custom_update_channel_form_code').val('');
             $('#custom_update_channel_form_enabled').prop('checked', true);
             $('#custom_update_channel_form_messages').empty();
+            syncChannelFields();
             $modal.modal('show');
         });
 
@@ -260,8 +286,11 @@
             $('#custom_update_channel_form_type').val($row.attr('data-type'));
             $('#custom_update_channel_form_owner').val($row.attr('data-owner'));
             $('#custom_update_channel_form_repo').val($row.attr('data-repo'));
+            $('#custom_update_channel_form_url').val($row.attr('data-url'));
+            $('#custom_update_channel_form_code').val('');
             $('#custom_update_channel_form_enabled').prop('checked', String($row.attr('data-enabled')) === '1');
             $('#custom_update_channel_form_messages').empty();
+            syncChannelFields();
             $modal.modal('show');
         });
 
@@ -273,6 +302,8 @@
                 type: $('#custom_update_channel_form_type').val(),
                 owner: $('#custom_update_channel_form_owner').val(),
                 repo: $('#custom_update_channel_form_repo').val(),
+                url: $('#custom_update_channel_form_url').val(),
+                purchase_code: $('#custom_update_channel_form_code').val(),
                 enabled: $('#custom_update_channel_form_enabled').is(':checked') ? 1 : 0
             };
 

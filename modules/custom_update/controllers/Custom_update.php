@@ -26,18 +26,27 @@ class Custom_update extends AdminController
         $this->ensureCanManageSettings();
 
         try {
-            $id   = (int) $this->input->post('id');
-            $data = Custom_update_channel_factory::normalizeInput([
-                'name'    => $this->input->post('name', false),
-                'type'    => $this->input->post('type', false),
-                'owner'   => $this->input->post('owner', false),
-                'repo'    => $this->input->post('repo', false),
-                'enabled' => $this->input->post('enabled', false),
-            ]);
+            $id       = (int) $this->input->post('id');
+            $existing = $id > 0 ? $this->custom_update_channels_model->get($id) : null;
 
-            if ($id > 0 && !$this->custom_update_channels_model->get($id)) {
+            if ($id > 0 && !$existing) {
                 throw new Exception('Update channel not found.');
             }
+
+            $existingConfig = [];
+            if ($existing && $existing['type'] === $this->input->post('type', false)) {
+                $existingConfig = $this->custom_update_channels_model->reveal($existing)['config'];
+            }
+
+            $data = Custom_update_channel_factory::normalizeInput([
+                'name'          => $this->input->post('name', false),
+                'type'          => $this->input->post('type', false),
+                'owner'         => $this->input->post('owner', false),
+                'repo'          => $this->input->post('repo', false),
+                'url'           => $this->input->post('url', false),
+                'purchase_code' => $this->input->post('purchase_code', false),
+                'enabled'       => $this->input->post('enabled', false),
+            ], $existingConfig);
 
             if ($id === 0 && count($this->custom_update_channels_model->get_all()) >= self::MAX_CHANNELS) {
                 throw new Exception('Maximum number of update channels reached (' . self::MAX_CHANNELS . ').');
@@ -285,8 +294,9 @@ class Custom_update extends AdminController
         }
 
         $provider = Custom_update_channel_factory::createProvider(
-            $channel,
-            'Perfex-Custom-Update/' . $this->current_db_version . ' (' . site_url() . ')'
+            $this->custom_update_channels_model->reveal($channel),
+            'Perfex-Custom-Update/' . $this->current_db_version . ' (' . site_url() . ')',
+            site_url()
         );
 
         return [$channel, $provider];

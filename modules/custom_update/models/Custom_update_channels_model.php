@@ -23,6 +23,43 @@ class Custom_update_channels_model extends App_Model
         return Custom_update_schema::channelsTable();
     }
 
+    /**
+     * Return the channel with its secrets decrypted (only for building providers / merging edits).
+     */
+    public function reveal(array $channel)
+    {
+        $config = Custom_update_channel_factory::decodeConfig($channel['config']);
+
+        if (isset($config['purchase_code'])) {
+            $plain = $this->encryption->decrypt(base64_decode((string) $config['purchase_code'], true) ?: '');
+
+            if ($plain === false || $plain === '') {
+                throw new Exception('Unable to decrypt the stored purchase code. Please re-enter it.');
+            }
+
+            $config['purchase_code'] = $plain;
+        }
+
+        $channel['config'] = $config;
+
+        return $channel;
+    }
+
+    private function protectConfig(array $config)
+    {
+        if (isset($config['purchase_code'])) {
+            $encrypted = $this->encryption->encrypt((string) $config['purchase_code']);
+
+            if ($encrypted === false) {
+                throw new Exception('Unable to encrypt the purchase code.');
+            }
+
+            $config['purchase_code'] = base64_encode($encrypted);
+        }
+
+        return $config;
+    }
+
     public function get_all()
     {
         return $this->db
@@ -62,7 +99,7 @@ class Custom_update_channels_model extends App_Model
         $row = [
             'name'    => $data['name'],
             'type'    => $data['type'],
-            'config'  => json_encode($data['config']),
+            'config'  => json_encode($this->protectConfig($data['config'])),
             'enabled' => (int) $data['enabled'],
         ];
 

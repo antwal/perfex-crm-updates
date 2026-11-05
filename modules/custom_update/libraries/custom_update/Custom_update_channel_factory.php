@@ -8,6 +8,8 @@ defined('BASEPATH') or exit('No direct script access allowed');
 class Custom_update_channel_factory
 {
     public const TYPE_GITHUB = 'github';
+    public const TYPE_HTTP   = 'http';
+    public const TYPE_LICENSE = 'license';
 
     public const MAX_NAME_LENGTH = 100;
 
@@ -17,7 +19,9 @@ class Custom_update_channel_factory
     public static function types()
     {
         return [
-            self::TYPE_GITHUB => 'custom_update_channel_type_github',
+            self::TYPE_GITHUB  => 'custom_update_channel_type_github',
+            self::TYPE_HTTP    => 'custom_update_channel_type_http',
+            self::TYPE_LICENSE => 'custom_update_channel_type_license',
         ];
     }
 
@@ -26,7 +30,7 @@ class Custom_update_channel_factory
      *
      * @return array{name:string,type:string,config:array,enabled:int}
      */
-    public static function normalizeInput(array $input)
+    public static function normalizeInput(array $input, array $existingConfig = [])
     {
         $name = trim((string) ($input['name'] ?? ''));
         $type = trim((string) ($input['type'] ?? self::TYPE_GITHUB));
@@ -51,12 +55,12 @@ class Custom_update_channel_factory
         return [
             'name'    => $name,
             'type'    => $type,
-            'config'  => self::normalizeConfig($type, $input),
+            'config'  => self::normalizeConfig($type, $input, $existingConfig),
             'enabled' => $enabled,
         ];
     }
 
-    private static function normalizeConfig($type, array $input)
+    private static function normalizeConfig($type, array $input, array $existingConfig = [])
     {
         if ($type === self::TYPE_GITHUB) {
             $owner = trim((string) ($input['owner'] ?? ''));
@@ -65,6 +69,23 @@ class Custom_update_channel_factory
             Custom_update_github_provider::validateRepositoryInput($owner, $repo);
 
             return ['owner' => $owner, 'repo' => $repo];
+        }
+
+        if ($type === self::TYPE_HTTP || $type === self::TYPE_LICENSE) {
+            $config = ['url' => Custom_update_http_provider::validateBaseUrl($input['url'] ?? '')];
+
+            if ($type === self::TYPE_LICENSE) {
+                $code = trim((string) ($input['purchase_code'] ?? ''));
+
+                // A blank code on edit keeps the stored one.
+                if ($code === '' && !empty($existingConfig['purchase_code'])) {
+                    $code = (string) $existingConfig['purchase_code'];
+                }
+
+                $config['purchase_code'] = Custom_update_http_provider::validatePurchaseCode($code);
+            }
+
+            return $config;
         }
 
         throw new Exception('Unsupported channel type.');
@@ -92,6 +113,10 @@ class Custom_update_channel_factory
             return trim(($config['owner'] ?? '') . '/' . ($config['repo'] ?? ''), '/');
         }
 
+        if ($type === self::TYPE_HTTP || $type === self::TYPE_LICENSE) {
+            return (string) ($config['url'] ?? '');
+        }
+
         return '';
     }
 
@@ -100,7 +125,7 @@ class Custom_update_channel_factory
      *
      * @return Custom_update_provider_interface
      */
-    public static function createProvider(array $channel, $userAgent = 'Perfex-Custom-Update')
+    public static function createProvider(array $channel, $userAgent = 'Perfex-Custom-Update', $siteUrl = '')
     {
         $type   = (string) ($channel['type'] ?? '');
         $config = self::decodeConfig($channel['config'] ?? []);
@@ -112,6 +137,16 @@ class Custom_update_channel_factory
             Custom_update_github_provider::validateRepositoryInput($owner, $repo);
 
             return new Custom_update_github_provider($owner, $repo, $userAgent);
+        }
+
+        if ($type === self::TYPE_HTTP || $type === self::TYPE_LICENSE) {
+            $code = null;
+
+            if ($type === self::TYPE_LICENSE) {
+                $code = Custom_update_http_provider::validatePurchaseCode($config['purchase_code'] ?? '');
+            }
+
+            return new Custom_update_http_provider($config['url'] ?? '', $code, $userAgent, null, $siteUrl);
         }
 
         throw new Exception('Unsupported channel type.');

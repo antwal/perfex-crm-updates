@@ -35,6 +35,7 @@ $total = count($custom_update_channels);
                 data-type="<?= html_escape($channel['type']); ?>"
                 data-owner="<?= html_escape($config['owner'] ?? ''); ?>"
                 data-repo="<?= html_escape($config['repo'] ?? ''); ?>"
+                data-url="<?= html_escape($config['url'] ?? ''); ?>"
                 data-enabled="<?= $enabled ? 1 : 0; ?>">
                 <td><?= html_escape($channel['name']); ?></td>
                 <td><?= html_escape(_l('custom_update_channel_type_' . $channel['type'])); ?></td>
