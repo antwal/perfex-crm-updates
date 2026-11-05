@@ -19,6 +19,7 @@ $total = count($custom_update_channels);
                 <th><?= _l('custom_update_channel_type'); ?></th>
                 <th><?= _l('custom_update_channel_source'); ?></th>
                 <th><?= _l('custom_update_channel_status'); ?></th>
+                <th><?= _l('custom_update_channel_available'); ?></th>
                 <th><?= _l('custom_update_channel_last_check'); ?></th>
                 <th class="text-right"><?= _l('custom_update_channel_actions'); ?></th>
             </tr>
@@ -28,6 +29,8 @@ $total = count($custom_update_channels);
             $config  = Custom_update_channel_factory::decodeConfig($channel['config']);
             $enabled = (int) $channel['enabled'] === 1;
             $status  = $channel['last_status'];
+            $result  = $channel['last_result'] ? json_decode($channel['last_result'], true) : null;
+            $isUpdate = $enabled && $status === 'update_available' && is_array($result);
             ?>
             <tr class="custom-update-channel-row<?= $enabled ? '' : ' text-muted'; ?>"
                 data-id="<?= (int) $channel['id']; ?>"
@@ -52,8 +55,16 @@ $total = count($custom_update_channels);
                         <span class="label label-default"><?= _l('custom_update_channel_never'); ?></span>
                     <?php } ?>
                 </td>
+                <td>
+                    <?php if ($isUpdate) { ?>
+                        <strong><?= html_escape($result['package_label'] ?: ($result['latest_version_display'] ?? '')); ?></strong>
+                    <?php } else { ?>-<?php } ?>
+                </td>
                 <td><?= $channel['last_checked_at'] ? _dt($channel['last_checked_at']) : '-'; ?></td>
                 <td class="text-right">
+                    <?php if ($isUpdate) { ?>
+                        <a href="#" class="btn btn-success btn-xs custom-update-channel-select" title="<?= _l('custom_update_channel_select'); ?>"><i class="fa-solid fa-download"></i></a>
+                    <?php } ?>
                     <a href="#" class="btn btn-default btn-xs custom-update-channel-check<?= $enabled ? '' : ' disabled'; ?>" title="<?= _l('custom_update_check_updates'); ?>"><i class="fa-solid fa-rotate"></i></a>
                     <a href="#" class="btn btn-default btn-xs custom-update-channel-edit" title="<?= _l('custom_update_channel_edit'); ?>"><i class="fa-regular fa-pen-to-square"></i></a>
                     <a href="#" class="btn btn-default btn-xs custom-update-channel-move<?= $index === 0 ? ' disabled' : ''; ?>" data-direction="up" title="<?= _l('custom_update_channel_move_up'); ?>"><i class="fa-solid fa-arrow-up"></i></a>

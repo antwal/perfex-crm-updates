@@ -10,6 +10,9 @@ class Custom_update extends AdminController
 {
     private const MAX_CHANNELS = 25;
 
+    // Seconds a successful check stays valid for non-forced requests.
+    private const CHECK_CACHE_TTL = 900;
+
     public function __construct()
     {
         parent::__construct();
@@ -120,6 +123,19 @@ class Custom_update extends AdminController
 
             $currentVersion       = (int) $this->current_db_version;
             $currentModuleVersion = $this->getCurrentModuleVersion();
+
+            if (!$this->input->post('force')) {
+                $cached = Custom_update_check_cache::get($channel, $currentVersion, $currentModuleVersion, self::CHECK_CACHE_TTL);
+
+                if ($cached !== null) {
+                    return $this->jsonSuccess(array_merge($cached, [
+                        'channel_id'    => (int) $channel['id'],
+                        'channels_html' => $this->renderChannelsTable(),
+                        'cached'        => true,
+                    ]));
+                }
+            }
+
             $context              = $provider->fetchContext();
             $resolution           = (new Custom_update_resolver($provider))->resolve($context, $currentVersion, $currentModuleVersion);
 
@@ -131,11 +147,7 @@ class Custom_update extends AdminController
                 $status = 'up_to_date';
             }
 
-            $this->custom_update_channels_model->record_check($channel['id'], $status);
-
-            return $this->jsonSuccess([
-                'channel_id'             => (int) $channel['id'],
-                'channels_html'          => $this->renderChannelsTable(),
+            $result = [
                 'current_version'        => $currentVersion,
                 'current_module_version' => $currentModuleVersion,
                 'latest_version'         => $resolution['latest_version'],
@@ -145,7 +157,15 @@ class Custom_update extends AdminController
                 'package_label'          => $resolution['package']['name'] ?? '',
                 'update_target'          => $resolution['target'],
                 'additional_data'        => $provider->describe($context, $resolution, $currentVersion, $currentModuleVersion),
-            ]);
+            ];
+
+            $this->custom_update_channels_model->record_check($channel['id'], $status, null, Custom_update_check_cache::prepare($result));
+
+            return $this->jsonSuccess(array_merge($result, [
+                'channel_id'    => (int) $channel['id'],
+                'channels_html' => $this->renderChannelsTable(),
+                'cached'        => false,
+            ]));
         } catch (Exception $e) {
             if ($channel) {
                 $this->custom_update_channels_model->record_check($channel['id'], 'error', $e->getMessage());

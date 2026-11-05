@@ -161,13 +161,15 @@ class Custom_update_channels_model extends App_Model
     /**
      * @param string      $status  update_available|up_to_date|no_package|error
      * @param string|null $message Error detail
+     * @param array|null  $result  Cached check payload (null clears it)
      */
-    public function record_check($id, $status, $message = null)
+    public function record_check($id, $status, $message = null, $result = null)
     {
         $this->db->where('id', (int) $id)->update($this->table(), [
             'last_checked_at' => date('Y-m-d H:i:s'),
             'last_status'     => $status,
             'last_message'    => $message === null ? null : mb_substr((string) $message, 0, 255),
+            'last_result'     => $result === null ? null : json_encode($result),
         ]);
     }
 }

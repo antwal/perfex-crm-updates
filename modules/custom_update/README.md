@@ -32,3 +32,8 @@ Server contract (base URL such as `https://updates.example.com/perfex`):
 - A manifest package entry is resolved either from `asset_name` (downloaded from `<base>/<asset_name>`) or from an absolute `url`/`download_url`, which must be an `https` URL on the same host and port as the base URL.
 - Respond with HTTP `401`/`403` when the purchase code is not valid.
 - Only manifest-listed packages are used; there is no release-history scanning for these channels.
+
+## Aggregated Check and Cache
+
+- **Check all channels** queries every enabled channel sequentially and shows which ones offer an update; use the download button on a row to select its update, then apply it.
+- Successful results are cached per channel for 15 minutes. The cache is skipped when the installed core/module version changed, and the per-row check button always bypasses it. Applying an update always re-resolves the package from the channel.

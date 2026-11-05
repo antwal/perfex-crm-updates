@@ -23,6 +23,10 @@ class Custom_update_schema
         $table = self::channelsTable();
 
         if ($CI->db->table_exists($table)) {
+            if (!$CI->db->field_exists('last_result', $table)) {
+                $CI->db->query('ALTER TABLE `' . $table . '` ADD `last_result` TEXT NULL AFTER `last_message`');
+            }
+
             return false;
         }
 
@@ -36,6 +40,7 @@ class Custom_update_schema
             `last_checked_at` DATETIME NULL DEFAULT NULL,
             `last_status` VARCHAR(32) NULL DEFAULT NULL,
             `last_message` VARCHAR(255) NULL DEFAULT NULL,
+            `last_result` TEXT NULL,
             `created_at` DATETIME NOT NULL,
             PRIMARY KEY (`id`)
         ) ENGINE=InnoDB DEFAULT CHARSET=' . $CI->db->char_set . ';');

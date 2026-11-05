@@ -2,6 +2,15 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.5.0] - 2026-11-05
+
+### Added
+- **Check all channels** button: checks every enabled channel one request at a time and summarizes how many have updates.
+- Per-channel result cache (`last_result` column, 15 minute TTL): "Check all" and the new per-row select button reuse a fresh result instead of contacting the server again; the per-row check button always forces a fresh check.
+- The cache is ignored when the installed core or module version changed, and error results are never cached.
+- New "Available" column listing the package offered by each channel and a select button to prepare applying it.
+- Migration `050` adds the cache column to existing installations (also applied lazily on load).
+
 ## [0.4.0] - 2026-11-05
 
 ### Added

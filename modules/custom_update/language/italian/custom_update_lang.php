@@ -54,3 +54,7 @@ $lang['custom_update_channel_url'] = 'URL del server';
 $lang['custom_update_channel_url_help'] = 'URL base HTTPS che serve update-manifest.json e i pacchetti ZIP.';
 $lang['custom_update_channel_purchase_code'] = 'Codice di acquisto';
 $lang['custom_update_channel_purchase_code_help'] = 'Salvato cifrato e inviato solo a questo server. In modifica, lascia vuoto per mantenere il codice attuale.';
+$lang['custom_update_check_all'] = 'Verifica tutti i canali';
+$lang['custom_update_channel_available'] = 'Disponibile';
+$lang['custom_update_channel_select'] = 'Seleziona questo aggiornamento';
+$lang['custom_update_check_all_summary'] = 'Canali con aggiornamenti: %1 su %2 verificati, %3 con errori. Usa il pulsante di download su una riga per selezionarne l\'aggiornamento.';

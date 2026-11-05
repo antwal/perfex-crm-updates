@@ -54,6 +54,9 @@
                 <a href="#" class="btn btn-primary btn-sm" id="custom_update_channel_add_btn">
                     <i class="fa-solid fa-plus"></i> <?= _l('custom_update_channel_add'); ?>
                 </a>
+                <a href="#" class="btn btn-default btn-sm" id="custom_update_check_all_btn">
+                    <i class="fa-solid fa-rotate"></i> <?= _l('custom_update_check_all'); ?>
+                </a>
             </div>
             <div id="custom_update_channels_container">
                 <?php get_instance()->load->view('custom_update/channels_table', ['custom_update_channels' => $custom_update_channels]); ?>
@@ -355,6 +358,56 @@
             channelPost('move_channel', {id: rowId($(this)), direction: $(this).data('direction')});
         });
 
+        function applyCheckResponse(channelId, response) {
+            $('input[name="custom_update_channel_id"]').val(channelId);
+            $('input[name="custom_update_latest_version"]').val(response.latest_version);
+            $('input[name="custom_update_apply_available"]').val(response.apply_available ? '1' : '0');
+            var latestVersionDisplay = response.latest_version_display
+                ? response.latest_version_display
+                : formatVersion(response.latest_version);
+            $('#custom_update_latest_version_text').text(latestVersionDisplay);
+
+            if (response.update_available && response.apply_available) {
+                $('#custom_update_latest_version_box').removeClass('alert-info').addClass('alert-success');
+                $('#custom_update_remote_btn').removeClass('disabled');
+                var packageLabel = response.package_label ? ' (' + response.package_label + ')' : '';
+                showMessage('#custom_update_remote_messages', 'warning', '<?= e(_l('custom_update_msg_available')); ?>' + packageLabel);
+            } else if (response.update_available && !response.apply_available) {
+                $('#custom_update_remote_btn').addClass('disabled');
+                showMessage('#custom_update_remote_messages', 'warning', '<?= e(_l('custom_update_msg_dependency_required')); ?>');
+            } else {
+                $('#custom_update_remote_btn').addClass('disabled');
+                showMessage('#custom_update_remote_messages', 'success', '<?= e(_l('custom_update_msg_latest')); ?>');
+            }
+
+            renderRemoteAdditionalData(response.additional_data || '');
+        }
+
+        // force=true always contacts the channel; otherwise a fresh cached result is reused.
+        function checkChannel(channelId, force) {
+            selectedChannelId = channelId;
+            resetApplyState();
+
+            return $.post(admin_url + 'custom_update/check_update_info', {
+                channel_id: channelId,
+                force: force ? 1 : 0
+            }).done(function(response) {
+                replaceTable(response.channels_html);
+
+                if (!response.success) {
+                    showMessage('#custom_update_remote_messages', 'danger', response.message || 'Unable to check custom updates.');
+                    return;
+                }
+
+                applyCheckResponse(channelId, response);
+            }).fail(function(xhr) {
+                if (xhr.responseJSON && xhr.responseJSON.channels_html) {
+                    replaceTable(xhr.responseJSON.channels_html);
+                }
+                showMessage('#custom_update_remote_messages', 'danger', parseError(xhr, '<?= e(_l('custom_update_msg_check_failed')); ?>'));
+            });
+        }
+
         $container.on('click', '.custom-update-channel-check', function(e) {
             e.preventDefault();
 
@@ -364,50 +417,72 @@
                 return;
             }
 
-            var channelId = rowId($btn);
-            selectedChannelId = channelId;
-            resetApplyState();
             $btn.addClass('disabled');
-
-            $.post(admin_url + 'custom_update/check_update_info', {
-                channel_id: channelId
-            }).done(function(response) {
-                replaceTable(response.channels_html);
-
-                if (!response.success) {
-                    showMessage('#custom_update_remote_messages', 'danger', response.message || 'Unable to check custom updates.');
-                    return;
-                }
-
-                $('input[name="custom_update_channel_id"]').val(channelId);
-                $('input[name="custom_update_latest_version"]').val(response.latest_version);
-                $('input[name="custom_update_apply_available"]').val(response.apply_available ? '1' : '0');
-                var latestVersionDisplay = response.latest_version_display
-                    ? response.latest_version_display
-                    : formatVersion(response.latest_version);
-                $('#custom_update_latest_version_text').text(latestVersionDisplay);
-
-                if (response.update_available && response.apply_available) {
-                    $('#custom_update_latest_version_box').removeClass('alert-info').addClass('alert-success');
-                    $('#custom_update_remote_btn').removeClass('disabled');
-                    var packageLabel = response.package_label ? ' (' + response.package_label + ')' : '';
-                    showMessage('#custom_update_remote_messages', 'warning', '<?= e(_l('custom_update_msg_available')); ?>' + packageLabel);
-                } else if (response.update_available && !response.apply_available) {
-                    $('#custom_update_remote_btn').addClass('disabled');
-                    showMessage('#custom_update_remote_messages', 'warning', '<?= e(_l('custom_update_msg_dependency_required')); ?>');
-                } else {
-                    $('#custom_update_remote_btn').addClass('disabled');
-                    showMessage('#custom_update_remote_messages', 'success', '<?= e(_l('custom_update_msg_latest')); ?>');
-                }
-
-                renderRemoteAdditionalData(response.additional_data || '');
-            }).fail(function(xhr) {
-                if (xhr.responseJSON && xhr.responseJSON.channels_html) {
-                    replaceTable(xhr.responseJSON.channels_html);
-                }
-                showMessage('#custom_update_remote_messages', 'danger', parseError(xhr, '<?= e(_l('custom_update_msg_check_failed')); ?>'));
-            }).always(function() {
+            checkChannel(rowId($btn), true).always(function() {
                 $btn.removeClass('disabled');
+            });
+        });
+
+        $container.on('click', '.custom-update-channel-select', function(e) {
+            e.preventDefault();
+            checkChannel(rowId($(this)), false);
+        });
+
+        $('#custom_update_check_all_btn').on('click', function(e) {
+            e.preventDefault();
+
+            var $btn = $(this);
+
+            if ($btn.hasClass('disabled')) {
+                return;
+            }
+
+            var ids = $container.find('tr[data-enabled="1"]').map(function() {
+                return $(this).data('id');
+            }).get();
+
+            if (!ids.length) {
+                return;
+            }
+
+            $btn.addClass('disabled');
+            resetApplyState();
+            selectedChannelId = '';
+
+            var found = [];
+            var failed = 0;
+            var chain = $.Deferred().resolve();
+
+            // One request per channel, sequentially, so a slow server cannot hit the PHP time limit.
+            ids.forEach(function(id) {
+                chain = chain.then(function() {
+                    var d = $.Deferred();
+                    $.post(admin_url + 'custom_update/check_update_info', {channel_id: id, force: 0}).done(function(response) {
+                        replaceTable(response.channels_html);
+                        if (response.success && response.update_available && response.apply_available) {
+                            found.push(id);
+                        }
+                    }).fail(function(xhr) {
+                        failed++;
+                        if (xhr.responseJSON && xhr.responseJSON.channels_html) {
+                            replaceTable(xhr.responseJSON.channels_html);
+                        }
+                    }).always(function() {
+                        d.resolve();
+                    });
+
+                    return d.promise();
+                });
+            });
+
+            chain.always(function() {
+                $btn.removeClass('disabled');
+
+                var text = '<?= e(_l('custom_update_check_all_summary')); ?>'
+                    .replace('%1', found.length)
+                    .replace('%2', ids.length)
+                    .replace('%3', failed);
+                showMessage('#custom_update_remote_messages', found.length ? 'warning' : (failed ? 'danger' : 'success'), text);
             });
         });
 
