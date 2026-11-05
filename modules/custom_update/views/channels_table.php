@@ -1,0 +1,67 @@
+<?php defined('BASEPATH') or exit('No direct script access allowed');
+
+$statusClasses = [
+    'update_available' => 'warning',
+    'up_to_date'       => 'success',
+    'no_package'       => 'info',
+    'error'            => 'danger',
+];
+$total = count($custom_update_channels);
+?>
+<?php if ($total === 0) { ?>
+<div class="alert alert-warning"><?= _l('custom_update_channels_none'); ?></div>
+<?php return; } ?>
+<div class="table-responsive">
+    <table class="table table-condensed custom-update-channels-table">
+        <thead>
+            <tr>
+                <th><?= _l('custom_update_channel_name'); ?></th>
+                <th><?= _l('custom_update_channel_type'); ?></th>
+                <th><?= _l('custom_update_channel_source'); ?></th>
+                <th><?= _l('custom_update_channel_status'); ?></th>
+                <th><?= _l('custom_update_channel_last_check'); ?></th>
+                <th class="text-right"><?= _l('custom_update_channel_actions'); ?></th>
+            </tr>
+        </thead>
+        <tbody>
+        <?php foreach ($custom_update_channels as $index => $channel) {
+            $config  = Custom_update_channel_factory::decodeConfig($channel['config']);
+            $enabled = (int) $channel['enabled'] === 1;
+            $status  = $channel['last_status'];
+            ?>
+            <tr class="custom-update-channel-row<?= $enabled ? '' : ' text-muted'; ?>"
+                data-id="<?= (int) $channel['id']; ?>"
+                data-name="<?= html_escape($channel['name']); ?>"
+                data-type="<?= html_escape($channel['type']); ?>"
+                data-owner="<?= html_escape($config['owner'] ?? ''); ?>"
+                data-repo="<?= html_escape($config['repo'] ?? ''); ?>"
+                data-enabled="<?= $enabled ? 1 : 0; ?>">
+                <td><?= html_escape($channel['name']); ?></td>
+                <td><?= html_escape(_l('custom_update_channel_type_' . $channel['type'])); ?></td>
+                <td><?= html_escape(Custom_update_channel_factory::sourceLabel($channel['type'], $config)); ?></td>
+                <td>
+                    <?php if (!$enabled) { ?>
+                        <span class="label label-default"><?= _l('custom_update_channel_disabled'); ?></span>
+                    <?php } elseif ($status) { ?>
+                        <span class="label label-<?= $statusClasses[$status] ?? 'default'; ?>"
+                            <?= $status === 'error' && $channel['last_message'] ? 'title="' . html_escape($channel['last_message']) . '"' : ''; ?>>
+                            <?= _l('custom_update_channel_status_' . $status); ?>
+                        </span>
+                    <?php } else { ?>
+                        <span class="label label-default"><?= _l('custom_update_channel_never'); ?></span>
+                    <?php } ?>
+                </td>
+                <td><?= $channel['last_checked_at'] ? _dt($channel['last_checked_at']) : '-'; ?></td>
+                <td class="text-right">
+                    <a href="#" class="btn btn-default btn-xs custom-update-channel-check<?= $enabled ? '' : ' disabled'; ?>" title="<?= _l('custom_update_check_updates'); ?>"><i class="fa-solid fa-rotate"></i></a>
+                    <a href="#" class="btn btn-default btn-xs custom-update-channel-edit" title="<?= _l('custom_update_channel_edit'); ?>"><i class="fa-regular fa-pen-to-square"></i></a>
+                    <a href="#" class="btn btn-default btn-xs custom-update-channel-move<?= $index === 0 ? ' disabled' : ''; ?>" data-direction="up" title="<?= _l('custom_update_channel_move_up'); ?>"><i class="fa-solid fa-arrow-up"></i></a>
+                    <a href="#" class="btn btn-default btn-xs custom-update-channel-move<?= $index === $total - 1 ? ' disabled' : ''; ?>" data-direction="down" title="<?= _l('custom_update_channel_move_down'); ?>"><i class="fa-solid fa-arrow-down"></i></a>
+                    <a href="#" class="btn btn-default btn-xs custom-update-channel-toggle" title="<?= _l($enabled ? 'custom_update_channel_disable' : 'custom_update_channel_enable'); ?>"><i class="fa-solid <?= $enabled ? 'fa-toggle-on' : 'fa-toggle-off'; ?>"></i></a>
+                    <a href="#" class="btn btn-danger btn-xs custom-update-channel-delete" title="<?= _l('delete'); ?>"><i class="fa-regular fa-trash-can"></i></a>
+                </td>
+            </tr>
+        <?php } ?>
+        </tbody>
+    </table>
+</div>

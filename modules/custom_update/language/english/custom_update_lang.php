@@ -3,7 +3,7 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 $lang['custom_update_channel_title'] = 'Custom Update Channel';
-$lang['custom_update_channel_description'] = 'Use GitHub Releases as remote source for update checks and package downloads.';
+$lang['custom_update_channel_description'] = 'Manage the list of update channels. Check each channel to see which core or module updates it provides.';
 $lang['custom_update_tab_remote'] = 'Remote';
 $lang['custom_update_tab_manual'] = 'Manual';
 $lang['custom_update_custom_version'] = 'Your custom version';
@@ -24,3 +24,27 @@ $lang['custom_update_msg_remote_failed'] = 'Unable to apply remote custom update
 $lang['custom_update_msg_select_zip'] = 'Select a ZIP file first.';
 $lang['custom_update_msg_zip_applied'] = 'ZIP package applied successfully.';
 $lang['custom_update_msg_zip_failed'] = 'Unable to apply ZIP package.';
+$lang['custom_update_channels_none'] = 'No update channels configured.';
+$lang['custom_update_channel_add'] = 'Add channel';
+$lang['custom_update_channel_edit'] = 'Edit channel';
+$lang['custom_update_channel_name'] = 'Name';
+$lang['custom_update_channel_type'] = 'Type';
+$lang['custom_update_channel_source'] = 'Source';
+$lang['custom_update_channel_status'] = 'Status';
+$lang['custom_update_channel_last_check'] = 'Last check';
+$lang['custom_update_channel_actions'] = 'Actions';
+$lang['custom_update_channel_enabled'] = 'Enabled';
+$lang['custom_update_channel_disabled'] = 'Disabled';
+$lang['custom_update_channel_enable'] = 'Enable';
+$lang['custom_update_channel_disable'] = 'Disable';
+$lang['custom_update_channel_move_up'] = 'Move up';
+$lang['custom_update_channel_move_down'] = 'Move down';
+$lang['custom_update_channel_never'] = 'Never checked';
+$lang['custom_update_channel_status_update_available'] = 'Update available';
+$lang['custom_update_channel_status_up_to_date'] = 'Up to date';
+$lang['custom_update_channel_status_no_package'] = 'No compatible package';
+$lang['custom_update_channel_status_error'] = 'Error';
+$lang['custom_update_channel_delete_confirm'] = 'Delete this update channel?';
+$lang['custom_update_msg_select_channel'] = 'Check a channel first, then apply the update.';
+$lang['custom_update_channel_type_github'] = 'GitHub Releases';
+$lang['custom_update_channel_save_failed'] = 'Unable to save the channel.';

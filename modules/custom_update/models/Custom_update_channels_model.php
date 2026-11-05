@@ -1,0 +1,136 @@
+<?php
+
+defined('BASEPATH') or exit('No direct script access allowed');
+
+require_once dirname(__DIR__) . '/libraries/custom_update/bootstrap.php';
+
+class Custom_update_channels_model extends App_Model
+{
+    private static $schemaChecked = false;
+
+    public function __construct()
+    {
+        parent::__construct();
+
+        if (!self::$schemaChecked) {
+            Custom_update_schema::ensure(get_instance());
+            self::$schemaChecked = true;
+        }
+    }
+
+    private function table()
+    {
+        return Custom_update_schema::channelsTable();
+    }
+
+    public function get_all()
+    {
+        return $this->db
+            ->order_by('priority', 'ASC')
+            ->order_by('id', 'ASC')
+            ->get($this->table())
+            ->result_array();
+    }
+
+    public function get($id)
+    {
+        $row = $this->db->where('id', (int) $id)->get($this->table())->row_array();
+
+        return $row ?: null;
+    }
+
+    public function get_default()
+    {
+        $row = $this->db
+            ->where('enabled', 1)
+            ->order_by('priority', 'ASC')
+            ->order_by('id', 'ASC')
+            ->limit(1)
+            ->get($this->table())
+            ->row_array();
+
+        return $row ?: null;
+    }
+
+    /**
+     * @param array{name:string,type:string,config:array,enabled:int} $data Normalized channel definition
+     *
+     * @return int channel id
+     */
+    public function save(array $data, $id = 0)
+    {
+        $row = [
+            'name'    => $data['name'],
+            'type'    => $data['type'],
+            'config'  => json_encode($data['config']),
+            'enabled' => (int) $data['enabled'],
+        ];
+
+        if ((int) $id > 0) {
+            $this->db->where('id', (int) $id)->update($this->table(), $row);
+
+            return (int) $id;
+        }
+
+        $max = $this->db->select_max('priority', 'max_priority')->get($this->table())->row_array();
+
+        $row['priority']   = (int) ($max['max_priority'] ?? 0) + 1;
+        $row['created_at'] = date('Y-m-d H:i:s');
+
+        $this->db->insert($this->table(), $row);
+
+        return (int) $this->db->insert_id();
+    }
+
+    public function delete($id)
+    {
+        $this->db->where('id', (int) $id)->delete($this->table());
+
+        return $this->db->affected_rows() > 0;
+    }
+
+    public function set_enabled($id, $enabled)
+    {
+        $this->db->where('id', (int) $id)->update($this->table(), ['enabled' => $enabled ? 1 : 0]);
+    }
+
+    /**
+     * Move a channel one position up or down and renumber priorities sequentially.
+     */
+    public function move($id, $direction)
+    {
+        $ids      = array_map('intval', array_column($this->get_all(), 'id'));
+        $position = array_search((int) $id, $ids, true);
+
+        if ($position === false) {
+            return false;
+        }
+
+        $target = $direction === 'up' ? $position - 1 : $position + 1;
+
+        if ($target < 0 || $target >= count($ids)) {
+            return true;
+        }
+
+        [$ids[$position], $ids[$target]] = [$ids[$target], $ids[$position]];
+
+        foreach ($ids as $index => $channelId) {
+            $this->db->where('id', $channelId)->update($this->table(), ['priority' => $index + 1]);
+        }
+
+        return true;
+    }
+
+    /**
+     * @param string      $status  update_available|up_to_date|no_package|error
+     * @param string|null $message Error detail
+     */
+    public function record_check($id, $status, $message = null)
+    {
+        $this->db->where('id', (int) $id)->update($this->table(), [
+            'last_checked_at' => date('Y-m-d H:i:s'),
+            'last_status'     => $status,
+            'last_message'    => $message === null ? null : mb_substr((string) $message, 0, 255),
+        ]);
+    }
+}

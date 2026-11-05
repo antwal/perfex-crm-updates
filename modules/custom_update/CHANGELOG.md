@@ -2,6 +2,19 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.3.0] - 2026-11-12
+
+### Added
+- Update channels: a user-managed list (table `custom_update_channels`) of update sources, each checked and applied independently from the update settings page.
+- Channel management UI: add, edit, delete, enable/disable and reorder channels; each row shows the last check status and time.
+- New endpoints `save_channel`, `delete_channel`, `toggle_channel`, `move_channel`; `check_update_info` and `apply_remote_update` now take `channel_id`.
+- The legacy GitHub owner/repository options are imported automatically as a "GitHub" channel.
+- English fallback for missing language keys, so locales without translations never show raw keys.
+- Migration `030` creates the channels table.
+
+### Changed
+- Removed the single owner/repository inputs from the settings page in favor of the channel list.
+
 ## [0.2.9] - 2026-11-05
 
 ### Changed

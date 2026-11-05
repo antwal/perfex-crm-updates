@@ -3,7 +3,7 @@
 defined('BASEPATH') or exit('No direct script access allowed');
 
 $lang['custom_update_channel_title'] = 'Canale aggiornamenti custom';
-$lang['custom_update_channel_description'] = 'Usa GitHub Releases come sorgente remota per verifica aggiornamenti e download pacchetti.';
+$lang['custom_update_channel_description'] = 'Gestisci l\'elenco dei canali di aggiornamento. Verifica ogni canale per vedere quali aggiornamenti di core o modulo offre.';
 $lang['custom_update_tab_remote'] = 'Remoto';
 $lang['custom_update_tab_manual'] = 'Manuale';
 $lang['custom_update_custom_version'] = 'La tua versione custom';
@@ -24,3 +24,27 @@ $lang['custom_update_msg_remote_failed'] = 'Impossibile applicare l’aggiorname
 $lang['custom_update_msg_select_zip'] = 'Seleziona prima un file ZIP.';
 $lang['custom_update_msg_zip_applied'] = 'Pacchetto ZIP applicato con successo.';
 $lang['custom_update_msg_zip_failed'] = 'Impossibile applicare il pacchetto ZIP.';
+$lang['custom_update_channels_none'] = 'Nessun canale di aggiornamento configurato.';
+$lang['custom_update_channel_add'] = 'Aggiungi canale';
+$lang['custom_update_channel_edit'] = 'Modifica canale';
+$lang['custom_update_channel_name'] = 'Nome';
+$lang['custom_update_channel_type'] = 'Tipo';
+$lang['custom_update_channel_source'] = 'Sorgente';
+$lang['custom_update_channel_status'] = 'Stato';
+$lang['custom_update_channel_last_check'] = 'Ultima verifica';
+$lang['custom_update_channel_actions'] = 'Azioni';
+$lang['custom_update_channel_enabled'] = 'Abilitato';
+$lang['custom_update_channel_disabled'] = 'Disabilitato';
+$lang['custom_update_channel_enable'] = 'Abilita';
+$lang['custom_update_channel_disable'] = 'Disabilita';
+$lang['custom_update_channel_move_up'] = 'Sposta su';
+$lang['custom_update_channel_move_down'] = 'Sposta giù';
+$lang['custom_update_channel_never'] = 'Mai verificato';
+$lang['custom_update_channel_status_update_available'] = 'Aggiornamento disponibile';
+$lang['custom_update_channel_status_up_to_date'] = 'Aggiornato';
+$lang['custom_update_channel_status_no_package'] = 'Nessun pacchetto compatibile';
+$lang['custom_update_channel_status_error'] = 'Errore';
+$lang['custom_update_channel_delete_confirm'] = 'Eliminare questo canale di aggiornamento?';
+$lang['custom_update_msg_select_channel'] = 'Verifica prima un canale, poi applica l\'aggiornamento.';
+$lang['custom_update_channel_type_github'] = 'GitHub Releases';
+$lang['custom_update_channel_save_failed'] = 'Impossibile salvare il canale.';

@@ -8,6 +8,8 @@ use app\services\zip\Unzip;
 
 class Custom_update extends AdminController
 {
+    private const MAX_CHANNELS = 25;
+
     public function __construct()
     {
         parent::__construct();
@@ -15,6 +17,83 @@ class Custom_update extends AdminController
         if (!is_admin()) {
             access_denied('Custom Update');
         }
+
+        $this->load->model('custom_update/custom_update_channels_model');
+    }
+
+    public function save_channel()
+    {
+        $this->ensureCanManageSettings();
+
+        try {
+            $id   = (int) $this->input->post('id');
+            $data = Custom_update_channel_factory::normalizeInput([
+                'name'    => $this->input->post('name', false),
+                'type'    => $this->input->post('type', false),
+                'owner'   => $this->input->post('owner', false),
+                'repo'    => $this->input->post('repo', false),
+                'enabled' => $this->input->post('enabled', false),
+            ]);
+
+            if ($id > 0 && !$this->custom_update_channels_model->get($id)) {
+                throw new Exception('Update channel not found.');
+            }
+
+            if ($id === 0 && count($this->custom_update_channels_model->get_all()) >= self::MAX_CHANNELS) {
+                throw new Exception('Maximum number of update channels reached (' . self::MAX_CHANNELS . ').');
+            }
+
+            $this->custom_update_channels_model->save($data, $id);
+
+            return $this->jsonSuccess(['channels_html' => $this->renderChannelsTable()]);
+        } catch (Exception $e) {
+            return $this->jsonError($e->getMessage());
+        }
+    }
+
+    public function delete_channel()
+    {
+        $this->ensureCanManageSettings();
+
+        $id = (int) $this->input->post('id');
+
+        if ($id <= 0 || !$this->custom_update_channels_model->get($id)) {
+            return $this->jsonError('Update channel not found.', 404);
+        }
+
+        $this->custom_update_channels_model->delete($id);
+
+        return $this->jsonSuccess(['channels_html' => $this->renderChannelsTable()]);
+    }
+
+    public function toggle_channel()
+    {
+        $this->ensureCanManageSettings();
+
+        $id = (int) $this->input->post('id');
+
+        $channel = $id > 0 ? $this->custom_update_channels_model->get($id) : null;
+        if (!$channel) {
+            return $this->jsonError('Update channel not found.', 404);
+        }
+
+        $this->custom_update_channels_model->set_enabled($id, (int) $channel['enabled'] !== 1);
+
+        return $this->jsonSuccess(['channels_html' => $this->renderChannelsTable()]);
+    }
+
+    public function move_channel()
+    {
+        $this->ensureCanManageSettings();
+
+        $id        = (int) $this->input->post('id');
+        $direction = $this->input->post('direction') === 'up' ? 'up' : 'down';
+
+        if (!$this->custom_update_channels_model->move($id, $direction)) {
+            return $this->jsonError('Update channel not found.', 404);
+        }
+
+        return $this->jsonSuccess(['channels_html' => $this->renderChannelsTable()]);
     }
 
     public function check_update_info()
@@ -25,15 +104,29 @@ class Custom_update extends AdminController
             return $this->jsonError('CURL extension is not enabled.');
         }
 
+        $channel = null;
+
         try {
-            $provider = $this->buildProvider();
+            [$channel, $provider] = $this->resolveChannelProvider();
 
             $currentVersion       = (int) $this->current_db_version;
             $currentModuleVersion = $this->getCurrentModuleVersion();
             $context              = $provider->fetchContext();
             $resolution           = (new Custom_update_resolver($provider))->resolve($context, $currentVersion, $currentModuleVersion);
 
+            if (!empty($resolution['package'])) {
+                $status = 'update_available';
+            } elseif (!empty($resolution['update_available'])) {
+                $status = 'no_package';
+            } else {
+                $status = 'up_to_date';
+            }
+
+            $this->custom_update_channels_model->record_check($channel['id'], $status);
+
             return $this->jsonSuccess([
+                'channel_id'             => (int) $channel['id'],
+                'channels_html'          => $this->renderChannelsTable(),
                 'current_version'        => $currentVersion,
                 'current_module_version' => $currentModuleVersion,
                 'latest_version'         => $resolution['latest_version'],
@@ -45,7 +138,11 @@ class Custom_update extends AdminController
                 'additional_data'        => $provider->describe($context, $resolution, $currentVersion, $currentModuleVersion),
             ]);
         } catch (Exception $e) {
-            return $this->jsonError($e->getMessage());
+            if ($channel) {
+                $this->custom_update_channels_model->record_check($channel['id'], 'error', $e->getMessage());
+            }
+
+            return $this->jsonError($e->getMessage(), 400, $channel ? ['channels_html' => $this->renderChannelsTable()] : []);
         }
     }
 
@@ -62,7 +159,7 @@ class Custom_update extends AdminController
                 throw new Exception('CURL extension is not enabled.');
             }
 
-            $provider = $this->buildProvider();
+            [, $provider] = $this->resolveChannelProvider();
 
             $this->checkWritePermissions();
 
@@ -160,26 +257,48 @@ class Custom_update extends AdminController
         }
     }
 
-    private function buildProvider()
+    /**
+     * Resolve the channel selected via the "channel_id" POST field (or the first enabled one) and build its provider.
+     *
+     * @return array{0:array,1:Custom_update_provider_interface}
+     */
+    private function resolveChannelProvider()
     {
-        $owner = trim((string) $this->input->post('github_owner', false));
-        $repo  = trim((string) $this->input->post('github_repo', false));
+        $channelId = (int) $this->input->post('channel_id');
 
-        if ($owner === '') {
-            $owner = trim((string) get_option('custom_update_github_owner'));
+        if ($channelId > 0) {
+            $channel = $this->custom_update_channels_model->get($channelId);
+
+            if (!$channel) {
+                throw new Exception('Update channel not found.');
+            }
+        } else {
+            $channel = $this->custom_update_channels_model->get_default();
+
+            if (!$channel) {
+                throw new Exception('No enabled update channel is configured.');
+            }
         }
 
-        if ($repo === '') {
-            $repo = trim((string) get_option('custom_update_github_repo'));
+        if ((int) $channel['enabled'] !== 1) {
+            throw new Exception('Update channel is disabled.');
         }
 
-        Custom_update_github_provider::validateRepositoryInput($owner, $repo);
-
-        return new Custom_update_github_provider(
-            $owner,
-            $repo,
+        $provider = Custom_update_channel_factory::createProvider(
+            $channel,
             'Perfex-Custom-Update/' . $this->current_db_version . ' (' . site_url() . ')'
         );
+
+        return [$channel, $provider];
+    }
+
+    private function renderChannelsTable()
+    {
+        custom_update_load_language_fallbacks();
+
+        return $this->load->view('custom_update/channels_table', [
+            'custom_update_channels' => $this->custom_update_channels_model->get_all(),
+        ], true);
     }
 
     private function validateZipForCoreFilesOnly($zipFile)
@@ -275,14 +394,14 @@ class Custom_update extends AdminController
             ->set_output(json_encode(array_merge(['success' => true], $payload)));
     }
 
-    private function jsonError($message, $status = 400)
+    private function jsonError($message, $status = 400, array $extra = [])
     {
         $this->output
             ->set_status_header($status)
             ->set_content_type('application/json')
-            ->set_output(json_encode([
+            ->set_output(json_encode(array_merge([
                 'success' => false,
                 'message' => $message,
-            ]));
+            ], $extra)));
     }
 }

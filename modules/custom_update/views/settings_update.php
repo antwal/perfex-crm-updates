@@ -50,19 +50,17 @@
 
     <div class="tab-content">
         <div role="tabpanel" class="tab-pane active pt15" id="custom_update_remote_tab">
-            <div class="row">
-                <div class="col-md-6">
-                    <?= render_input('settings[custom_update_github_owner]', 'custom_update_github_owner', get_option('custom_update_github_owner'), 'text', ['autocomplete' => 'off', 'placeholder' => 'antwal']); ?>
-                </div>
-                <div class="col-md-6">
-                    <?= render_input('settings[custom_update_github_repo]', 'custom_update_github_repo', get_option('custom_update_github_repo'), 'text', ['autocomplete' => 'off', 'placeholder' => 'perfex-crm-updates']); ?>
-                </div>
+            <div class="mbot10">
+                <a href="#" class="btn btn-primary btn-sm" id="custom_update_channel_add_btn">
+                    <i class="fa-solid fa-plus"></i> <?= _l('custom_update_channel_add'); ?>
+                </a>
             </div>
+            <div id="custom_update_channels_container">
+                <?php get_instance()->load->view('custom_update/channels_table', ['custom_update_channels' => $custom_update_channels]); ?>
+            </div>
+            <?= form_hidden('custom_update_channel_id', ''); ?>
 
             <div class="text-center mtop10">
-                <a href="#" class="btn btn-default" id="custom_update_check_btn">
-                    <?= _l('custom_update_check_updates'); ?>
-                </a>
                 <a href="#" class="btn btn-success disabled" id="custom_update_remote_btn">
                     <?= _l('custom_update_apply_remote'); ?>
                 </a>
@@ -88,6 +86,51 @@
             </div>
 
             <div id="custom_update_upload_messages" class="mtop15"></div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="custom_update_channel_modal" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+                <h4 class="modal-title" id="custom_update_channel_modal_title"><?= _l('custom_update_channel_add'); ?></h4>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="custom_update_channel_form_id" value="0">
+                <div id="custom_update_channel_form_messages"></div>
+                <div class="form-group">
+                    <label for="custom_update_channel_form_name"><?= _l('custom_update_channel_name'); ?></label>
+                    <input type="text" class="form-control" id="custom_update_channel_form_name" maxlength="100" autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label for="custom_update_channel_form_type"><?= _l('custom_update_channel_type'); ?></label>
+                    <select class="form-control" id="custom_update_channel_form_type">
+                        <?php foreach (Custom_update_channel_factory::types() as $typeKey => $typeLabel) { ?>
+                            <option value="<?= html_escape($typeKey); ?>"><?= _l($typeLabel); ?></option>
+                        <?php } ?>
+                    </select>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 form-group">
+                        <label for="custom_update_channel_form_owner"><?= _l('custom_update_github_owner'); ?></label>
+                        <input type="text" class="form-control" id="custom_update_channel_form_owner" autocomplete="off" placeholder="antwal">
+                    </div>
+                    <div class="col-md-6 form-group">
+                        <label for="custom_update_channel_form_repo"><?= _l('custom_update_github_repo'); ?></label>
+                        <input type="text" class="form-control" id="custom_update_channel_form_repo" autocomplete="off" placeholder="perfex-crm-updates">
+                    </div>
+                </div>
+                <div class="checkbox checkbox-primary">
+                    <input type="checkbox" id="custom_update_channel_form_enabled" checked>
+                    <label for="custom_update_channel_form_enabled"><?= _l('custom_update_channel_enabled'); ?></label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal"><?= _l('cancel'); ?></button>
+                <button type="button" class="btn btn-primary" id="custom_update_channel_form_save"><?= _l('save'); ?></button>
+            </div>
         </div>
     </div>
 </div>
@@ -154,27 +197,158 @@
             window.location.href = window.location.href + separator + 'custom_update_refresh=' + Date.now();
         }
 
-        $('#custom_update_check_btn').on('click', function(e) {
+        var $container = $('#custom_update_channels_container');
+        var $modal = $('#custom_update_channel_modal').appendTo('body');
+        var selectedChannelId = '';
+
+        function resetApplyState() {
+            $('input[name="custom_update_apply_available"]').val('0');
+            $('input[name="custom_update_latest_version"]').val('');
+            $('input[name="custom_update_channel_id"]').val('');
+            $('#custom_update_remote_btn').addClass('disabled');
+            $('#custom_update_latest_version_text').text('-');
+            $('#custom_update_latest_version_box').removeClass('alert-success').addClass('alert-info');
+            renderRemoteAdditionalData('');
+        }
+
+        function replaceTable(html) {
+            if (typeof html !== 'string') {
+                return;
+            }
+
+            $container.html(html);
+
+            if (selectedChannelId) {
+                $container.find('tr[data-id="' + selectedChannelId + '"]').addClass('info');
+            }
+        }
+
+        function channelPost(action, data, onDone) {
+            return $.post(admin_url + 'custom_update/' + action, data).done(function(response) {
+                replaceTable(response.channels_html);
+                if (onDone) {
+                    onDone(response);
+                }
+            }).fail(function(xhr) {
+                showMessage('#custom_update_remote_messages', 'danger', parseError(xhr, '<?= e(_l('custom_update_channel_save_failed')); ?>'));
+            });
+        }
+
+        function rowId($el) {
+            return $el.closest('tr').data('id');
+        }
+
+        $('#custom_update_channel_add_btn').on('click', function(e) {
+            e.preventDefault();
+            $('#custom_update_channel_modal_title').text('<?= e(_l('custom_update_channel_add')); ?>');
+            $('#custom_update_channel_form_id').val('0');
+            $('#custom_update_channel_form_name').val('');
+            $('#custom_update_channel_form_type').val($('#custom_update_channel_form_type option:first').val());
+            $('#custom_update_channel_form_owner').val('');
+            $('#custom_update_channel_form_repo').val('');
+            $('#custom_update_channel_form_enabled').prop('checked', true);
+            $('#custom_update_channel_form_messages').empty();
+            $modal.modal('show');
+        });
+
+        $container.on('click', '.custom-update-channel-edit', function(e) {
+            e.preventDefault();
+            var $row = $(this).closest('tr');
+            $('#custom_update_channel_modal_title').text('<?= e(_l('custom_update_channel_edit')); ?>');
+            $('#custom_update_channel_form_id').val($row.data('id'));
+            $('#custom_update_channel_form_name').val($row.attr('data-name'));
+            $('#custom_update_channel_form_type').val($row.attr('data-type'));
+            $('#custom_update_channel_form_owner').val($row.attr('data-owner'));
+            $('#custom_update_channel_form_repo').val($row.attr('data-repo'));
+            $('#custom_update_channel_form_enabled').prop('checked', String($row.attr('data-enabled')) === '1');
+            $('#custom_update_channel_form_messages').empty();
+            $modal.modal('show');
+        });
+
+        $('#custom_update_channel_form_save').on('click', function() {
+            var $btn = $(this).prop('disabled', true);
+            var payload = {
+                id: $('#custom_update_channel_form_id').val(),
+                name: $('#custom_update_channel_form_name').val(),
+                type: $('#custom_update_channel_form_type').val(),
+                owner: $('#custom_update_channel_form_owner').val(),
+                repo: $('#custom_update_channel_form_repo').val(),
+                enabled: $('#custom_update_channel_form_enabled').is(':checked') ? 1 : 0
+            };
+
+            $.post(admin_url + 'custom_update/save_channel', payload).done(function(response) {
+                replaceTable(response.channels_html);
+                $modal.modal('hide');
+            }).fail(function(xhr) {
+                showMessage('#custom_update_channel_form_messages', 'danger', parseError(xhr, '<?= e(_l('custom_update_channel_save_failed')); ?>'));
+            }).always(function() {
+                $btn.prop('disabled', false);
+            });
+        });
+
+        $container.on('click', '.custom-update-channel-delete', function(e) {
+            e.preventDefault();
+            var id = rowId($(this));
+
+            if (!window.confirm('<?= e(_l('custom_update_channel_delete_confirm')); ?>')) {
+                return;
+            }
+
+            channelPost('delete_channel', {id: id}, function() {
+                if (String(selectedChannelId) === String(id)) {
+                    selectedChannelId = '';
+                    resetApplyState();
+                }
+            });
+        });
+
+        $container.on('click', '.custom-update-channel-toggle', function(e) {
+            e.preventDefault();
+            var id = rowId($(this));
+
+            channelPost('toggle_channel', {id: id}, function() {
+                if (String(selectedChannelId) === String(id)) {
+                    selectedChannelId = '';
+                    resetApplyState();
+                }
+            });
+        });
+
+        $container.on('click', '.custom-update-channel-move', function(e) {
+            e.preventDefault();
+
+            if ($(this).hasClass('disabled')) {
+                return;
+            }
+
+            channelPost('move_channel', {id: rowId($(this)), direction: $(this).data('direction')});
+        });
+
+        $container.on('click', '.custom-update-channel-check', function(e) {
             e.preventDefault();
 
             var $btn = $(this);
-            var githubOwner = $('input[name="settings[custom_update_github_owner]"]').val();
-            var githubRepo = $('input[name="settings[custom_update_github_repo]"]').val();
 
+            if ($btn.hasClass('disabled')) {
+                return;
+            }
+
+            var channelId = rowId($btn);
+            selectedChannelId = channelId;
+            resetApplyState();
             $btn.addClass('disabled');
 
             $.post(admin_url + 'custom_update/check_update_info', {
-                github_owner: githubOwner,
-                github_repo: githubRepo
+                channel_id: channelId
             }).done(function(response) {
+                replaceTable(response.channels_html);
+
                 if (!response.success) {
                     showMessage('#custom_update_remote_messages', 'danger', response.message || 'Unable to check custom updates.');
-                    $('input[name="custom_update_apply_available"]').val('0');
-                    $('#custom_update_remote_btn').addClass('disabled');
-                    renderRemoteAdditionalData('');
                     return;
                 }
 
+                $('input[name="custom_update_channel_id"]').val(channelId);
                 $('input[name="custom_update_latest_version"]').val(response.latest_version);
                 $('input[name="custom_update_apply_available"]').val(response.apply_available ? '1' : '0');
                 var latestVersionDisplay = response.latest_version_display
@@ -188,18 +362,18 @@
                     var packageLabel = response.package_label ? ' (' + response.package_label + ')' : '';
                     showMessage('#custom_update_remote_messages', 'warning', '<?= e(_l('custom_update_msg_available')); ?>' + packageLabel);
                 } else if (response.update_available && !response.apply_available) {
-                    $('#custom_update_latest_version_box').removeClass('alert-success').addClass('alert-info');
                     $('#custom_update_remote_btn').addClass('disabled');
                     showMessage('#custom_update_remote_messages', 'warning', '<?= e(_l('custom_update_msg_dependency_required')); ?>');
                 } else {
-                    $('#custom_update_latest_version_box').removeClass('alert-success').addClass('alert-info');
                     $('#custom_update_remote_btn').addClass('disabled');
                     showMessage('#custom_update_remote_messages', 'success', '<?= e(_l('custom_update_msg_latest')); ?>');
                 }
 
                 renderRemoteAdditionalData(response.additional_data || '');
             }).fail(function(xhr) {
-                renderRemoteAdditionalData('');
+                if (xhr.responseJSON && xhr.responseJSON.channels_html) {
+                    replaceTable(xhr.responseJSON.channels_html);
+                }
                 showMessage('#custom_update_remote_messages', 'danger', parseError(xhr, '<?= e(_l('custom_update_msg_check_failed')); ?>'));
             }).always(function() {
                 $btn.removeClass('disabled');
@@ -217,8 +391,12 @@
 
             var latestVersion = $('input[name="custom_update_latest_version"]').val();
             var applyAvailable = $('input[name="custom_update_apply_available"]').val();
-            var githubOwner = $('input[name="settings[custom_update_github_owner]"]').val();
-            var githubRepo = $('input[name="settings[custom_update_github_repo]"]').val();
+            var channelId = $('input[name="custom_update_channel_id"]').val();
+
+            if (!channelId) {
+                showMessage('#custom_update_remote_messages', 'danger', '<?= e(_l('custom_update_msg_select_channel')); ?>');
+                return;
+            }
 
             if (!latestVersion || applyAvailable !== '1') {
                 showMessage('#custom_update_remote_messages', 'danger', '<?= e(_l('custom_update_msg_check_first')); ?>');
@@ -229,8 +407,7 @@
 
             $.post(admin_url + 'custom_update/apply_remote_update', {
                 latest_version: latestVersion,
-                github_owner: githubOwner,
-                github_repo: githubRepo
+                channel_id: channelId
             }).done(function(response) {
                 showMessage('#custom_update_remote_messages', 'success', response.message || '<?= e(_l('custom_update_msg_remote_applied')); ?>');
                 if (response.reload) {

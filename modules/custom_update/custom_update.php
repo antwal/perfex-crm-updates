@@ -5,7 +5,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
 /*
 Module Name: Custom Update Channel
 Description: Adds a custom update channel and ZIP upload to the core system update page.
-Version: 0.2.9
+Version: 0.3.0
 Requires at least: 3.4.*
 */
 
@@ -31,6 +31,31 @@ function custom_update_activation_hook()
     require_once(__DIR__ . '/install.php');
 }
 
+/**
+ * Fill missing language keys with the English strings so locales without a translation never show raw keys.
+ */
+function custom_update_load_language_fallbacks()
+{
+    static $loaded = false;
+
+    if ($loaded) {
+        return;
+    }
+
+    $loaded = true;
+
+    $lang = [];
+    include __DIR__ . '/language/english/custom_update_lang.php';
+
+    $CI = &get_instance();
+
+    foreach ($lang as $key => $value) {
+        if (!isset($CI->lang->language[$key])) {
+            $CI->lang->language[$key] = $value;
+        }
+    }
+}
+
 function custom_update_render_update_section($group)
 {
     if (!isset($group['id']) || $group['id'] !== 'update' || !is_admin()) {
@@ -38,7 +63,11 @@ function custom_update_render_update_section($group)
     }
 
     $CI = &get_instance();
+    $CI->load->model('custom_update/custom_update_channels_model');
+    custom_update_load_language_fallbacks();
+
     $CI->load->view('custom_update/settings_update', [
         'custom_update_current_version' => $CI->app->get_current_db_version(),
+        'custom_update_channels'        => $CI->custom_update_channels_model->get_all(),
     ]);
 }
