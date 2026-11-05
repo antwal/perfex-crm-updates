@@ -21,7 +21,7 @@ Examples:
 
 Environment:
   MODULE_ANY_FROM   Set to 1 to omit "from_version" so one entry upgrades any older installed version.
-  MODULE_NOTE       Optional note stored as "module_additional_data" in the manifest (shown for the module update only).
+  MODULE_NOTE       Overrides scripts/manifest-notes.json. Optional note stored as "module_additional_data" in the manifest (shown for the module update only).
 USAGE
 }
 
@@ -167,7 +167,7 @@ if [[ -n "${CUSTOM_UPDATE_SIGNING_KEY_FILE:-}" ]]; then
   PACKAGE_SIGNATURE="$(php "$(dirname "$0")/custom-update-sign.php" sign "${CUSTOM_UPDATE_SIGNING_KEY_FILE}" "${UPDATE_PACKAGE_ZIP}")"
 fi
 
-python3 - "${MANIFEST_FILE}" "${FROM_VERSION}" "${TO_VERSION}" "${ASSET_NAME}" "${PACKAGE_SHA256}" "${PACKAGE_SIGNATURE}" <<'PY'
+python3 - "${MANIFEST_FILE}" "${FROM_VERSION}" "${TO_VERSION}" "${ASSET_NAME}" "${PACKAGE_SHA256}" "${PACKAGE_SIGNATURE}" "${ROOT_DIR}/scripts/manifest-notes.json" <<'PY'
 import json
 import os
 import sys
@@ -204,11 +204,19 @@ if signature:
 
 data["module_latest_version"] = to_version
 
-module_note = os.environ.get("MODULE_NOTE", "").strip()
+notes = {}
+try:
+    notes = json.loads(Path(sys.argv[7]).read_text(encoding="utf-8"))
+except Exception:
+    pass
+
+module_note = os.environ.get("MODULE_NOTE", "").strip() or str(notes.get("module_additional_data", "")).strip()
 if module_note:
     data["module_additional_data"] = module_note
 
-if "additional_data" not in data:
+if str(notes.get("additional_data", "")).strip():
+    data["additional_data"] = str(notes["additional_data"]).strip()
+elif "additional_data" not in data:
     data["additional_data"] = "Release metadata for core and custom_update packages."
 
 manifest_path.parent.mkdir(parents=True, exist_ok=True)

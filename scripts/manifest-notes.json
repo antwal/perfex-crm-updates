@@ -1,0 +1,4 @@
+{
+  "additional_data": "Core update release.",
+  "module_additional_data": "Redesigned update check output and automatic database upgrade after a module self-update."
+}

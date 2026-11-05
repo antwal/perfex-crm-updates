@@ -203,7 +203,7 @@ class Migration_Version_${TO_VERSION_NUM} extends CI_Migration
 PHP
 fi
 
-python3 - "${MANIFEST_FILE}" "${FROM_VERSION_NUM}" "${TO_VERSION_NUM}" "${PACKAGE_BASENAME}.zip" <<'PY'
+python3 - "${MANIFEST_FILE}" "${FROM_VERSION_NUM}" "${TO_VERSION_NUM}" "${PACKAGE_BASENAME}.zip" "${ROOT_DIR}/scripts/manifest-notes.json" <<'PY'
 import json
 import sys
 from pathlib import Path
@@ -231,7 +231,15 @@ data["packages"] = [{
 
 data["latest_version"] = to_version
 
-if "additional_data" not in data:
+notes = {}
+try:
+    notes = json.loads(Path(sys.argv[5]).read_text(encoding="utf-8"))
+except Exception:
+    pass
+
+if isinstance(notes.get("additional_data"), str) and notes["additional_data"].strip():
+    data["additional_data"] = notes["additional_data"].strip()
+elif "additional_data" not in data:
     data["additional_data"] = "Core update release package."
 
 manifest_path.parent.mkdir(parents=True, exist_ok=True)
