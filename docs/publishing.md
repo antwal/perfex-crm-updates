@@ -35,6 +35,12 @@ git apply /path/to/security/perfex-3.4.2-core-fix.patch
 ./scripts/build-custom-update-module-package.sh --from-version 0.6.1 --to-version 0.6.2
 ```
 
+Set `MODULE_ANY_FROM=1` to write the manifest entry without `from_version`, so a single entry upgrades every older installed version:
+
+```bash
+MODULE_ANY_FROM=1 ./scripts/build-custom-update-module-package.sh --from-version 0.6.6 --to-version 0.6.7
+```
+
 Output in `dist/modules/`:
 
 | File | Use |

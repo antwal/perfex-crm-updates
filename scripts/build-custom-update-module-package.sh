@@ -20,6 +20,7 @@ Examples:
   ./scripts/build-custom-update-module-package.sh --from-version 0.2.6 --to-version 0.2.7
 
 Environment:
+  MODULE_ANY_FROM   Set to 1 to omit "from_version" so one entry upgrades any older installed version.
   MODULE_NOTE       Optional note stored as "module_additional_data" in the manifest (shown for the module update only).
 USAGE
 }
@@ -189,12 +190,15 @@ if manifest_path.exists():
 else:
     data = {}
 
-data["module_packages"] = [{
+entry = {
     "from_version": from_version,
     "to_version": to_version,
     "asset_name": asset_name,
     "sha256": sha256,
-}]
+}
+if os.environ.get("MODULE_ANY_FROM") == "1":
+    del entry["from_version"]
+data["module_packages"] = [entry]
 if signature:
     data["module_packages"][0]["signature"] = signature
 
