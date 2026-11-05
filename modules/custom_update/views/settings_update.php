@@ -9,19 +9,6 @@
         <?= _l('custom_update_channel_description'); ?>
     </p>
 
-    <div class="row">
-        <div class="col-md-12 text-center">
-            <div class="alert alert-info" id="custom_update_latest_version_box">
-                <h4 class="tw-font-bold !tw-text-base tw-mb-1">
-                    <?= _l('latest_version'); ?>
-                </h4>
-                <p class="tw-font-semibold tw-mb-0" id="custom_update_latest_version_text">
-                    -
-                </p>
-            </div>
-        </div>
-    </div>
-
     <?= form_hidden('custom_update_latest_version', ''); ?>
     <?= form_hidden('custom_update_apply_available', '0'); ?>
 
@@ -208,8 +195,6 @@
             $('input[name="custom_update_latest_version"]').val('');
             $('input[name="custom_update_channel_id"]').val('');
             $('#custom_update_remote_btn').addClass('disabled');
-            $('#custom_update_latest_version_text').text('-');
-            $('#custom_update_latest_version_box').removeClass('alert-success').addClass('alert-info');
             renderRemoteAdditionalData('');
         }
 
@@ -353,13 +338,8 @@
             $('input[name="custom_update_channel_id"]').val(channelId);
             $('input[name="custom_update_latest_version"]').val(response.latest_version);
             $('input[name="custom_update_apply_available"]').val(response.apply_available ? '1' : '0');
-            var latestVersionDisplay = response.latest_version_display
-                ? response.latest_version_display
-                : formatVersion(response.latest_version);
-            $('#custom_update_latest_version_text').text(latestVersionDisplay);
 
             if (response.update_available && response.apply_available) {
-                $('#custom_update_latest_version_box').removeClass('alert-info').addClass('alert-success');
                 $('#custom_update_remote_btn').removeClass('disabled');
                 var packageLabel = response.package_label ? ' (' + response.package_label + ')' : '';
                 showMessage('#custom_update_remote_messages', 'warning', '<?= e(_l('custom_update_msg_available')); ?>' + packageLabel);

@@ -2,6 +2,12 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.6.2] - 2026-11-05
+
+### Removed
+- The "Latest Version" box; the update state is already shown in the channel table and messages.
+- Added no-op migration file `062` to match module version `0.6.2`.
+
 ## [0.6.1] - 2026-11-05
 
 ### Removed
