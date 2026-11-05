@@ -2,6 +2,17 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.6.4] - 2026-11-05
+
+### Fixed
+- Module self-update now runs the module database migrations right after extraction (module headers were cached with the old version, so nothing ran).
+
+### Added
+- Manifest field `module_additional_data`: the note for the module update. The core and module notes are shown separately, each in a labelled box with its version range, only for the selected target.
+- `MODULE_NOTE` environment variable in the module build script to set `module_additional_data`.
+- Tests for the release note rendering.
+- Added migration file `064` to match module version `0.6.4`.
+
 ## [0.6.3] - 2026-11-05
 
 ### Changed

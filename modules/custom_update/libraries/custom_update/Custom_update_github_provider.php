@@ -181,9 +181,7 @@ class Custom_update_github_provider implements Custom_update_provider_interface
             $html .= '</div>';
         }
 
-        if (isset($resolution['manifest']['additional_data']) && is_string($resolution['manifest']['additional_data']) && trim($resolution['manifest']['additional_data']) !== '') {
-            $html .= '<div class="alert alert-info mtop10">' . nl2br(html_escape($resolution['manifest']['additional_data'])) . '</div>';
-        }
+        $html .= Custom_update_resolver::releaseNoteHtml($resolution);
 
         return $html;
     }

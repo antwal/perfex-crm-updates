@@ -51,7 +51,8 @@ Example:
 ```json
 {
   "latest_version": 342,
-  "additional_data": "Optional plain-text note shown in UI.",
+  "additional_data": "Optional plain-text note shown in UI for the core update.",
+  "module_additional_data": "Optional plain-text note shown in UI for the module update.",
   "packages": [
     {
       "from_version": 341,

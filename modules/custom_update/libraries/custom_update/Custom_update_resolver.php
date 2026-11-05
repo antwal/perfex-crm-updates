@@ -279,6 +279,37 @@ class Custom_update_resolver
     }
 
     /**
+     * HTML note for the package that is about to be applied: "additional_data" for the core,
+     * "module_additional_data" for the custom_update module. Returns an empty string when no note exists.
+     */
+    public static function releaseNoteHtml(array $resolution)
+    {
+        if (empty($resolution['package'])) {
+            return '';
+        }
+
+        $manifest = isset($resolution['manifest']) && is_array($resolution['manifest']) ? $resolution['manifest'] : [];
+        $isModule = ($resolution['target'] ?? '') === 'module';
+        $key      = $isModule ? 'module_additional_data' : 'additional_data';
+        $note     = isset($manifest[$key]) && is_string($manifest[$key]) ? trim($manifest[$key]) : '';
+
+        if ($note === '') {
+            return '';
+        }
+
+        $package = $resolution['package'];
+        $title   = $isModule ? 'custom_update module update' : 'Core update';
+        $from    = isset($package['from_version']) && $package['from_version'] !== null ? (string) $package['from_version'] : '';
+        $to      = isset($package['to_version']) ? (string) $package['to_version'] : '';
+
+        if ($from !== '' && $to !== '') {
+            $title .= ': ' . ($isModule ? wordwrap(str_pad($from, 3, '0', STR_PAD_LEFT), 1, '.', true) . ' → ' . wordwrap(str_pad($to, 3, '0', STR_PAD_LEFT), 1, '.', true) : wordwrap($from, 1, '.', true) . ' → ' . wordwrap($to, 1, '.', true));
+        }
+
+        return '<div class="alert alert-info mtop10"><p class="bold mbot5">' . html_escape($title) . '</p>' . nl2br(html_escape($note)) . '</div>';
+    }
+
+    /**
      * Integrity fields declared by a manifest entry (only present keys are returned).
      */
     private static function integrityFields(array $entry)

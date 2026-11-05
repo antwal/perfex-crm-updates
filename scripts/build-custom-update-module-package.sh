@@ -18,6 +18,9 @@ Options:
 Examples:
   ./scripts/build-custom-update-module-package.sh
   ./scripts/build-custom-update-module-package.sh --from-version 0.2.6 --to-version 0.2.7
+
+Environment:
+  MODULE_NOTE       Optional note stored as "module_additional_data" in the manifest (shown for the module update only).
 USAGE
 }
 
@@ -165,6 +168,7 @@ fi
 
 python3 - "${MANIFEST_FILE}" "${FROM_VERSION}" "${TO_VERSION}" "${ASSET_NAME}" "${PACKAGE_SHA256}" "${PACKAGE_SIGNATURE}" <<'PY'
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -195,6 +199,10 @@ if signature:
     data["module_packages"][0]["signature"] = signature
 
 data["module_latest_version"] = to_version
+
+module_note = os.environ.get("MODULE_NOTE", "").strip()
+if module_note:
+    data["module_additional_data"] = module_note
 
 if "additional_data" not in data:
     data["additional_data"] = "Release metadata for core and custom_update packages."

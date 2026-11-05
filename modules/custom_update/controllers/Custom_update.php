@@ -236,12 +236,18 @@ class Custom_update extends AdminController
 
             $this->postUpdateFinalize();
 
+            $databaseNote = '';
+
+            if ($resolution['target'] === 'module') {
+                $databaseNote = $this->upgradeModuleDatabase();
+            }
+
             $packageName = isset($resolution['package']['name']) ? $resolution['package']['name'] : basename($resolution['package']['download_url']);
 
             $targetLabel = $resolution['target'] === 'module' ? 'module' : 'core';
 
             return $this->jsonSuccess([
-                'message'      => 'Custom ' . $targetLabel . ' update package "' . html_escape($packageName) . '" extracted successfully.',
+                'message'      => 'Custom ' . $targetLabel . ' update package "' . html_escape($packageName) . '" extracted successfully.' . $databaseNote,
                 'reload'       => true,
                 'redirect_url' => admin_url() . '?custom_update_refresh=' . time(),
             ]);
@@ -423,6 +429,39 @@ class Custom_update extends AdminController
                 throw new Exception($eMessage);
             }
         }
+    }
+
+    /**
+     * Applies the module migrations of the files that were just extracted.
+     *
+     * @return string Empty on success, a warning message otherwise
+     */
+    private function upgradeModuleDatabase()
+    {
+        if (!defined('CUSTOM_UPDATE_MODULE_NAME') || !isset($this->app_modules)) {
+            return '';
+        }
+
+        $module = $this->app_modules->get(CUSTOM_UPDATE_MODULE_NAME);
+
+        // Not installed through Perfex Modules yet: nothing to upgrade.
+        if (!is_array($module) || ($module['installed_version'] ?? false) === false) {
+            return '';
+        }
+
+        require_once __DIR__ . '/../libraries/custom_update/Custom_update_module_migration.php';
+
+        try {
+            $result = Custom_update_module_migration::upgrade(CUSTOM_UPDATE_MODULE_NAME);
+        } catch (Throwable $e) {
+            $result = $e->getMessage();
+        }
+
+        if ($result === true) {
+            return ' Module database upgraded.';
+        }
+
+        return ' Warning: the module database upgrade failed (' . html_escape((string) $result) . '). Run "Upgrade database" from Setup > Modules.';
     }
 
     private function postUpdateFinalize()

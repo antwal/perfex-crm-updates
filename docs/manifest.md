@@ -41,6 +41,7 @@ Module update only:
 {
   "latest_version": 342,
   "additional_data": "Core update release.",
+  "module_additional_data": "Runs the module database migrations automatically after the update.",
   "packages": [
     {
       "from_version": 341,
@@ -70,7 +71,8 @@ Module update only:
 | `packages` | array | Core packages. `package` (a single object) is accepted too |
 | `module_latest_version` | string | Latest `custom_update` module version offered |
 | `module_packages` | array | Module packages. `module_package` (single object) is accepted too |
-| `additional_data` | string | Plain text note shown in the interface |
+| `additional_data` | string | Plain text note shown only when the core update is selected |
+| `module_additional_data` | string | Plain text note shown only when the custom_update module update is selected |
 | `depends_on` | object | GitHub channels only: where to find a package for an older core version (`release_tag`, `url`, or `page` + `per_page`) |
 
 ## Package entry fields
