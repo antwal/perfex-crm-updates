@@ -348,7 +348,7 @@
                 showMessage('#custom_update_remote_messages', 'warning', '<?= e(_l('custom_update_msg_dependency_required')); ?>');
             } else {
                 $('#custom_update_remote_btn').addClass('disabled');
-                showMessage('#custom_update_remote_messages', 'success', '<?= e(_l('custom_update_msg_latest')); ?>');
+                $('#custom_update_remote_messages').empty();
             }
 
             renderRemoteAdditionalData(response.additional_data || '');

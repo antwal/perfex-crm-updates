@@ -342,7 +342,7 @@ class Custom_update_resolver
         $html .= '<p class="mbot5"><strong>Current version:</strong> ' . html_escape($current !== '' ? $current : 'unknown') . '</p>';
 
         if (!$hasNewer) {
-            $html .= '<p class="mbot0">Up to date.</p>';
+            $html .= '<p class="mbot0">' . html_escape(function_exists('_l') ? _l('custom_update_msg_latest') : 'You are already using the latest version.') . '</p>';
         } else {
             $html .= '<p class="mbot5"><strong>New version:</strong> ' . html_escape($new) . '</p>';
 

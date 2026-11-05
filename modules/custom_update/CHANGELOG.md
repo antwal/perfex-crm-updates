@@ -2,6 +2,12 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.6.7] - 2026-11-05
+
+### Changed
+- "You are already using the latest version." is now shown only inside the **Core** and **custom_update module** blocks when they are up to date; the generic message above the output was removed and the text no longer says "custom".
+- Added migration file `067` to match module version `0.6.7`.
+
 ## [0.6.6] - 2026-11-05
 
 ### Changed

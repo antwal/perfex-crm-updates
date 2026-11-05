@@ -29,10 +29,10 @@ check('priority notice when both pending', strpos($both, 'Priority:') !== false)
 check('core block comes before module block', strpos($both, 'Core</p>') < strpos($both, 'custom_update module</p>'));
 
 $modOnly = Custom_update_resolver::renderUpdateBlocks(['latest_version' => 343, 'core_package' => [], 'module_package' => $module, 'module_latest_version' => '0.6.5', 'manifest' => $manifest], 343, '0.6.4');
-check('core up to date, no core note, no priority', strpos($modOnly, 'Up to date.') !== false && strpos($modOnly, 'Core &lt;b&gt;') === false && strpos($modOnly, 'Priority:') === false && strpos($modOnly, 'Module note') !== false);
+check('core up to date, no core note, no priority', strpos($modOnly, 'already using the latest version.') !== false && strpos($modOnly, 'Core &lt;b&gt;') === false && strpos($modOnly, 'Priority:') === false && strpos($modOnly, 'Module note') !== false);
 
 $none = Custom_update_resolver::renderUpdateBlocks(['latest_version' => 343, 'core_package' => [], 'module_package' => [], 'module_latest_version' => '0.6.5', 'manifest' => $manifest], 343, '0.6.5');
-check('everything up to date shows no notes', substr_count($none, 'Up to date.') === 2 && strpos($none, 'note') === false);
+check('everything up to date shows no notes', substr_count($none, 'already using the latest version.') === 2 && strpos($none, 'note') === false);
 
 $noPkg = Custom_update_resolver::renderUpdateBlocks(['latest_version' => 343, 'core_package' => [], 'module_package' => [], 'module_latest_version' => '0.6.5', 'manifest' => []], 341, '0.6.5');
 check('newer core without package warns', strpos($noPkg, 'No compatible package') !== false);
