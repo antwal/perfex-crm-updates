@@ -2,6 +2,16 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.6.0] - 2026-11-05
+
+### Added
+- Package integrity: manifest entries may declare `sha256` and `signature` (Ed25519 over the lowercase hex SHA-256); the downloaded ZIP is verified before extraction and deleted on failure.
+- Per-channel options: **Require SHA-256 checksum** and **Signing public key** (a configured key makes checksum and a valid signature mandatory).
+- The sodium extension is required only when a channel has a public key.
+- Priority: channels show their order (#), and "Check all" automatically selects the highest-priority channel that offers an applicable update.
+- `scripts/custom-update-sign.php` (keygen/sign) and automatic `sha256` (plus optional `signature` via `CUSTOM_UPDATE_SIGNING_KEY_FILE`) in the module manifest entry written by the build script.
+- Added no-op migration file `060` to match module version `0.6.0`.
+
 ## [0.5.0] - 2026-11-05
 
 ### Added

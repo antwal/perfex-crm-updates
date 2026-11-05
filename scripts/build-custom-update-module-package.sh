@@ -144,7 +144,13 @@ find "${PACKAGE_STAGE_DIR}" -name '.DS_Store' -delete
   zip -rq "${PACKAGE_ZIP}" "${MODULE_NAME}"
 )
 
-python3 - "${MANIFEST_FILE}" "${FROM_VERSION}" "${TO_VERSION}" "${ASSET_NAME}" <<'PY'
+PACKAGE_SHA256="$(shasum -a 256 "${PACKAGE_ZIP}" | awk '{print $1}')"
+PACKAGE_SIGNATURE=""
+if [[ -n "${CUSTOM_UPDATE_SIGNING_KEY_FILE:-}" ]]; then
+  PACKAGE_SIGNATURE="$(php "$(dirname "$0")/custom-update-sign.php" sign "${CUSTOM_UPDATE_SIGNING_KEY_FILE}" "${PACKAGE_ZIP}")"
+fi
+
+python3 - "${MANIFEST_FILE}" "${FROM_VERSION}" "${TO_VERSION}" "${ASSET_NAME}" "${PACKAGE_SHA256}" "${PACKAGE_SIGNATURE}" <<'PY'
 import json
 import sys
 from pathlib import Path
@@ -153,6 +159,8 @@ manifest_path = Path(sys.argv[1])
 from_version = sys.argv[2]
 to_version = sys.argv[3]
 asset_name = sys.argv[4]
+sha256 = sys.argv[5]
+signature = sys.argv[6]
 
 if manifest_path.exists():
     try:
@@ -168,7 +176,10 @@ data["module_packages"] = [{
     "from_version": from_version,
     "to_version": to_version,
     "asset_name": asset_name,
+    "sha256": sha256,
 }]
+if signature:
+    data["module_packages"][0]["signature"] = signature
 
 data["module_latest_version"] = to_version
 

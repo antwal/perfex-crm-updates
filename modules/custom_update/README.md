@@ -37,3 +37,18 @@ Server contract (base URL such as `https://updates.example.com/perfex`):
 
 - **Check all channels** queries every enabled channel sequentially and shows which ones offer an update; use the download button on a row to select its update, then apply it.
 - Successful results are cached per channel for 15 minutes. The cache is skipped when the installed core/module version changed, and the per-row check button always bypasses it. Applying an update always re-resolves the package from the channel.
+
+## Package Integrity and Signatures
+
+Manifest package entries (core or module) can include:
+
+- `sha256`: lowercase hex SHA-256 of the ZIP;
+- `signature`: base64 Ed25519 detached signature of that lowercase hex SHA-256 string.
+
+Channel options: **Require SHA-256 checksum** refuses packages without `sha256`; **Signing public key** (base64 Ed25519) additionally requires a valid `signature` (needs the PHP `sodium` extension). Verification happens right after download and before extraction; failing files are deleted. Packages found by scanning GitHub release assets have no checksum, so they are refused when a channel requires one. Manual ZIP uploads are not affected.
+
+Generate keys and signatures with `php scripts/custom-update-sign.php keygen <secret-file>` and `... sign <secret-file> <package.zip>`; keep the secret key out of the repository. The module build script always writes `sha256` and adds `signature` when `CUSTOM_UPDATE_SIGNING_KEY_FILE` is set.
+
+## Priority
+
+Channels are ordered with the up/down buttons. "Check all" auto-selects the first channel in that order that offers an applicable update.

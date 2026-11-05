@@ -44,7 +44,9 @@ class Custom_update extends AdminController
             $data = Custom_update_channel_factory::normalizeInput([
                 'name'          => $this->input->post('name', false),
                 'type'          => $this->input->post('type', false),
-                'owner'         => $this->input->post('owner', false),
+                'owner'            => $this->input->post('owner', false),
+                'require_checksum' => $this->input->post('require_checksum', false),
+                'public_key'       => $this->input->post('public_key', false),
                 'repo'          => $this->input->post('repo', false),
                 'url'           => $this->input->post('url', false),
                 'purchase_code' => $this->input->post('purchase_code', false),
@@ -188,7 +190,7 @@ class Custom_update extends AdminController
                 throw new Exception('CURL extension is not enabled.');
             }
 
-            [, $provider] = $this->resolveChannelProvider();
+            [$channel, $provider] = $this->resolveChannelProvider();
 
             $this->checkWritePermissions();
 
@@ -207,6 +209,21 @@ class Custom_update extends AdminController
             $zipFile = rtrim($tmpDir, '/') . '/custom-update-' . uniqid() . '-' . $resolution['latest_version'] . '.zip';
 
             $provider->download($resolution['package']['download_url'], $zipFile);
+
+            try {
+                Custom_update_integrity::verify(
+                    $zipFile,
+                    $resolution['package'],
+                    $this->custom_update_channels_model->reveal($channel)['config']
+                );
+            } catch (Exception $e) {
+                if (file_exists($zipFile)) {
+                    @unlink($zipFile);
+                }
+
+                throw $e;
+            }
+
             $this->validateZipForCoreFilesOnly($zipFile);
 
             $unzip = new Unzip();

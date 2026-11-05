@@ -211,7 +211,7 @@ class Custom_update_resolver
                 'to_version'           => $toVersion,
                 'from_version_display' => isset($entry['from_version']) ? (string) $entry['from_version'] : '',
                 'to_version_display'   => isset($entry['to_version']) ? (string) $entry['to_version'] : '',
-            ];
+            ] + self::integrityFields($entry);
         }
 
         return [];
@@ -272,10 +272,26 @@ class Custom_update_resolver
                 'name'         => $assetName !== '' ? $assetName : basename(parse_url($downloadUrl, PHP_URL_PATH)),
                 'from_version' => $fromVersion,
                 'to_version'   => $toVersion,
-            ];
+            ] + self::integrityFields($entry);
         }
 
         return [];
+    }
+
+    /**
+     * Integrity fields declared by a manifest entry (only present keys are returned).
+     */
+    private static function integrityFields(array $entry)
+    {
+        $fields = [];
+
+        foreach (['sha256', 'signature'] as $key) {
+            if (isset($entry[$key]) && is_string($entry[$key]) && trim($entry[$key]) !== '') {
+                $fields[$key] = trim($entry[$key]);
+            }
+        }
+
+        return $fields;
     }
 
     private function resolvePackageFromManifestDependency($manifest, $currentVersion, $latestVersion)

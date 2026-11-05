@@ -139,6 +139,15 @@
                         <input type="text" class="form-control" id="custom_update_channel_form_repo" autocomplete="off" placeholder="perfex-crm-updates">
                     </div>
                 </div>
+                <div class="checkbox checkbox-info">
+                    <input type="checkbox" id="custom_update_channel_form_checksum">
+                    <label for="custom_update_channel_form_checksum"><?= _l('custom_update_channel_require_checksum'); ?></label>
+                </div>
+                <div class="form-group">
+                    <label for="custom_update_channel_form_pubkey"><?= _l('custom_update_channel_public_key'); ?></label>
+                    <input type="text" class="form-control" id="custom_update_channel_form_pubkey" autocomplete="off">
+                    <p class="text-muted mtop5"><?= _l('custom_update_channel_public_key_help'); ?></p>
+                </div>
                 <div class="checkbox checkbox-primary">
                     <input type="checkbox" id="custom_update_channel_form_enabled" checked>
                     <label for="custom_update_channel_form_enabled"><?= _l('custom_update_channel_enabled'); ?></label>
@@ -274,6 +283,8 @@
             $('#custom_update_channel_form_repo').val('');
             $('#custom_update_channel_form_url').val('');
             $('#custom_update_channel_form_code').val('');
+            $('#custom_update_channel_form_checksum').prop('checked', false);
+            $('#custom_update_channel_form_pubkey').val('');
             $('#custom_update_channel_form_enabled').prop('checked', true);
             $('#custom_update_channel_form_messages').empty();
             syncChannelFields();
@@ -291,6 +302,8 @@
             $('#custom_update_channel_form_repo').val($row.attr('data-repo'));
             $('#custom_update_channel_form_url').val($row.attr('data-url'));
             $('#custom_update_channel_form_code').val('');
+            $('#custom_update_channel_form_checksum').prop('checked', String($row.attr('data-require-checksum')) === '1');
+            $('#custom_update_channel_form_pubkey').val($row.attr('data-public-key'));
             $('#custom_update_channel_form_enabled').prop('checked', String($row.attr('data-enabled')) === '1');
             $('#custom_update_channel_form_messages').empty();
             syncChannelFields();
@@ -307,6 +320,8 @@
                 repo: $('#custom_update_channel_form_repo').val(),
                 url: $('#custom_update_channel_form_url').val(),
                 purchase_code: $('#custom_update_channel_form_code').val(),
+                require_checksum: $('#custom_update_channel_form_checksum').is(':checked') ? 1 : 0,
+                public_key: $('#custom_update_channel_form_pubkey').val(),
                 enabled: $('#custom_update_channel_form_enabled').is(':checked') ? 1 : 0
             };
 
@@ -477,6 +492,11 @@
 
             chain.always(function() {
                 $btn.removeClass('disabled');
+
+                // Channels are listed by priority, so the first one with an applicable update wins.
+                if (found.length) {
+                    checkChannel(found[0], false);
+                }
 
                 var text = '<?= e(_l('custom_update_check_all_summary')); ?>'
                     .replace('%1', found.length)

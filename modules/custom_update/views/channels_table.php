@@ -15,6 +15,7 @@ $total = count($custom_update_channels);
     <table class="table table-condensed custom-update-channels-table">
         <thead>
             <tr>
+                <th>#</th>
                 <th><?= _l('custom_update_channel_name'); ?></th>
                 <th><?= _l('custom_update_channel_type'); ?></th>
                 <th><?= _l('custom_update_channel_source'); ?></th>
@@ -38,9 +39,18 @@ $total = count($custom_update_channels);
                 data-type="<?= html_escape($channel['type']); ?>"
                 data-owner="<?= html_escape($config['owner'] ?? ''); ?>"
                 data-repo="<?= html_escape($config['repo'] ?? ''); ?>"
+                data-require-checksum="<?= !empty($config['require_checksum']) ? 1 : 0; ?>"
+                data-public-key="<?= html_escape($config['public_key'] ?? ''); ?>"
                 data-url="<?= html_escape($config['url'] ?? ''); ?>"
                 data-enabled="<?= $enabled ? 1 : 0; ?>">
-                <td><?= html_escape($channel['name']); ?></td>
+                <td><?= (int) ($index + 1); ?></td>
+                <td><?= html_escape($channel['name']); ?>
+                    <?php if (!empty($config['public_key'])) { ?>
+                        <i class="fa-solid fa-shield-halved text-success" title="<?= _l('custom_update_channel_signed'); ?>"></i>
+                    <?php } elseif (!empty($config['require_checksum'])) { ?>
+                        <i class="fa-solid fa-hashtag text-info" title="<?= _l('custom_update_channel_checksum_required'); ?>"></i>
+                    <?php } ?>
+                </td>
                 <td><?= html_escape(_l('custom_update_channel_type_' . $channel['type'])); ?></td>
                 <td><?= html_escape(Custom_update_channel_factory::sourceLabel($channel['type'], $config)); ?></td>
                 <td>

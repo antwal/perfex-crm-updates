@@ -55,7 +55,7 @@ class Custom_update_channel_factory
         return [
             'name'    => $name,
             'type'    => $type,
-            'config'  => self::normalizeConfig($type, $input, $existingConfig),
+            'config'  => self::normalizeConfig($type, $input, $existingConfig) + Custom_update_integrity::normalizeOptions($input),
             'enabled' => $enabled,
         ];
     }
