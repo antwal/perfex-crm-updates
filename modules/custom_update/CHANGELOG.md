@@ -2,6 +2,12 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.6.3] - 2026-11-05
+
+### Changed
+- Test release identical to 0.6.2 in code, used only to verify remote self-updates from a release channel.
+- Added no-op migration file `063` to match module version `0.6.3`.
+
 ## [0.6.2] - 2026-11-05
 
 ### Removed
