@@ -2,6 +2,12 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.6.5] - 2026-11-05
+
+### Fixed
+- Added no-op migration files `031`-`039`, `041`-`049`, `051`-`059` so the database can be upgraded from old versions (for example 0.2.6) without hitting the "migration sequence gap" error.
+- Added migration file `065` to match module version `0.6.5`.
+
 ## [0.6.4] - 2026-11-05
 
 ### Fixed
