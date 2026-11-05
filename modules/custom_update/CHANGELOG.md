@@ -1,0 +1,72 @@
+# Changelog
+
+All notable changes to this module are documented in this file.
+
+## [0.2.7] - 2026-10-26
+
+### Changed
+- Updated GitHub remote placeholders to `antwal` (owner) and `perfex-crm-updates` (repository).
+- Updated the manual tab primary action label to **Upload and Install**.
+- Improved and aligned current EN/IT translations for the updated UI labels.
+- Added module language packs for all Perfex core-supported locales under `modules/custom_update/language/*/custom_update_lang.php`.
+- Added no-op migration file `027` to match module version `0.2.7`.
+
+## [0.2.6] - 2026-10-26
+
+### Changed
+- Replaced the remote source configuration with GitHub-only settings: **GitHub owner** and **GitHub repository**.
+- Switched remote update checks to GitHub Releases API (`/releases/latest` + recent releases list) and added release-list rendering in the remote tab output.
+- Added manifest-driven dependency resolution support (`depends_on`) with fallback release lookups when the latest release does not include a directly compatible package.
+- Updated remote apply flow to download the selected GitHub release asset package instead of custom endpoint payload posts.
+- Extended ZIP whitelist policy to allow self-update for `modules/custom_update` while preserving core-restricted behavior.
+- Added no-op migration file `026` to match module version `0.2.6`.
+
+## [0.2.5] - 2026-10-25
+
+### Changed
+- Split the custom update UI into native tabs: **Remote** (custom endpoints flow) and **Manual** (ZIP upload flow).
+- Moved the version comparison row outside tabs and renamed the custom current version label to **Your custom version**.
+- Applied a dedicated custom color style for the custom current version box to visually separate it from Perfex core update colors.
+- In remote checks, render `additional_data` as HTML below endpoint controls (matching core update behavior where provider content can appear even when already up-to-date).
+- Added no-op migration file `025` to match module version `0.2.5`.
+
+## [0.2.4] - 2026-10-25
+
+### Fixed
+- After ZIP/remote apply, force a full navigation to `admin/` with cache-busting instead of a plain page reload, so the "Database upgrade is required" screen appears immediately.
+- Added post-apply runtime cache refresh (`clearstatcache` and `opcache_reset` when available) to reduce stale file/config reads right after extraction.
+- Added no-op migration file `024` to match module version `0.2.4`.
+
+## [0.2.3] - 2026-10-25
+
+### Fixed
+- Accepted root directory entries (`application`, `assets`, `system`, `modules`) in ZIP validation, so valid update archives that include directory entries are no longer rejected.
+- Added no-op migration file `023` to match module version `0.2.3`.
+
+## [0.2.2] - 2026-10-25
+
+### Fixed
+- Added missing no-op migration files `011` through `021` to match module version `0.2.1`/`0.2.2` upgrade expectations in Perfex module migration flow.
+- Resolved "Upgrade database" failure caused by missing sequential migration files.
+- Added missing no-op migration file `022` required by module version `0.2.2`.
+
+## [0.2.1] - 2026-10-25
+
+### Fixed
+- Prevented early JavaScript execution errors on `admin/settings?group=update` by deferring custom update bindings until jQuery is available.
+- Restored button behavior for the "Apply uploaded ZIP package" action after page load.
+
+## [0.2.0] - 2026-10-25
+
+### Changed
+- Moved the module from `./perfex-crm/modules/custom_update` to `./modules/custom_update`.
+- Kept feature set unchanged while aligning directory layout with project expectations.
+
+## [0.1.0] - 2026-10-25
+
+### Added
+- Initial module release.
+- Native custom update section inside `admin/settings?group=update`.
+- Perfex-compatible custom update info/update endpoint flow with alternate purchase key.
+- Restricted ZIP update apply flow (core-only paths validation).
+- Module migration chain `001` to `010` (no-op files).
