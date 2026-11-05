@@ -10,17 +10,7 @@
     </p>
 
     <div class="row">
-        <div class="col-md-6 text-center">
-            <div class="alert custom-update-current-version-box" id="custom_update_current_version_box">
-                <h4 class="tw-font-bold !tw-text-base tw-mb-1">
-                    <?= _l('custom_update_custom_version'); ?>
-                </h4>
-                <p class="tw-font-semibold tw-mb-0" id="custom_update_current_version_text">
-                    <?= wordwrap($custom_update_current_version, 1, '.', true); ?>
-                </p>
-            </div>
-        </div>
-        <div class="col-md-6 text-center">
+        <div class="col-md-12 text-center">
             <div class="alert alert-info" id="custom_update_latest_version_box">
                 <h4 class="tw-font-bold !tw-text-base tw-mb-1">
                     <?= _l('latest_version'); ?>
@@ -160,20 +150,6 @@
         </div>
     </div>
 </div>
-
-<style>
-    #custom_update_current_version_box.custom-update-current-version-box {
-        background-color: #fff4e5;
-        border: 1px solid #ffd7a8;
-        border-left: 4px solid #ff9800;
-        color: #8c4b00;
-    }
-
-    #custom_update_current_version_box.custom-update-current-version-box h4,
-    #custom_update_current_version_box.custom-update-current-version-box p {
-        color: #8c4b00;
-    }
-</style>
 
 <script>
     function initCustomUpdateBindings($) {

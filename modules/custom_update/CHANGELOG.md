@@ -2,6 +2,12 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.6.1] - 2026-11-05
+
+### Removed
+- The "Your custom version" box: the default current-version field already reflects the custom version after an update.
+- Added no-op migration file `061` to match module version `0.6.1`.
+
 ## [0.6.0] - 2026-11-05
 
 ### Added

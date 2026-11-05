@@ -5,7 +5,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
 /*
 Module Name: Custom Update Channel
 Description: Adds a custom update channel and ZIP upload to the core system update page.
-Version: 0.6.0
+Version: 0.6.1
 Requires at least: 3.4.*
 */
 
@@ -67,7 +67,6 @@ function custom_update_render_update_section($group)
     custom_update_load_language_fallbacks();
 
     $CI->load->view('custom_update/settings_update', [
-        'custom_update_current_version' => $CI->app->get_current_db_version(),
-        'custom_update_channels'        => $CI->custom_update_channels_model->get_all(),
+        'custom_update_channels' => $CI->custom_update_channels_model->get_all(),
     ]);
 }
