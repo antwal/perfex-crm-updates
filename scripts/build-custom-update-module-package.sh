@@ -1,0 +1,185 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+usage() {
+  cat <<'USAGE'
+Build a distributable custom_update module zip and register it in update-manifest.json.
+
+Usage:
+  ./scripts/build-custom-update-module-package.sh [--from-version X.X.X] [--to-version X.X.X]
+
+Options:
+  --from-version    Optional source module version for the latest module package entry.
+                    If omitted and TO patch component > 0, it is inferred as previous patch.
+  --to-version      Optional target module version in X.X.X format.
+                    If omitted, it uses the Version header from modules/custom_update/custom_update.php.
+
+Examples:
+  ./scripts/build-custom-update-module-package.sh
+  ./scripts/build-custom-update-module-package.sh --from-version 0.2.6 --to-version 0.2.7
+USAGE
+}
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+MODULE_NAME="custom_update"
+MODULE_DIR="${ROOT_DIR}/modules/${MODULE_NAME}"
+MODULE_MAIN_FILE="${MODULE_DIR}/${MODULE_NAME}.php"
+MODULE_MIGRATIONS_DIR="${MODULE_DIR}/migrations"
+DIST_MODULES_DIR="${ROOT_DIR}/dist/modules"
+MANIFEST_FILE="${ROOT_DIR}/dist/update-manifest.json"
+
+FROM_VERSION=""
+TO_VERSION=""
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --from-version)
+      FROM_VERSION="${2:-}"
+      shift 2
+      ;;
+    --to-version)
+      TO_VERSION="${2:-}"
+      shift 2
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "Unknown option: $1" >&2
+      usage >&2
+      exit 1
+      ;;
+  esac
+done
+
+if [[ ! -f "${MODULE_MAIN_FILE}" ]]; then
+  echo "Missing module main file: ${MODULE_MAIN_FILE}" >&2
+  exit 1
+fi
+
+normalize_version_to_num() {
+  local value="$1"
+  local digits
+  digits="$(printf '%s' "${value}" | tr -cd '0-9')"
+  if [[ -z "${digits}" ]]; then
+    return 1
+  fi
+  printf '%s' "${digits}"
+}
+
+CURRENT_MODULE_VERSION="$(
+  sed -nE "s/^[[:space:]]*Version:[[:space:]]*([0-9]+\\.[0-9]+\\.[0-9]+).*/\\1/p" "${MODULE_MAIN_FILE}" | head -n1
+)"
+
+if [[ -z "${CURRENT_MODULE_VERSION}" ]]; then
+  echo "Unable to read module Version header from ${MODULE_MAIN_FILE}." >&2
+  exit 1
+fi
+
+if [[ -z "${TO_VERSION}" ]]; then
+  TO_VERSION="${CURRENT_MODULE_VERSION}"
+fi
+
+if [[ ! "${TO_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "Invalid --to-version '${TO_VERSION}'. Expected X.X.X." >&2
+  exit 1
+fi
+
+if [[ "${TO_VERSION}" != "${CURRENT_MODULE_VERSION}" ]]; then
+  echo "Module Version header (${CURRENT_MODULE_VERSION}) and --to-version (${TO_VERSION}) do not match." >&2
+  echo "Update modules/${MODULE_NAME}/${MODULE_NAME}.php first or omit --to-version." >&2
+  exit 1
+fi
+
+if [[ -z "${FROM_VERSION}" ]]; then
+  IFS='.' read -r v_major v_minor v_patch <<< "${TO_VERSION}"
+  if (( 10#${v_patch} > 0 )); then
+    FROM_VERSION="${v_major}.${v_minor}.$((10#${v_patch} - 1))"
+  else
+    echo "Cannot infer --from-version from ${TO_VERSION} (patch component is 0)." >&2
+    echo "Please provide --from-version explicitly." >&2
+    exit 1
+  fi
+fi
+
+if [[ ! "${FROM_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "Invalid --from-version '${FROM_VERSION}'. Expected X.X.X." >&2
+  exit 1
+fi
+
+FROM_VERSION_NUM="$(normalize_version_to_num "${FROM_VERSION}")"
+TO_VERSION_NUM="$(normalize_version_to_num "${TO_VERSION}")"
+
+if (( 10#${TO_VERSION_NUM} <= 10#${FROM_VERSION_NUM} )); then
+  echo "Target module version must be greater than source module version (${FROM_VERSION} -> ${TO_VERSION})." >&2
+  exit 1
+fi
+
+TO_MIGRATION_NUM="$(printf '%03d' "$((10#${TO_VERSION_NUM}))")"
+TO_MIGRATION_FILE="${MODULE_MIGRATIONS_DIR}/${TO_MIGRATION_NUM}_version_${TO_MIGRATION_NUM}.php"
+
+if [[ ! -f "${TO_MIGRATION_FILE}" ]]; then
+  echo "Missing module migration parity file: ${TO_MIGRATION_FILE}" >&2
+  exit 1
+fi
+
+PACKAGE_BASENAME="${MODULE_NAME}-${TO_VERSION}"
+PACKAGE_STAGE_DIR="${DIST_MODULES_DIR}/${PACKAGE_BASENAME}"
+PACKAGE_ZIP="${DIST_MODULES_DIR}/${PACKAGE_BASENAME}.zip"
+ASSET_NAME="$(basename "${PACKAGE_ZIP}")"
+
+mkdir -p "${DIST_MODULES_DIR}"
+rm -f "${PACKAGE_ZIP}"
+rm -rf "${PACKAGE_STAGE_DIR}"
+mkdir -p "${PACKAGE_STAGE_DIR}"
+
+cp -R "${MODULE_DIR}" "${PACKAGE_STAGE_DIR}/${MODULE_NAME}"
+rm -rf "${PACKAGE_STAGE_DIR}/${MODULE_NAME}/tests"
+find "${PACKAGE_STAGE_DIR}" -name '.DS_Store' -delete
+
+(
+  cd "${PACKAGE_STAGE_DIR}"
+  zip -rq "${PACKAGE_ZIP}" "${MODULE_NAME}"
+)
+
+python3 - "${MANIFEST_FILE}" "${FROM_VERSION}" "${TO_VERSION}" "${ASSET_NAME}" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+manifest_path = Path(sys.argv[1])
+from_version = sys.argv[2]
+to_version = sys.argv[3]
+asset_name = sys.argv[4]
+
+if manifest_path.exists():
+    try:
+        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            data = {}
+    except Exception:
+        data = {}
+else:
+    data = {}
+
+data["module_packages"] = [{
+    "from_version": from_version,
+    "to_version": to_version,
+    "asset_name": asset_name,
+}]
+
+data["module_latest_version"] = to_version
+
+if "additional_data" not in data:
+    data["additional_data"] = "Release metadata for core and custom_update packages."
+
+manifest_path.parent.mkdir(parents=True, exist_ok=True)
+manifest_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+PY
+
+echo "Module source version: ${FROM_VERSION} (${FROM_VERSION_NUM})"
+echo "Module target version: ${TO_VERSION} (${TO_VERSION_NUM})"
+echo "Module zip created:    ${PACKAGE_ZIP}"
+echo "Manifest updated:      ${MANIFEST_FILE}"

@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+usage() {
+  cat <<'USAGE'
+Upload release assets referenced by dist/update-manifest.json to GitHub Releases.
+
+Usage:
+  ./scripts/upload-github-release-assets.sh [--only all|core|module] <owner/repo> <tag>
+
+Example:
+  ./scripts/upload-github-release-assets.sh antwal/perfex-crm-updates v3.4.2
+  ./scripts/upload-github-release-assets.sh --only module antwal/perfex-crm-updates v0.2.8
+USAGE
+}
+
+ONLY_SCOPE="all"
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --only)
+      ONLY_SCOPE="${2:-}"
+      shift 2
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      break
+      ;;
+  esac
+done
+
+if [[ "${ONLY_SCOPE}" != "all" && "${ONLY_SCOPE}" != "core" && "${ONLY_SCOPE}" != "module" ]]; then
+  echo "Invalid --only value '${ONLY_SCOPE}'. Expected one of: all, core, module." >&2
+  exit 1
+fi
+
+REPO="${1:-}"
+TAG="${2:-}"
+
+if [[ -z "${REPO}" || -z "${TAG}" ]]; then
+  usage >&2
+  exit 1
+fi
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DIST_DIR="${ROOT_DIR}/dist"
+MANIFEST_ASSET="${DIST_DIR}/update-manifest.json"
+
+if [[ ! -f "${MANIFEST_ASSET}" ]]; then
+  echo "Manifest not found: ${MANIFEST_ASSET}" >&2
+  exit 1
+fi
+
+MANIFEST_ASSET_NAMES=()
+while IFS= read -r line; do
+  [[ -n "${line}" ]] && MANIFEST_ASSET_NAMES+=("${line}")
+done < <(
+  python3 - "${MANIFEST_ASSET}" "${ONLY_SCOPE}" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+manifest_path = Path(sys.argv[1])
+scope = sys.argv[2]
+data = json.loads(manifest_path.read_text(encoding="utf-8"))
+
+names = set()
+for key, key_scope in (("packages", "core"), ("module_packages", "module")):
+    if scope not in ("all", key_scope):
+        continue
+    value = data.get(key)
+    if isinstance(value, list):
+        for entry in value:
+            if isinstance(entry, dict):
+                asset = entry.get("asset_name")
+                if isinstance(asset, str) and asset.strip():
+                    names.add(asset.strip())
+
+for item in sorted(names):
+    print(item)
+PY
+)
+
+ASSETS_TO_UPLOAD=("${MANIFEST_ASSET}")
+
+for asset_name in "${MANIFEST_ASSET_NAMES[@]}"; do
+  asset_path=""
+
+  if [[ -f "${DIST_DIR}/${asset_name}" ]]; then
+    asset_path="${DIST_DIR}/${asset_name}"
+  else
+    asset_path="$(find "${DIST_DIR}" -maxdepth 3 -type f -name "${asset_name}" | head -n1)"
+  fi
+
+  if [[ -z "${asset_path}" ]]; then
+    echo "Asset referenced in manifest not found locally: ${asset_name}" >&2
+    exit 1
+  fi
+
+  ASSETS_TO_UPLOAD+=("${asset_path}")
+done
+
+if ! gh release view "${TAG}" --repo "${REPO}" >/dev/null 2>&1; then
+  gh release create "${TAG}" \
+    --repo "${REPO}" \
+    --title "Perfex CRM ${TAG}" \
+    --notes "Automated release assets upload."
+fi
+
+gh release upload "${TAG}" \
+  "${ASSETS_TO_UPLOAD[@]}" \
+  --repo "${REPO}" \
+  --clobber
+
+echo "Uploaded assets to ${REPO} release ${TAG}:"
+for asset in "${ASSETS_TO_UPLOAD[@]}"; do
+  echo "- ${asset}"
+done
