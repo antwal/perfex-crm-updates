@@ -14,19 +14,27 @@ $fail = 0;
 function check($name, $ok)
 {
     global $fail;
-    echo ($ok ? 'ok   ' : 'FAIL ') . $name . "\n";
+    echo ($ok ? 'PASS  ' : 'FAIL  ') . $name . "\n";
     $fail += $ok ? 0 : 1;
 }
 
 $manifest = ['additional_data' => 'Core <b>note</b>', 'module_additional_data' => "Module note\nline2"];
+$core     = ['name' => 'core.zip', 'to_version' => 343];
+$module   = ['name' => 'mod.zip', 'to_version' => 65, 'to_version_display' => '0.6.5'];
 
-$core = Custom_update_resolver::releaseNoteHtml(['target' => 'core', 'manifest' => $manifest, 'package' => ['from_version' => 342, 'to_version' => 343]]);
-check('core note title and escaped body', strpos($core, 'Core update: 3.4.2 → 3.4.3') !== false && strpos($core, 'Core &lt;b&gt;note') !== false && strpos($core, 'Module note') === false);
+$both = Custom_update_resolver::renderUpdateBlocks(['latest_version' => 343, 'core_package' => $core, 'module_package' => $module, 'module_latest_version' => '0.6.5', 'manifest' => $manifest], 342, '0.2.8');
+check('core block has versions, package and escaped note', strpos($both, 'Core</p>') !== false && strpos($both, '3.4.2') !== false && strpos($both, '3.4.3') !== false && strpos($both, 'core.zip') !== false && strpos($both, 'Core &lt;b&gt;note') !== false);
+check('module block has versions, package and note', strpos($both, 'custom_update module</p>') !== false && strpos($both, '0.2.8') !== false && strpos($both, '0.6.5') !== false && strpos($both, 'mod.zip') !== false && strpos($both, 'Module note<br') !== false);
+check('priority notice when both pending', strpos($both, 'Priority:') !== false);
+check('core block comes before module block', strpos($both, 'Core</p>') < strpos($both, 'custom_update module</p>'));
 
-$module = Custom_update_resolver::releaseNoteHtml(['target' => 'module', 'manifest' => $manifest, 'package' => ['from_version' => 62, 'to_version' => 63]]);
-check('module note title and body', strpos($module, 'custom_update module update: 0.6.2 → 0.6.3') !== false && strpos($module, 'Module note<br') !== false && strpos($module, 'Core') === false);
+$modOnly = Custom_update_resolver::renderUpdateBlocks(['latest_version' => 343, 'core_package' => [], 'module_package' => $module, 'module_latest_version' => '0.6.5', 'manifest' => $manifest], 343, '0.6.4');
+check('core up to date, no core note, no priority', strpos($modOnly, 'Up to date.') !== false && strpos($modOnly, 'Core &lt;b&gt;') === false && strpos($modOnly, 'Priority:') === false && strpos($modOnly, 'Module note') !== false);
 
-check('no note for module without module_additional_data', Custom_update_resolver::releaseNoteHtml(['target' => 'module', 'manifest' => ['additional_data' => 'x'], 'package' => ['to_version' => 63]]) === '');
-check('no package no note', Custom_update_resolver::releaseNoteHtml(['target' => 'core', 'manifest' => $manifest]) === '');
+$none = Custom_update_resolver::renderUpdateBlocks(['latest_version' => 343, 'core_package' => [], 'module_package' => [], 'module_latest_version' => '0.6.5', 'manifest' => $manifest], 343, '0.6.5');
+check('everything up to date shows no notes', substr_count($none, 'Up to date.') === 2 && strpos($none, 'note') === false);
+
+$noPkg = Custom_update_resolver::renderUpdateBlocks(['latest_version' => 343, 'core_package' => [], 'module_package' => [], 'module_latest_version' => '0.6.5', 'manifest' => []], 341, '0.6.5');
+check('newer core without package warns', strpos($noPkg, 'No compatible package') !== false);
 
 exit($fail ? 1 : 0);

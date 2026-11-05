@@ -204,7 +204,10 @@ function check($label, $expected, $actual, &$failures)
 
 foreach ($scenarios as $name => $scenario) {
     $actual = json_decode(json_encode(run_new($scenario)), true);
-    check('scenario ' . $name, $golden['scenarios'][$name], $actual, $failures);
+    $expected = $golden['scenarios'][$name];
+    // The HTML layout was redesigned on purpose; it is covered by release_note_test.php.
+    unset($actual['html'], $expected['html']);
+    check('scenario ' . $name, $expected, $actual, $failures);
 }
 
 foreach ($pathCases as $path) {

@@ -133,27 +133,9 @@ class Custom_update_http_provider implements Custom_update_provider_interface
     {
         $html  = '<div class="alert alert-info">';
         $html .= '<p class="bold mbot10">Server: ' . html_escape($this->baseUrl) . '</p>';
-        $html .= '<p class="mbot5"><strong>Current core version:</strong> ' . html_escape(wordwrap((string) $currentVersion, 1, '.', true)) . '</p>';
-
-        if (is_string($currentModuleVersion) && trim($currentModuleVersion) !== '') {
-            $html .= '<p class="mbot5"><strong>Current custom_update version:</strong> ' . html_escape($currentModuleVersion) . '</p>';
-        }
-
-        if (!empty($resolution['module_latest_version']) && is_string($resolution['module_latest_version'])) {
-            $html .= '<p class="mbot5"><strong>Latest custom_update version:</strong> ' . html_escape($resolution['module_latest_version']) . '</p>';
-        }
-
         $html .= '</div>';
 
-        if (!empty($resolution['package'])) {
-            $packageName = isset($resolution['package']['name']) ? (string) $resolution['package']['name'] : basename(parse_url($resolution['package']['download_url'], PHP_URL_PATH));
-            $targetLabel = ($resolution['target'] ?? '') === 'module' ? 'custom_update module' : 'core';
-            $html       .= '<div class="alert alert-success mtop10"><strong>Compatible ' . html_escape($targetLabel) . ' package:</strong> ' . html_escape($packageName) . '</div>';
-        } elseif (!empty($resolution['update_available'])) {
-            $html .= '<div class="alert alert-warning mtop10">A newer version exists, but the server manifest lists no compatible package for your current version.</div>';
-        }
-
-        $html .= Custom_update_resolver::releaseNoteHtml($resolution);
+        $html .= Custom_update_resolver::renderUpdateBlocks($resolution, $currentVersion, $currentModuleVersion);
 
         return $html;
     }

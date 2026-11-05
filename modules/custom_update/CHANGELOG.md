@@ -2,6 +2,13 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.6.6] - 2026-11-05
+
+### Changed
+- Remote check output redesigned into distinct blocks: source header, **Core** (current version, new version, package, `additional_data`) and **custom_update module** (current version, new version, package, `module_additional_data`).
+- Notes are shown only for a pending update; a priority notice explains that the core update is applied first when both are pending.
+- Added migration file `066` to match module version `0.6.6`. (Version `0.6.5` already ships migration `065`.)
+
 ## [0.6.5] - 2026-11-05
 
 ### Fixed

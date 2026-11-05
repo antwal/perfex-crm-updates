@@ -121,16 +121,6 @@ class Custom_update_github_provider implements Custom_update_provider_interface
 
         $html = '<div class="alert alert-info">';
         $html .= '<p class="bold mbot10">GitHub repository: ' . html_escape($owner . '/' . $repo) . '</p>';
-        $html .= '<p class="mbot5"><strong>Current core version:</strong> ' . html_escape(wordwrap((string) $currentVersion, 1, '.', true)) . '</p>';
-
-        if (is_string($currentModuleVersion) && trim($currentModuleVersion) !== '') {
-            $html .= '<p class="mbot5"><strong>Current custom_update version:</strong> ' . html_escape($currentModuleVersion) . '</p>';
-        }
-
-        if (isset($resolution['module_latest_version']) && is_string($resolution['module_latest_version']) && trim($resolution['module_latest_version']) !== '') {
-            $html .= '<p class="mbot5"><strong>Latest custom_update version:</strong> ' . html_escape($resolution['module_latest_version']) . '</p>';
-        }
-
         $html .= '<ul class="mbot0">';
 
         if (is_array($releaseList)) {
@@ -161,27 +151,7 @@ class Custom_update_github_provider implements Custom_update_provider_interface
         $html .= '</ul>';
         $html .= '</div>';
 
-        if (!empty($resolution['package'])) {
-            $packageName = isset($resolution['package']['name']) ? (string) $resolution['package']['name'] : basename(parse_url($resolution['package']['download_url'], PHP_URL_PATH));
-            $html       .= '<div class="alert alert-success mtop10">';
-            $targetLabel = $resolution['target'] === 'module' ? 'custom_update module' : 'core';
-            $html       .= '<strong>Compatible ' . html_escape($targetLabel) . ' package:</strong> ' . html_escape($packageName);
-            $html       .= '</div>';
-        } elseif (!empty($resolution['update_available'])) {
-            $html .= '<div class="alert alert-warning mtop10">';
-            $html .= 'A newer release exists, but no compatible package was found for your current version. ';
-
-            if (!empty($resolution['dependency'])) {
-                $dependencyData = json_encode($resolution['dependency']);
-                if (is_string($dependencyData)) {
-                    $html .= 'Dependency hint: <code>' . html_escape($dependencyData) . '</code>';
-                }
-            }
-
-            $html .= '</div>';
-        }
-
-        $html .= Custom_update_resolver::releaseNoteHtml($resolution);
+        $html .= Custom_update_resolver::renderUpdateBlocks($resolution, $currentVersion, $currentModuleVersion);
 
         return $html;
     }

@@ -279,34 +279,95 @@ class Custom_update_resolver
     }
 
     /**
-     * HTML note for the package that is about to be applied: "additional_data" for the core,
-     * "module_additional_data" for the custom_update module. Returns an empty string when no note exists.
+     * Renders separate blocks for the core and the custom_update module (current version, new version,
+     * package and release note), followed by a priority notice when both have a pending package.
      */
-    public static function releaseNoteHtml(array $resolution)
+    public static function renderUpdateBlocks(array $resolution, $currentVersion, $currentModuleVersion)
     {
-        if (empty($resolution['package'])) {
-            return '';
+        $manifest      = isset($resolution['manifest']) && is_array($resolution['manifest']) ? $resolution['manifest'] : [];
+        $corePackage   = !empty($resolution['core_package']) && is_array($resolution['core_package']) ? $resolution['core_package'] : [];
+        $modulePackage = !empty($resolution['module_package']) && is_array($resolution['module_package']) ? $resolution['module_package'] : [];
+
+        $latestCore   = isset($resolution['latest_version']) ? (int) $resolution['latest_version'] : 0;
+        $coreNew      = !empty($corePackage['to_version']) ? (int) $corePackage['to_version'] : $latestCore;
+        $coreHasNewer = $coreNew > (int) $currentVersion;
+
+        $moduleCurrent = is_string($currentModuleVersion) ? trim($currentModuleVersion) : '';
+        $moduleNew     = '';
+
+        if (!empty($modulePackage['to_version_display'])) {
+            $moduleNew = (string) $modulePackage['to_version_display'];
+        } elseif (!empty($resolution['module_latest_version']) && is_string($resolution['module_latest_version'])) {
+            $moduleNew = trim($resolution['module_latest_version']);
         }
 
-        $manifest = isset($resolution['manifest']) && is_array($resolution['manifest']) ? $resolution['manifest'] : [];
-        $isModule = ($resolution['target'] ?? '') === 'module';
-        $key      = $isModule ? 'module_additional_data' : 'additional_data';
-        $note     = isset($manifest[$key]) && is_string($manifest[$key]) ? trim($manifest[$key]) : '';
+        $moduleCurrentNum = self::normalizeVersion($moduleCurrent);
+        $moduleNewNum     = self::normalizeVersion($moduleNew);
+        $moduleHasNewer   = !empty($modulePackage) || (is_int($moduleCurrentNum) && is_int($moduleNewNum) && $moduleNewNum > $moduleCurrentNum);
 
-        if ($note === '') {
-            return '';
+        $html = self::renderBlock(
+            'Core',
+            wordwrap((string) $currentVersion, 1, '.', true),
+            $coreHasNewer ? wordwrap((string) $coreNew, 1, '.', true) : '',
+            $coreHasNewer,
+            $corePackage,
+            isset($manifest['additional_data']) && is_string($manifest['additional_data']) ? $manifest['additional_data'] : '',
+            !empty($resolution['dependency']) ? $resolution['dependency'] : null
+        );
+
+        $html .= self::renderBlock(
+            'custom_update module',
+            $moduleCurrent,
+            $moduleHasNewer ? $moduleNew : '',
+            $moduleHasNewer,
+            $modulePackage,
+            isset($manifest['module_additional_data']) && is_string($manifest['module_additional_data']) ? $manifest['module_additional_data'] : '',
+            null
+        );
+
+        if (!empty($corePackage) && !empty($modulePackage)) {
+            $html .= '<div class="alert alert-warning mtop10"><strong>Priority:</strong> the core update is applied first. '
+                . 'Check for updates again after it completes to apply the custom_update module update.</div>';
         }
 
-        $package = $resolution['package'];
-        $title   = $isModule ? 'custom_update module update' : 'Core update';
-        $from    = isset($package['from_version']) && $package['from_version'] !== null ? (string) $package['from_version'] : '';
-        $to      = isset($package['to_version']) ? (string) $package['to_version'] : '';
+        return $html;
+    }
 
-        if ($from !== '' && $to !== '') {
-            $title .= ': ' . ($isModule ? wordwrap(str_pad($from, 3, '0', STR_PAD_LEFT), 1, '.', true) . ' → ' . wordwrap(str_pad($to, 3, '0', STR_PAD_LEFT), 1, '.', true) : wordwrap($from, 1, '.', true) . ' → ' . wordwrap($to, 1, '.', true));
+    private static function renderBlock($title, $current, $new, $hasNewer, array $package, $note, $dependency)
+    {
+        $class = !$hasNewer ? 'alert-success' : (!empty($package) ? 'alert-info' : 'alert-warning');
+
+        $html  = '<div class="alert ' . $class . ' mtop10">';
+        $html .= '<p class="bold mbot10">' . html_escape($title) . '</p>';
+        $html .= '<p class="mbot5"><strong>Current version:</strong> ' . html_escape($current !== '' ? $current : 'unknown') . '</p>';
+
+        if (!$hasNewer) {
+            $html .= '<p class="mbot0">Up to date.</p>';
+        } else {
+            $html .= '<p class="mbot5"><strong>New version:</strong> ' . html_escape($new) . '</p>';
+
+            if (!empty($package)) {
+                $name  = isset($package['name']) ? (string) $package['name'] : basename((string) parse_url((string) ($package['download_url'] ?? ''), PHP_URL_PATH));
+                $html .= '<p class="mbot5"><strong>Package:</strong> ' . html_escape($name) . '</p>';
+
+                if (trim((string) $note) !== '') {
+                    $html .= '<p class="mbot0"><strong>Notes:</strong><br>' . nl2br(html_escape(trim((string) $note))) . '</p>';
+                }
+            } else {
+                $html .= '<p class="mbot0">No compatible package was found for your current version.';
+
+                if (is_array($dependency)) {
+                    $encoded = json_encode($dependency);
+                    if (is_string($encoded)) {
+                        $html .= ' Dependency hint: <code>' . html_escape($encoded) . '</code>';
+                    }
+                }
+
+                $html .= '</p>';
+            }
         }
 
-        return '<div class="alert alert-info mtop10"><p class="bold mbot5">' . html_escape($title) . '</p>' . nl2br(html_escape($note)) . '</div>';
+        return $html . '</div>';
     }
 
     /**
