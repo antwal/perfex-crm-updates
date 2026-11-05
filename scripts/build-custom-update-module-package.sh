@@ -128,7 +128,10 @@ fi
 PACKAGE_BASENAME="${MODULE_NAME}-${TO_VERSION}"
 PACKAGE_STAGE_DIR="${DIST_MODULES_DIR}/${PACKAGE_BASENAME}"
 PACKAGE_ZIP="${DIST_MODULES_DIR}/${PACKAGE_BASENAME}.zip"
-ASSET_NAME="$(basename "${PACKAGE_ZIP}")"
+# Remote updater package: extracted at the Perfex root, so it must be rooted at modules/<name>/.
+UPDATE_PACKAGE_ZIP="${DIST_MODULES_DIR}/${PACKAGE_BASENAME}-update.zip"
+UPDATE_STAGE_DIR="${DIST_MODULES_DIR}/${PACKAGE_BASENAME}-update"
+ASSET_NAME="$(basename "${UPDATE_PACKAGE_ZIP}")"
 
 mkdir -p "${DIST_MODULES_DIR}"
 rm -f "${PACKAGE_ZIP}"
@@ -144,10 +147,20 @@ find "${PACKAGE_STAGE_DIR}" -name '.DS_Store' -delete
   zip -rq "${PACKAGE_ZIP}" "${MODULE_NAME}"
 )
 
-PACKAGE_SHA256="$(shasum -a 256 "${PACKAGE_ZIP}" | awk '{print $1}')"
+rm -f "${UPDATE_PACKAGE_ZIP}"
+rm -rf "${UPDATE_STAGE_DIR}"
+mkdir -p "${UPDATE_STAGE_DIR}/modules"
+cp -R "${PACKAGE_STAGE_DIR}/${MODULE_NAME}" "${UPDATE_STAGE_DIR}/modules/${MODULE_NAME}"
+(
+  cd "${UPDATE_STAGE_DIR}"
+  zip -rq "${UPDATE_PACKAGE_ZIP}" modules
+)
+rm -rf "${UPDATE_STAGE_DIR}"
+
+PACKAGE_SHA256="$(shasum -a 256 "${UPDATE_PACKAGE_ZIP}" | awk '{print $1}')"
 PACKAGE_SIGNATURE=""
 if [[ -n "${CUSTOM_UPDATE_SIGNING_KEY_FILE:-}" ]]; then
-  PACKAGE_SIGNATURE="$(php "$(dirname "$0")/custom-update-sign.php" sign "${CUSTOM_UPDATE_SIGNING_KEY_FILE}" "${PACKAGE_ZIP}")"
+  PACKAGE_SIGNATURE="$(php "$(dirname "$0")/custom-update-sign.php" sign "${CUSTOM_UPDATE_SIGNING_KEY_FILE}" "${UPDATE_PACKAGE_ZIP}")"
 fi
 
 python3 - "${MANIFEST_FILE}" "${FROM_VERSION}" "${TO_VERSION}" "${ASSET_NAME}" "${PACKAGE_SHA256}" "${PACKAGE_SIGNATURE}" <<'PY'
@@ -192,5 +205,6 @@ PY
 
 echo "Module source version: ${FROM_VERSION} (${FROM_VERSION_NUM})"
 echo "Module target version: ${TO_VERSION} (${TO_VERSION_NUM})"
-echo "Module zip created:    ${PACKAGE_ZIP}"
+echo "Module zip created:    ${PACKAGE_ZIP} (install via Modules > Upload)"
+echo "Updater zip created:   ${UPDATE_PACKAGE_ZIP} (referenced by the manifest)"
 echo "Manifest updated:      ${MANIFEST_FILE}"

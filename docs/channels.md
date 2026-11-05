@@ -1,0 +1,107 @@
+# Update channels
+
+A channel is configured in **Setup > Settings > Update > Update channels**. Three types are available.
+
+| Type | Source | Authentication |
+|------|--------|----------------|
+| GitHub repository | Releases of `owner/repository` through the GitHub API | none (public repositories) |
+| Server (public) | `https://host/path/update-manifest.json` | none |
+| Server (purchase code) | same as above | purchase code sent as a Bearer token |
+
+Every channel can additionally require a SHA-256 checksum and/or a signing public key, see
+[integrity.md](integrity.md).
+
+## GitHub repository
+
+Enter the owner and the repository name (for example `antwal` / `perfex-crm-updates`).
+
+The module reads the **latest release** of the repository and looks for one of these assets, in this order:
+`update-manifest.json`, `perfex-update-manifest.json`, `custom-update-manifest.json`, `manifest.json`.
+The manifest format is described in [manifest.md](manifest.md). All packages referenced by `asset_name`
+must be assets of the **same release** as the manifest.
+
+Without a manifest, ZIP assets named `...from-<from>-to-<to>...zip` are matched by name, but such packages
+have no checksum and are refused on channels that require one.
+
+Publishing steps: see [publishing.md](publishing.md).
+
+## Public server
+
+Any HTTPS web server that can serve static files works. The channel URL is the base folder; the module requests:
+
+```
+GET https://updates.example.com/perfex/update-manifest.json
+GET https://updates.example.com/perfex/<asset_name>       (for every package)
+```
+
+Rules enforced by the module:
+
+- the URL must be `https://`, without credentials, query string or fragment (max 255 characters);
+- `asset_name` may only contain letters, digits, `.`, `_` and `-` and is resolved as `<base URL>/<asset_name>`;
+- an absolute `url` in a package entry is accepted only if it has the **same host and port** as the channel;
+- redirects to a different host are refused;
+- the manifest must be valid JSON and at most 1 MiB;
+- `depends_on` is not supported (list every package directly in `packages` / `module_packages`).
+
+Example layout on the server:
+
+```
+/var/www/updates/perfex/
+├── update-manifest.json
+├── perfex-crm-update-from-3.4.1-to-3.4.2.zip
+└── custom_update-0.6.2-update.zip
+```
+
+No server-side code is required.
+
+## Purchase-code server
+
+Same layout as the public server, but the server decides whether to serve the files. For every request
+(manifest and packages) the module sends:
+
+```
+Authorization: Bearer <purchase code>
+X-Site-Url: https://crm.customer.example
+User-Agent: Perfex-Custom-Update
+```
+
+The purchase code is stored encrypted in the database, is sent only to the channel host, and is never shown again
+in the interface (leave the field empty when editing to keep the stored code). Allowed characters are letters,
+digits, `.`, `_` and `-` (max 128).
+
+Your server must answer `401` or `403` for a missing, wrong or revoked code. A minimal PHP example of a
+gatekeeper placed in front of the files (every request is rewritten to this script):
+
+```php
+<?php
+$header = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+$code   = preg_match('/^Bearer\s+(\S+)$/', $header, $m) ? $m[1] : '';
+
+if ($code === '' || !is_valid_purchase_code($code, $_SERVER['HTTP_X_SITE_URL'] ?? '')) {
+    http_response_code(403);
+    exit;
+}
+
+$file = basename(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH));   // never trust the path
+$path = __DIR__ . '/files/' . $file;
+
+if (!is_file($path)) {
+    http_response_code(404);
+    exit;
+}
+
+header('Content-Type: ' . (substr($file, -5) === '.json' ? 'application/json' : 'application/zip'));
+header('Content-Length: ' . filesize($path));
+readfile($path);
+```
+
+`is_valid_purchase_code()` is yours: check the code against your own sales records (or a marketplace API) and,
+if you want, bind it to the `X-Site-Url` value. You can serve different manifests per code, for example to offer
+a customer only the packages they paid for. Some web servers do not pass the `Authorization` header to PHP by
+default; with Apache add `SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1`.
+
+## Priority and automatic selection
+
+Channels are ordered with the arrows in the table; the number in the **#** column is the priority (1 = highest).
+After **Check all channels** the highest-priority channel that offers an applicable update is selected.
+Disabled channels are skipped.

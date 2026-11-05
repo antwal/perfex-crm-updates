@@ -8,15 +8,21 @@ Build a Perfex core update package from the local code tree.
 
 Usage:
   ./scripts/build-perfex-update-package.sh --to-version X.X.X [--from-version X.X.X]
+  ./scripts/build-perfex-update-package.sh --to-version X.X.X --patch security/<file>.patch [--base-dir DIR]
 
 Options:
   --to-version      Required target version in X.X.X format.
   --from-version    Optional source version override in X.X.X format.
                     If omitted, the script reads the current version from:
                     perfex-crm/application/config/migration.php
+  --patch           Build from a pristine Perfex tree plus this patch (git apply, run from the Perfex root).
+                    The patched tree is created in a temporary folder; the source tree is not modified.
+  --base-dir        Pristine Perfex tree used with --patch (default: perfex-crm-<from-version>, e.g. perfex-crm-3.4.1).
+                    The source version is read from its application/config/migration.php.
 
-Example:
+Examples:
   ./scripts/build-perfex-update-package.sh --to-version 3.4.3
+  ./scripts/build-perfex-update-package.sh --to-version 3.4.2 --patch security/perfex-3.4.2-core-fix.patch --base-dir perfex-crm-3.4.1
 USAGE
 }
 
@@ -27,6 +33,8 @@ MANIFEST_FILE="${DIST_DIR}/update-manifest.json"
 
 TO_VERSION_LABEL=""
 FROM_VERSION_OVERRIDE=""
+PATCH_FILE=""
+BASE_DIR=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -36,6 +44,14 @@ while [[ $# -gt 0 ]]; do
       ;;
     --from-version)
       FROM_VERSION_OVERRIDE="${2:-}"
+      shift 2
+      ;;
+    --patch)
+      PATCH_FILE="${2:-}"
+      shift 2
+      ;;
+    --base-dir)
+      BASE_DIR="${2:-}"
       shift 2
       ;;
     -h|--help)
@@ -59,6 +75,30 @@ fi
 if [[ ! "${TO_VERSION_LABEL}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   echo "Invalid --to-version '${TO_VERSION_LABEL}'. Expected X.X.X." >&2
   exit 1
+fi
+
+if [[ -n "${PATCH_FILE}" ]]; then
+  if [[ ! -f "${PATCH_FILE}" ]]; then
+    echo "Patch file not found: ${PATCH_FILE}" >&2
+    exit 1
+  fi
+  PATCH_FILE="$(cd "$(dirname "${PATCH_FILE}")" && pwd)/$(basename "${PATCH_FILE}")"
+  BASE_DIR="${BASE_DIR:-${ROOT_DIR}/perfex-crm-${FROM_VERSION_OVERRIDE:-3.4.1}}"
+  if [[ ! -d "${BASE_DIR}/application" ]]; then
+    echo "Base tree not found: ${BASE_DIR}" >&2
+    exit 1
+  fi
+  PATCHED_DIR="$(mktemp -d)"
+  trap 'rm -rf "${PATCHED_DIR}"' EXIT
+  for rel in application/config/migration.php application/controllers/Core_controller.php application/models/Core_model.php; do
+    mkdir -p "${PATCHED_DIR}/$(dirname "${rel}")"
+    cp "${BASE_DIR}/${rel}" "${PATCHED_DIR}/${rel}"
+  done
+  (cd "${PATCHED_DIR}" && git apply "${PATCH_FILE}") || {
+    echo "Patch does not apply cleanly to ${BASE_DIR}." >&2
+    exit 1
+  }
+  SOURCE_DIR="${PATCHED_DIR}"
 fi
 
 normalize_version_to_num() {

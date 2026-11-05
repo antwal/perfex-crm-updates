@@ -20,6 +20,8 @@ Release metadata is tracked in:
 
 - `dist/update-manifest.json`
 
+Documentation for channel and manifest authors is in `docs/` (start with `docs/README.md`).
+
 The full release contract and selection logic are documented in:
 
 - `GITHUB-RELEASE-UPDATER-SPEC.md`
@@ -48,3 +50,7 @@ Scripts are provided in `scripts/`:
 
 The upload script publishes `update-manifest.json` and selected assets referenced by manifest `asset_name` entries.  
 Use `--only module` when the core patch is already applied and only the latest module package must be released.
+
+Core packages can be rebuilt from a pristine tree plus the patch:
+`./scripts/build-perfex-update-package.sh --to-version 3.4.2 --patch security/perfex-3.4.2-core-fix.patch --base-dir perfex-crm-3.4.1`.
+The module build also produces `custom_update-<version>-update.zip` (root `modules/custom_update/`), the file referenced by the manifest for remote self-updates; `custom_update-<version>.zip` is for installing through Perfex Modules.
