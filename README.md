@@ -53,4 +53,16 @@ Use `--only module` when the core patch is already applied and only the latest m
 
 Core packages can be rebuilt from a pristine tree plus the patch:
 `./scripts/build-perfex-update-package.sh --to-version 3.4.2 --patch security/perfex-3.4.2-core-fix.patch --base-dir perfex-crm-3.4.1`.
-The module build also produces `custom_update-<version>-update.zip` (root `modules/custom_update/`), the file referenced by the manifest for remote self-updates; `custom_update-<version>.zip` is for installing through Perfex Modules.
+
+### Module ZIP files: which one to use
+
+The module build produces two ZIP files with different folder layouts. They are not interchangeable:
+
+| File | Root folder | Use |
+|------|-------------|-----|
+| `custom_update-<version>.zip` | `custom_update/` | **First installation** on a new Perfex CRM: Setup > Modules > Upload module |
+| `custom_update-<version>-update.zip` | `modules/custom_update/` | **Remote self-update**: referenced by `module_packages` in the manifest |
+
+The remote updater extracts packages into the Perfex root and only accepts allowed paths (`application/`, `assets/`, `system/`, `modules/custom_update/`, ...). A ZIP rooted at `custom_update/` is rejected with "Disallowed path", so the manifest must always reference the `-update.zip` file.
+
+The upload script publishes both files for the module: the `-update.zip` referenced by the manifest and the matching first-install `custom_update-<version>.zip`, so new installations can download the module from the release page.

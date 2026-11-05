@@ -48,7 +48,7 @@ Output in `dist/modules/`:
 | File | Use |
 |------|-----|
 | `custom_update-0.6.2.zip` | First installation: **Modules > Upload module** (root folder `custom_update/`) |
-| `custom_update-0.6.2-update.zip` | Remote updates (root `modules/custom_update/`), referenced by the manifest |
+| `custom_update-0.6.2-update.zip` | Remote updates (root `modules/custom_update/`), referenced by the manifest. The manifest must never reference the plain `custom_update-0.6.2.zip`: its root folder is not an allowed path and the update fails with "Disallowed path" |
 
 The manifest receives the latest module entry, with the `sha256` of the update ZIP (and a `signature` when
 `CUSTOM_UPDATE_SIGNING_KEY_FILE` is set).
@@ -65,6 +65,8 @@ release and `asset_name` is resolved against its assets.
 # module only (core already published and unchanged)
 ./scripts/upload-github-release-assets.sh --only module antwal/perfex-crm-updates v0.6.2
 ```
+
+The upload script also publishes the matching first-install `custom_update-<version>.zip` (not listed in the manifest) so new installations can download the module from the release page and install it with Setup > Modules > Upload module.
 
 Create the release first (`gh release create <tag>`) if it does not exist. It must be the repository's **latest**
 release (not a draft or pre-release).

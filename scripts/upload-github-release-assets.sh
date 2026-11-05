@@ -102,6 +102,16 @@ for asset_name in "${MANIFEST_ASSET_NAMES[@]}"; do
   fi
 
   ASSETS_TO_UPLOAD+=("${asset_path}")
+
+  # Also publish the first-install package (custom_update-X.zip) next to the updater package (custom_update-X-update.zip).
+  if [[ "${asset_name}" == *-update.zip && ( "${ONLY_SCOPE}" == "all" || "${ONLY_SCOPE}" == "module" ) ]]; then
+    install_name="${asset_name%-update.zip}.zip"
+    install_path="$(dirname "${asset_path}")/${install_name}"
+
+    if [[ "${install_name}" == custom_update-* && -f "${install_path}" ]]; then
+      ASSETS_TO_UPLOAD+=("${install_path}")
+    fi
+  fi
 done
 
 if ! gh release view "${TAG}" --repo "${REPO}" >/dev/null 2>&1; then
