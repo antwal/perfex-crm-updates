@@ -21,7 +21,7 @@ Current core package chain prepared in this workspace:
 - `3.4.1 -> 3.4.2`
 - `3.4.2 -> 3.4.3`
 
-Release metadata is tracked in:
+Local release metadata is stored in:
 
 - `dist/update-manifest.json`
 
@@ -47,7 +47,7 @@ The repository includes a module at `modules/custom_update` that extends `admin/
 Scripts are provided in `scripts/`:
 
 - Build core patch package:
-  - `./scripts/build-perfex-update-package.sh --to-version X.X.X [--from-version X.X.X]`
+  - `./scripts/build-perfex-update-package.sh --to-version X.X.X --patch security/<file>.patch --base-dir perfex-crm-X.X.X`
 - Build module package:
   - `./scripts/build-custom-update-module-package.sh [--from-version X.X.X] [--to-version X.X.X]`
 - Upload release assets from manifest:
@@ -56,9 +56,14 @@ Scripts are provided in `scripts/`:
 The upload script publishes `update-manifest.json` and selected assets referenced by manifest `asset_name` entries.  
 Use `--only module` when the core patch is already applied and only the latest module package must be released.
 
-Core packages can be rebuilt from a pristine tree plus the patch:
-`./scripts/build-perfex-update-package.sh --to-version 3.4.2 --patch security/perfex-3.4.2-core-fix.patch --base-dir perfex-crm-3.4.1`.
-This script currently packages the 3.4.2 core fix only; it cannot build the 3.4.3 core fix. The 3.4.3 package must include the changed core files, migration configuration, and `343_version_343.php` migration from the patched core.
+Core packages are built from the source snapshot and its complete patch:
+
+```bash
+./scripts/build-perfex-update-package.sh --to-version 3.4.2 --patch security/perfex-3.4.2-core-fix.patch --base-dir perfex-crm-3.4.1
+./scripts/build-perfex-update-package.sh --to-version 3.4.3 --patch security/perfex-3.4.3-core-fix.patch --base-dir perfex-crm-3.4.2
+```
+
+Alternatively, `--from-version 3.4.2` selects the `perfex-crm-3.4.2` snapshot. If both options are given, the version must match the snapshot. The patch must include the target migration configuration and migration file; deleted or renamed files are not supported. The builder refuses to replace an existing package folder or ZIP, and adds the new core entry and checksum to the local manifest while preserving module entries. Core release notes come from `scripts/manifest-notes.json`.
 
 ### Module ZIP files: which one to use
 

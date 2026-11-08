@@ -137,9 +137,9 @@ Recommended CI checks before publishing:
 
 The repository includes reusable helper scripts under `scripts/`:
 
-- `scripts/build-perfex-update-package.sh --to-version X.X.X [--from-version X.X.X]`
-  - Reads the current Perfex version from `perfex-crm/application/config/migration.php` (unless `--from-version` is provided).
-  - Builds a distributable core update package in `dist/`.
+- `scripts/build-perfex-update-package.sh --to-version X.X.X --patch security/<file>.patch --base-dir perfex-crm-X.X.X`
+  - Reads the source Perfex version from the selected snapshot and verifies target migration metadata from the patch.
+  - Builds a distributable core update package in `dist/`, refusing to overwrite an existing package.
   - Updates `dist/update-manifest.json` with a single latest core package entry under `packages`.
 
 - `scripts/build-custom-update-module-package.sh [--from-version X.X.X] [--to-version X.X.X]`
@@ -158,7 +158,7 @@ The repository includes reusable helper scripts under `scripts/`:
 Example:
 
 ```bash
-./scripts/build-perfex-update-package.sh --to-version 3.4.3
+./scripts/build-perfex-update-package.sh --to-version 3.4.3 --patch security/perfex-3.4.3-core-fix.patch --base-dir perfex-crm-3.4.2
 ./scripts/build-custom-update-module-package.sh --from-version 0.2.7 --to-version 0.2.8
 ./scripts/upload-github-release-assets.sh --only module antwal/perfex-crm-updates v0.2.8
 ```
