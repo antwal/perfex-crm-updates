@@ -1,10 +1,14 @@
 # Perfex CRM Core Updates, Bug Fixes, and Custom Update Module
 
-This repository contains a core patch workflow for **Perfex CRM 3.4.1 -> 3.4.2** and a custom module used to manage update delivery from GitHub Releases.
+This repository contains core patches for **Perfex CRM 3.4.1 -> 3.4.2 -> 3.4.3** and a custom module used to manage update delivery from GitHub Releases.
 
 ## Core Patch Scope (3.4.1 -> 3.4.2)
 
 The core patch updates selected Perfex CRM core files.
+
+## Core Patch Scope (3.4.2 -> 3.4.3)
+
+The core patch updates selected Perfex CRM core files and includes the 3.4.3 migration metadata.
 
 ## Update Package Contract
 
@@ -15,6 +19,7 @@ Core update assets follow this naming format:
 Current core package chain prepared in this workspace:
 
 - `3.4.1 -> 3.4.2`
+- `3.4.2 -> 3.4.3`
 
 Release metadata is tracked in:
 
@@ -53,6 +58,7 @@ Use `--only module` when the core patch is already applied and only the latest m
 
 Core packages can be rebuilt from a pristine tree plus the patch:
 `./scripts/build-perfex-update-package.sh --to-version 3.4.2 --patch security/perfex-3.4.2-core-fix.patch --base-dir perfex-crm-3.4.1`.
+This script currently packages the 3.4.2 core fix only; it cannot build the 3.4.3 core fix. The 3.4.3 package must include the changed core files, migration configuration, and `343_version_343.php` migration from the patched core.
 
 ### Module ZIP files: which one to use
 
