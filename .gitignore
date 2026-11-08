@@ -1,5 +1,8 @@
 .DS_Store
 
+# Log files
+*.log
+
 # Python virtual environments and caches
 .venv/
 venv/
