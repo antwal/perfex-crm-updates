@@ -35,7 +35,10 @@ git apply /path/to/security/perfex-3.4.2-core-fix.patch
 ./scripts/build-custom-update-module-package.sh --from-version 0.6.1 --to-version 0.6.2
 ```
 
-The notes shown in the update check come from the tracked file `scripts/manifest-notes.json` (`additional_data` for the core, `module_additional_data` for the module). Both build scripts copy them into the manifest. `MODULE_NOTE` overrides the module note for a single build.
+The notes shown in the update check come from `scripts/manifest-notes.json`
+(`additional_data` for the core, `module_additional_data` for the module). Each
+build script writes its note as `additional_data` in its package entry.
+`MODULE_NOTE` overrides the module note for a single build.
 
 Set `MODULE_ANY_FROM=1` to write the manifest entry without `from_version`, so a single entry upgrades every older installed version:
 
@@ -52,6 +55,8 @@ Output in `dist/modules/`:
 
 The manifest receives the latest module entry, with the `sha256` of the update ZIP (and a `signature` when
 `CUSTOM_UPDATE_SIGNING_KEY_FILE` is set).
+When both core and module entries exist, the module version is the minimum
+required to install the core update. The updater applies a required module update first.
 
 ## Publishing on GitHub
 
@@ -80,6 +85,10 @@ scp dist/update-manifest.json dist/modules/custom_update-0.6.2-update.zip user@s
 ```
 
 Then add the channel with the base URL (`https://updates.example.com/perfex`). See [channels.md](channels.md).
+Publish any `core-history-*.json` files listed in `core_history` and the ZIPs
+they reference in the same folder. The core builder archives the previous
+manifest entry when creating the next core package; keep older history files and
+assets available.
 
 ## Checks before publishing
 

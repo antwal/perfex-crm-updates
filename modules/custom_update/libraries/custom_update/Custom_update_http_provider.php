@@ -90,7 +90,8 @@ class Custom_update_http_provider implements Custom_update_provider_interface
     {
         $manifest = $context['manifest'] ?? [];
 
-        return isset($manifest['latest_version']) ? (string) $manifest['latest_version'] : null;
+        return isset($manifest['core_latest_version']) ? (string) $manifest['core_latest_version']
+            : (isset($manifest['latest_version']) ? (string) $manifest['latest_version'] : null);
     }
 
     public function findAssetUrlByName(array $context, $assetName)
@@ -111,6 +112,28 @@ class Custom_update_http_provider implements Custom_update_provider_interface
 
     public function findCorePackageInHistory(array $context, $currentVersion, $latestVersion)
     {
+        $history = $context['manifest']['core_history'] ?? [];
+        if (!is_array($history)) {
+            throw new Exception('Invalid core history index.');
+        }
+        $resolver = new Custom_update_resolver($this);
+        foreach ($history as $name) {
+            if (!is_string($name) || !preg_match('/^[A-Za-z0-9._-]+\.json$/', $name) || $name === self::MANIFEST_FILE) {
+                throw new Exception('Invalid core history manifest name.');
+            }
+            $response = $this->request($this->baseUrl . '/' . $name);
+            $manifest = json_decode($response['body'], true);
+            if (!is_array($manifest)) {
+                throw new Exception('Invalid core history manifest: ' . $name);
+            }
+            $package = $resolver->findPackageFromManifest($context, $manifest, $currentVersion, $latestVersion);
+            if (!empty($package)) {
+                if (!isset($package['additional_data']) && isset($manifest['additional_data']) && is_string($manifest['additional_data'])) {
+                    $package['additional_data'] = $manifest['additional_data'];
+                }
+                return $package;
+            }
+        }
         return [];
     }
 

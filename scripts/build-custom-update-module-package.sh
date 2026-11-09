@@ -21,7 +21,7 @@ Examples:
 
 Environment:
   MODULE_ANY_FROM   Set to 1 to omit "from_version" so one entry upgrades any older installed version.
-  MODULE_NOTE       Overrides scripts/manifest-notes.json. Optional note stored as "module_additional_data" in the manifest (shown for the module update only).
+  MODULE_NOTE       Overrides scripts/manifest-notes.json. Stored as the module package's "additional_data".
 USAGE
 }
 
@@ -129,6 +129,18 @@ if [[ ! -f "${TO_MIGRATION_FILE}" ]]; then
   exit 1
 fi
 
+python3 - "${MANIFEST_FILE}" "${ROOT_DIR}/scripts/manifest-notes.json" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+manifest = Path(sys.argv[1])
+if manifest.exists() and not isinstance(json.loads(manifest.read_text(encoding="utf-8")), dict):
+    raise ValueError("Existing manifest must be a JSON object")
+if not isinstance(json.loads(Path(sys.argv[2]).read_text(encoding="utf-8")), dict):
+    raise ValueError("Manifest notes must be a JSON object")
+PY
+
 PACKAGE_BASENAME="${MODULE_NAME}-${TO_VERSION}"
 PACKAGE_STAGE_DIR="${DIST_MODULES_DIR}/${PACKAGE_BASENAME}"
 PACKAGE_ZIP="${DIST_MODULES_DIR}/${PACKAGE_BASENAME}.zip"
@@ -138,8 +150,10 @@ UPDATE_STAGE_DIR="${DIST_MODULES_DIR}/${PACKAGE_BASENAME}-update"
 ASSET_NAME="$(basename "${UPDATE_PACKAGE_ZIP}")"
 
 mkdir -p "${DIST_MODULES_DIR}"
-rm -f "${PACKAGE_ZIP}"
-rm -rf "${PACKAGE_STAGE_DIR}"
+if [[ -e "${PACKAGE_ZIP}" || -e "${PACKAGE_STAGE_DIR}" || -e "${UPDATE_PACKAGE_ZIP}" || -e "${UPDATE_STAGE_DIR}" ]]; then
+  echo "Module package or staging directory already exists; refusing to overwrite version ${TO_VERSION}." >&2
+  exit 1
+fi
 mkdir -p "${PACKAGE_STAGE_DIR}"
 
 cp -R "${MODULE_DIR}" "${PACKAGE_STAGE_DIR}/${MODULE_NAME}"
@@ -151,8 +165,6 @@ find "${PACKAGE_STAGE_DIR}" -name '.DS_Store' -delete
   zip -rq "${PACKAGE_ZIP}" "${MODULE_NAME}"
 )
 
-rm -f "${UPDATE_PACKAGE_ZIP}"
-rm -rf "${UPDATE_STAGE_DIR}"
 mkdir -p "${UPDATE_STAGE_DIR}/modules"
 cp -R "${PACKAGE_STAGE_DIR}/${MODULE_NAME}" "${UPDATE_STAGE_DIR}/modules/${MODULE_NAME}"
 (
@@ -181,14 +193,20 @@ sha256 = sys.argv[5]
 signature = sys.argv[6]
 
 if manifest_path.exists():
-    try:
-        data = json.loads(manifest_path.read_text(encoding="utf-8"))
-        if not isinstance(data, dict):
-            data = {}
-    except Exception:
-        data = {}
+    data = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("Existing manifest must be a JSON object")
 else:
     data = {}
+
+if "core_packages" not in data and "packages" in data:
+    data["core_packages"] = data.pop("packages")
+if "core_latest_version" not in data and "latest_version" in data:
+    data["core_latest_version"] = data.pop("latest_version")
+core_note = data.pop("additional_data", "")
+if core_note and data.get("core_packages"):
+    data["core_packages"][0].setdefault("additional_data", core_note)
+data.pop("module_additional_data", None)
 
 entry = {
     "from_version": from_version,
@@ -204,20 +222,10 @@ if signature:
 
 data["module_latest_version"] = to_version
 
-notes = {}
-try:
-    notes = json.loads(Path(sys.argv[7]).read_text(encoding="utf-8"))
-except Exception:
-    pass
-
+notes = json.loads(Path(sys.argv[7]).read_text(encoding="utf-8"))
 module_note = os.environ.get("MODULE_NOTE", "").strip() or str(notes.get("module_additional_data", "")).strip()
 if module_note:
-    data["module_additional_data"] = module_note
-
-if str(notes.get("additional_data", "")).strip():
-    data["additional_data"] = str(notes["additional_data"]).strip()
-elif "additional_data" not in data:
-    data["additional_data"] = "Release metadata for core and custom_update packages."
+    entry["additional_data"] = module_note
 
 manifest_path.parent.mkdir(parents=True, exist_ok=True)
 manifest_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")

@@ -41,7 +41,7 @@ class Custom_update_resolver
     {
         $manifest = isset($context['manifest']) && is_array($context['manifest']) ? $context['manifest'] : [];
 
-        $latestVersion         = $this->resolveLatestVersion($context, $manifest);
+        $latestVersion         = $this->resolveLatestVersion($context, $manifest, $currentVersion);
         $moduleLatestVersion   = $this->resolveModuleLatestVersion($manifest, $currentModuleVersion);
         $moduleLatestNumeric   = self::normalizeVersion($moduleLatestVersion);
         $currentModuleNumeric  = self::normalizeVersion($currentModuleVersion);
@@ -54,7 +54,7 @@ class Custom_update_resolver
         if ($latestVersion > $currentVersion) {
             $corePackage = $this->findPackageFromManifest($context, $manifest, $currentVersion, $latestVersion);
 
-            if (empty($corePackage)) {
+            if (empty($corePackage) && !array_key_exists('core_packages', $manifest)) {
                 $corePackage = $this->provider->findCorePackageInLatest($context, $currentVersion, $latestVersion);
             }
 
@@ -84,10 +84,23 @@ class Custom_update_resolver
             }
         }
 
-        if (!empty($corePackage)) {
+        $requiredModule = null;
+        if (!empty($manifest['core_packages']) && !empty($manifest['module_packages'])) {
+            $requiredModule = self::normalizeVersion($manifest['module_latest_version'] ?? null);
+            if (!is_int($requiredModule)) {
+                throw new Exception('A core and module manifest requires a valid module_latest_version.');
+            }
+        }
+        $moduleRequired = !empty($corePackage) && $requiredModule !== null
+            && (!is_int($currentModuleNumeric) || $currentModuleNumeric < $requiredModule);
+
+        if ($moduleRequired && !empty($modulePackage)) {
+            $package = $modulePackage;
+            $target  = 'module';
+        } elseif (!$moduleRequired && !empty($corePackage)) {
             $package = $corePackage;
             $target  = 'core';
-        } elseif (!empty($modulePackage)) {
+        } elseif (!$moduleRequired && !empty($modulePackage)) {
             $package = $modulePackage;
             $target  = 'module';
         }
@@ -104,7 +117,7 @@ class Custom_update_resolver
             $latestVersionDisplay .= ' / module ' . $moduleLatestVersion;
         }
 
-        return [
+        $result = [
             'latest_version'         => $latestVersion,
             'latest_version_display' => $latestVersionDisplay,
             'core_package'           => $corePackage,
@@ -116,15 +129,25 @@ class Custom_update_resolver
             'manifest'               => $manifest,
             'module_latest_version'  => $moduleLatestVersion,
         ];
+        if ($requiredModule !== null && !empty($corePackage)) {
+            $result['required_module_version'] = (string) $manifest['module_latest_version'];
+            $result['module_dependency_pending'] = $moduleRequired;
+        }
+
+        return $result;
     }
 
-    private function resolveLatestVersion(array $context, $manifest)
+    private function resolveLatestVersion(array $context, $manifest, $currentVersion)
     {
-        if (is_array($manifest) && isset($manifest['latest_version'])) {
-            $manifestLatest = self::normalizeVersion($manifest['latest_version']);
+        if (is_array($manifest) && (isset($manifest['core_latest_version']) || isset($manifest['latest_version']))) {
+            $manifestLatest = self::normalizeVersion($manifest['core_latest_version'] ?? $manifest['latest_version']);
             if (is_int($manifestLatest)) {
                 return $manifestLatest;
             }
+        }
+
+        if (isset($manifest['module_packages']) && !isset($manifest['core_packages'])) {
+            return (int) $currentVersion;
         }
 
         $hint = $this->provider->getLatestVersionHint($context);
@@ -188,7 +211,7 @@ class Custom_update_resolver
                 continue;
             }
 
-            if (is_int($fromVersion) && $fromVersion !== $currentModuleVersion) {
+            if (array_key_exists('from_version', $entry) && (!is_int($fromVersion) || $fromVersion !== $currentModuleVersion)) {
                 continue;
             }
 
@@ -217,7 +240,7 @@ class Custom_update_resolver
         return [];
     }
 
-    private function findPackageFromManifest(array $context, $manifest, $currentVersion, $latestVersion)
+    public function findPackageFromManifest(array $context, $manifest, $currentVersion, $latestVersion)
     {
         if (!is_array($manifest)) {
             return [];
@@ -229,8 +252,9 @@ class Custom_update_resolver
             $entries[] = $manifest['package'];
         }
 
-        if (isset($manifest['packages']) && is_array($manifest['packages'])) {
-            foreach ($manifest['packages'] as $packageEntry) {
+        $coreEntries = $manifest['core_packages'] ?? ($manifest['packages'] ?? []);
+        if (is_array($coreEntries)) {
+            foreach ($coreEntries as $packageEntry) {
                 if (is_array($packageEntry)) {
                     $entries[] = $packageEntry;
                 }
@@ -251,11 +275,11 @@ class Custom_update_resolver
                 continue;
             }
 
-            if (is_int($fromVersion) && $fromVersion !== $currentVersion) {
+            if (array_key_exists('from_version', $entry) && (!is_int($fromVersion) || $fromVersion !== $currentVersion)) {
                 continue;
             }
 
-            if ($currentVersion >= $toVersion) {
+            if ($currentVersion >= $toVersion || $toVersion > $latestVersion) {
                 continue;
             }
 
@@ -311,7 +335,7 @@ class Custom_update_resolver
             $coreHasNewer ? wordwrap((string) $coreNew, 1, '.', true) : '',
             $coreHasNewer,
             $corePackage,
-            isset($manifest['additional_data']) && is_string($manifest['additional_data']) ? $manifest['additional_data'] : '',
+            $corePackage['additional_data'] ?? (isset($manifest['additional_data']) && is_string($manifest['additional_data']) ? $manifest['additional_data'] : ''),
             !empty($resolution['dependency']) ? $resolution['dependency'] : null
         );
 
@@ -321,11 +345,20 @@ class Custom_update_resolver
             $moduleHasNewer ? $moduleNew : '',
             $moduleHasNewer,
             $modulePackage,
-            isset($manifest['module_additional_data']) && is_string($manifest['module_additional_data']) ? $manifest['module_additional_data'] : '',
+            $modulePackage['additional_data'] ?? (isset($manifest['module_additional_data']) && is_string($manifest['module_additional_data']) ? $manifest['module_additional_data'] : ''),
             null
         );
 
-        if (!empty($corePackage) && !empty($modulePackage)) {
+        if (!empty($resolution['required_module_version'])) {
+            $html .= '<div class="alert alert-warning mtop10"><strong>Dependency:</strong> core requires custom_update '
+                . html_escape($resolution['required_module_version']) . ' or newer. ';
+            if (!empty($resolution['module_dependency_pending'])) {
+                $html .= !empty($modulePackage) ? 'Update the module first, then check again.' : 'No compatible module package is available.';
+            } else {
+                $html .= 'The installed module satisfies this requirement.';
+            }
+            $html .= '</div>';
+        } elseif (!empty($corePackage) && !empty($modulePackage)) {
             $html .= '<div class="alert alert-warning mtop10"><strong>Priority:</strong> the core update is applied first. '
                 . 'Check for updates again after it completes to apply the custom_update module update.</div>';
         }
@@ -377,7 +410,7 @@ class Custom_update_resolver
     {
         $fields = [];
 
-        foreach (['sha256', 'signature'] as $key) {
+        foreach (['sha256', 'signature', 'additional_data'] as $key) {
             if (isset($entry[$key]) && is_string($entry[$key]) && trim($entry[$key]) !== '') {
                 $fields[$key] = trim($entry[$key]);
             }

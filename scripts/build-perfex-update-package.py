@@ -162,25 +162,58 @@ def build(args):
             if z.testzip() is not None or set(z.namelist()) != set(paths):
                 raise BuildError("Package ZIP failed integrity verification.")
         digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-        data["packages"] = [{
+        previous = data.get("core_packages", data.get("packages", []))
+        history_name = None
+        history_bytes = None
+        if previous:
+            previous_version = data.get("core_latest_version", data.get("latest_version"))
+            if not isinstance(previous_version, (str, int)) or not str(previous_version).replace(".", "").isdigit():
+                raise BuildError("Existing core package requires a valid core latest version.")
+            history_name = f"core-history-{str(previous_version).replace('.', '')}.json"
+            previous = [dict(entry) for entry in previous]
+            old_note = data.get("additional_data", "")
+            if old_note and "additional_data" not in previous[0]:
+                previous[0]["additional_data"] = old_note
+            history_bytes = (json.dumps({"core_packages": previous}, indent=2) + "\n").encode()
+            history_path = dist / history_name
+            if history_path.exists() and history_path.read_bytes() != history_bytes:
+                raise BuildError(f"Existing history manifest differs: {history_path}")
+            history = data.get("core_history", [])
+            if not isinstance(history, list):
+                raise BuildError("Existing core_history must be an array.")
+            data["core_history"] = list(dict.fromkeys([history_name] + history))
+        data["core_packages"] = [{
             "from_version": numeric(source_version),
             "to_version": target_number,
             "asset_name": package_zip.name,
             "sha256": digest,
+            "additional_data": notes["additional_data"].strip(),
         }]
-        data["latest_version"] = target_number
-        data["additional_data"] = notes["additional_data"].strip()
+        data["core_latest_version"] = target_number
+        data.pop("packages", None)
+        data.pop("latest_version", None)
+        data.pop("additional_data", None)
+        module_note = data.pop("module_additional_data", "")
+        if module_note and data.get("module_packages"):
+            data["module_packages"][0].setdefault("additional_data", module_note)
         staged_manifest = temp / "update-manifest.json"
         staged_manifest.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
         package_dir.mkdir()
+        history_created = False
         try:
             shutil.copytree(tree, package_dir, dirs_exist_ok=True)
             os.link(archive, package_zip)
             try:
+                if history_name and not (dist / history_name).exists():
+                    (temp / history_name).write_bytes(history_bytes)
+                    os.link(temp / history_name, dist / history_name)
+                    history_created = True
                 os.replace(staged_manifest, manifest_path)
             except OSError:
                 package_zip.unlink()
+                if history_created:
+                    (dist / history_name).unlink()
                 raise
         except (OSError, shutil.Error):
             shutil.rmtree(package_dir)

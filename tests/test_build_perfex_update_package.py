@@ -68,7 +68,12 @@ class CorePackageTests(unittest.TestCase):
                             target = ROOT / "perfex-crm"
                         self.assertEqual(z.read(name), (target / name).read_bytes())
                 manifest = json.loads((self.dist / "update-manifest.json").read_text())
-                self.assertEqual(manifest["packages"][0]["sha256"], hashlib.sha256(archive.read_bytes()).hexdigest())
+                self.assertEqual(manifest["core_packages"][0]["sha256"], hashlib.sha256(archive.read_bytes()).hexdigest())
+                self.assertTrue(manifest["core_packages"][0]["additional_data"])
+                self.assertEqual(manifest["core_latest_version"], int(version.replace(".", "")))
+                if version == "3.4.3":
+                    history = json.loads((self.dist / manifest["core_history"][0]).read_text())
+                    self.assertEqual(history["core_packages"][0]["from_version"], 341)
                 self.assertEqual(manifest["module_latest_version"], "0.6.7")
                 self.assertEqual(manifest["module_packages"], [{"asset_name": "custom_update.zip"}])
 

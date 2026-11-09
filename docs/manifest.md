@@ -1,126 +1,78 @@
 # update-manifest.json reference
 
-The manifest is a JSON file that tells `custom_update` which packages exist. It is the same format for GitHub
-releases, public servers and purchase-code servers.
-
-## Minimal examples
-
-Core update only:
+The same JSON contract is used by GitHub releases and HTTPS update servers:
 
 ```json
 {
-  "latest_version": "3.4.2",
-  "packages": [
+  "core_latest_version": 343,
+  "core_packages": [
     {
-      "from_version": "3.4.1",
-      "to_version": "3.4.2",
-      "asset_name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip"
-    }
-  ]
-}
-```
-
-Module update only:
-
-```json
-{
-  "module_latest_version": "0.6.2",
-  "module_packages": [
-    {
-      "from_version": "0.6.1",
-      "to_version": "0.6.2",
-      "asset_name": "custom_update-0.6.2-update.zip"
-    }
-  ]
-}
-```
-
-## Complete example
-
-```json
-{
-  "latest_version": 342,
-  "additional_data": "Core update release.",
-  "module_additional_data": "Runs the module database migrations automatically after the update.",
-  "packages": [
-    {
-      "from_version": 341,
-      "to_version": 342,
-      "asset_name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip",
+      "from_version": 342,
+      "to_version": 343,
+      "asset_name": "perfex-crm-update-from-3.4.2-to-3.4.3.zip",
       "sha256": "<64 hex characters>",
-      "signature": "<base64 Ed25519 signature>"
+      "additional_data": "Core release notes."
     }
   ],
-  "module_latest_version": "0.6.2",
+  "module_latest_version": "0.6.8",
   "module_packages": [
     {
-      "from_version": "0.6.1",
-      "to_version": "0.6.2",
-      "asset_name": "custom_update-0.6.2-update.zip",
-      "sha256": "<64 hex characters>"
+      "to_version": "0.6.8",
+      "asset_name": "custom_update-0.6.8-update.zip",
+      "sha256": "<64 hex characters>",
+      "additional_data": "Module release notes."
     }
-  ]
+  ],
+  "core_history": ["core-history-342.json"]
 }
 ```
 
-## Top-level fields
+`core_latest_version` and `core_packages` describe the latest core update;
+`module_latest_version` and `module_packages` describe the latest module update. A
+module-only manifest may omit the core fields. A core-only manifest may omit the
+module fields. Keep one current package entry for each kind.
 
-| Field | Type | Description |
-|-------|------|-------------|
-| `latest_version` | number or string | Latest Perfex core version offered by this source |
-| `packages` | array | Core packages. `package` (a single object) is accepted too |
-| `module_latest_version` | string | Latest `custom_update` module version offered |
-| `module_packages` | array | Module packages. `module_package` (single object) is accepted too |
-| `additional_data` | string | Plain text note shown only when the core update is selected |
-| `module_additional_data` | string | Plain text note shown only when the custom_update module update is selected |
-| `depends_on` | object | GitHub channels only: where to find a package for an older core version (`release_tag`, `url`, or `page` + `per_page`) |
+Each package has `to_version`, `asset_name` (or `url` / `download_url`),
+optional `sha256`, `signature`, and plain-text `additional_data`. `from_version`,
+when present, must equal the installed version. Omit it only for a package that
+has been verified to support every older installation. Core and module versions
+accept dotted strings or normalized digits, e.g. `"3.4.2"` or `342`.
 
-## Package entry fields
+When both package arrays are nonempty, `module_latest_version` is the **minimum
+required module version** for the core update. The updater selects a compatible
+module update first if the installed module is older; if none is available, the
+core is blocked. An equal or newer module satisfies the requirement. After every
+update, complete the database migrations and check again.
 
-| Field | Required | Description |
-|-------|----------|-------------|
-| `to_version` | yes | Version installed by the package |
-| `from_version` | recommended | Only installations on exactly this version can use the package. Omit it to allow any older version |
-| `asset_name` | one of | File name of the package: release asset (GitHub) or file in the channel folder (servers) |
-| `url` / `download_url` | one of | Absolute `https` URL. On servers it must have the same host as the channel |
-| `sha256` | optional | Lowercase hex SHA-256 of the ZIP, see [integrity.md](integrity.md) |
-| `signature` | optional | Base64 Ed25519 signature of the `sha256` string, see [integrity.md](integrity.md) |
+## Core history
 
-`from_version` / `to_version` accept `"3.4.2"`, `"342"` or `342`.
+GitHub channels search previous published releases, including further pages, for
+a compatible core entry in their manifests. Each entry's asset is resolved in its
+own release and retains its checksum, signature and notes. Older releases without
+a manifest may be searched by asset filename, but these assets have no manifest
+integrity metadata and cannot be installed when a checksum or signature is required.
 
-## Choosing packages
+HTTPS servers cannot enumerate releases. `core_history` is an optional,
+newest-first list of JSON filenames in the same channel folder, such as
+`core-history-342.json`. Each file contains a `core_packages` array with the
+original metadata; its referenced assets must also exist in that folder. Only
+simple filenames are accepted, and requests use the same authentication as the
+latest manifest. The core build script archives the previous entry and updates
+the list when building the next core release. Copy the history files and ZIPs to
+the server as well as the latest manifest. Missing history or a missing compatible
+step results in a warning, not a jump to an incompatible package.
 
-For each target (core, module) the module picks the first entry where:
-
-1. `from_version` equals the installed version (or is missing);
-2. `to_version` is greater than the installed version.
-
-If both the core and the module have an update, the core package is applied first. To keep the file small and
-unambiguous list only the **latest** package of each kind. A site that is several versions behind needs either a
-package without `from_version`, or one update per step.
+`asset_name` is resolved against the relevant GitHub release or the server channel
+folder. Direct server URLs must use HTTPS on the configured host and port.
+Checksums and signatures are described in [integrity.md](integrity.md).
 
 ## Package contents
 
-Core packages are extracted over the Perfex root, so paths start with `application/`, `assets/`, `system/` or
-`pipe.php`:
+Core ZIP paths start with `application/`, `assets/`, `system/` or `pipe.php`.
+Include `application/config/migration.php` with the target `migration_version`
+and the matching `application/migrations/<NNN>_version_<NNN>.php`.
 
-```
-application/controllers/Core_controller.php
-application/config/migration.php        <- contains the new migration_version
-application/migrations/342_version_342.php
-```
-
-Include the new `application/migrations/<NNN>_version_<NNN>.php` and bump `migration_version` in
-`application/config/migration.php`, otherwise Perfex will not run the database upgrade.
-
-Module packages used by the updater must be rooted at `modules/custom_update/` (the build script produces them as
-`custom_update-<version>-update.zip`). The module also needs a migration file matching its version
-(`0.6.2` requires `migrations/062_version_062.php`).
-
-## Validation checklist
-
-- the file is valid JSON and under 1 MiB;
-- every `asset_name` exists next to the manifest (same release on GitHub);
-- the ZIP only contains the allowed paths listed in [README.md](README.md);
-- `sha256` matches `shasum -a 256 <file.zip>`;
-- **Check all channels** shows the expected version and package name.
+Module update ZIPs must be rooted at `modules/custom_update/` and contain the
+matching module migration (for example `migrations/068_version_068.php` for
+`0.6.8`). First-install ZIPs use a different root and cannot be used for remote
+updates. See [publishing.md](publishing.md).

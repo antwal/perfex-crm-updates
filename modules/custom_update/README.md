@@ -13,10 +13,11 @@ This module extends the Perfex system update page (`admin/settings?group=update`
 - For automated package selection, release ZIP asset names should include the explicit range pattern:
   - `...from-<fromVersion>-to-<toVersion>...zip`
   - Example: `perfex-crm-update-from-3.4.1-to-3.4.2.zip`
-- Optional manifest asset (`update-manifest.json`) can define:
-  - core metadata: `latest_version`, `packages`, `depends_on`
-  - module metadata: `module_latest_version`, `module_package` / `module_packages`
-  for dependency-aware core and `custom_update` module updates.
+- The manifest asset (`update-manifest.json`) defines `core_latest_version`,
+  `core_packages`, `module_latest_version`, and `module_packages`. Notes and
+  integrity metadata belong to each package. See [the manifest reference](../../docs/manifest.md).
+- When both package lists are present, the module version is a minimum
+  prerequisite for the core update; update the module first if required.
 - Self-update is allowed only for `modules/custom_update` in addition to core/default Perfex paths.
 
 ## Private Server Channels
@@ -31,7 +32,8 @@ Server contract (base URL such as `https://updates.example.com/perfex`):
 - `GET <base>/update-manifest.json` returns the same manifest used for GitHub releases.
 - A manifest package entry is resolved either from `asset_name` (downloaded from `<base>/<asset_name>`) or from an absolute `url`/`download_url`, which must be an `https` URL on the same host and port as the base URL.
 - Respond with HTTP `401`/`403` when the purchase code is not valid.
-- Only manifest-listed packages are used; there is no release-history scanning for these channels.
+- Older core manifests can be listed by filename in `core_history`; publish them
+  and their packages in the same channel folder.
 
 ## Aggregated Check and Cache
 

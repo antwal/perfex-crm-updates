@@ -78,7 +78,42 @@ class Custom_update_github_provider implements Custom_update_provider_interface
 
     public function findCorePackageInHistory(array $context, $currentVersion, $latestVersion)
     {
-        return $this->findPackageFromReleaseList($context['release_list'] ?? null, $currentVersion, $latestVersion);
+        $releases = $context['release_list'] ?? [];
+        $page = 1;
+        $resolver = new Custom_update_resolver($this);
+        do {
+            foreach ($releases as $release) {
+                if (!is_array($release) || !empty($release['draft']) || !empty($release['prerelease'])) {
+                    continue;
+                }
+                $isLatest = isset($release['tag_name'], $context['latest_release']['tag_name'])
+                    && $release['tag_name'] === $context['latest_release']['tag_name'];
+                if ($isLatest) {
+                    continue;
+                }
+                $manifest = $this->fetchReleaseManifest($release);
+                $releaseContext = ['latest_release' => $release];
+                $package = $resolver->findPackageFromManifest($releaseContext, $manifest, $currentVersion, $latestVersion);
+                if (!empty($package)) {
+                    if (!isset($package['additional_data']) && isset($manifest['additional_data']) && is_string($manifest['additional_data'])) {
+                        $package['additional_data'] = $manifest['additional_data'];
+                    }
+                    return $package;
+                }
+                if (empty($manifest)) {
+                    $package = $this->findPackageFromReleaseAssets($release, $currentVersion, $latestVersion);
+                    if (!empty($package)) {
+                        return $package;
+                    }
+                }
+            }
+            if (count($releases) < self::GITHUB_RELEASES_PER_PAGE) {
+                break;
+            }
+            $releases = $this->requestReleaseList(self::GITHUB_RELEASES_PER_PAGE, ++$page);
+        } while (!empty($releases));
+
+        return [];
     }
 
     public function resolveDependencyPackage(array $dependency, $currentVersion, $latestVersion)
@@ -467,6 +502,10 @@ class Custom_update_github_provider implements Custom_update_provider_interface
 
             $assetName = (string) $asset['name'];
             if (strtolower(pathinfo($assetName, PATHINFO_EXTENSION)) !== 'zip') {
+                continue;
+            }
+
+            if (stripos($assetName, 'custom_update') !== false) {
                 continue;
             }
 

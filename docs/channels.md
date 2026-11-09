@@ -41,13 +41,15 @@ Rules enforced by the module:
 - an absolute `url` in a package entry is accepted only if it has the **same host and port** as the channel;
 - redirects to a different host are refused;
 - the manifest must be valid JSON and at most 1 MiB;
-- `depends_on` is not supported (list every package directly in `packages` / `module_packages`).
+- Earlier core steps are listed in same-folder manifests named by `core_history`;
+  see [manifest.md](manifest.md).
 
 Example layout on the server:
 
 ```
 /var/www/updates/perfex/
 ├── update-manifest.json
+├── core-history-342.json
 ├── perfex-crm-update-from-3.4.1-to-3.4.2.zip
 └── custom_update-0.6.2-update.zip
 ```

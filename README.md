@@ -63,7 +63,7 @@ Core packages are built from the source snapshot and its complete patch:
 ./scripts/build-perfex-update-package.sh --to-version 3.4.3 --patch security/perfex-3.4.3-core-fix.patch --base-dir perfex-crm-3.4.2
 ```
 
-Alternatively, `--from-version 3.4.2` selects the `perfex-crm-3.4.2` snapshot. If both options are given, the version must match the snapshot. The patch must include the target migration configuration and migration file; deleted or renamed files are not supported. The builder refuses to replace an existing package folder or ZIP, and adds the new core entry and checksum to the local manifest while preserving module entries. Core release notes come from `scripts/manifest-notes.json`.
+Alternatively, `--from-version 3.4.2` selects the `perfex-crm-3.4.2` snapshot. If both options are given, the version must match the snapshot. The patch must include the target migration configuration and migration file; deleted or renamed files are not supported. The builder refuses to replace an existing package folder or ZIP, adds the new core entry and checksum to the local manifest, and archives the previous entry for HTTP server history. Core release notes come from `scripts/manifest-notes.json`.
 
 ### Module ZIP files: which one to use
 

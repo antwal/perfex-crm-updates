@@ -2,6 +2,14 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.6.8] - 2026-11-08
+
+### Changed
+- Support core and module package manifests with per-package release notes.
+- Require the stated minimum module version before applying a core update when both packages are published together.
+- Find older core packages using paginated GitHub releases or a server history index, preserving their integrity metadata.
+- Added migration file `068` to match module version `0.6.8`.
+
 ## [0.6.7] - 2026-11-05
 
 ### Changed
