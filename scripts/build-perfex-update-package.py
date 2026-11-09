@@ -115,6 +115,14 @@ def build(args):
     if CONFIG not in paths or migration not in paths:
         raise BuildError(f"Patch must include {CONFIG} and {migration}.")
 
+    notes_path = patch.with_suffix(".json")
+    try:
+        notes = json.loads(notes_path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise BuildError(f"Missing release notes file: {notes_path}")
+    if not isinstance(notes, dict) or not isinstance(notes.get("additional_data"), str) or not notes["additional_data"].strip():
+        raise BuildError(f"{notes_path} must contain a nonempty additional_data string.")
+
     dist = ROOT / "dist"
     manifest_path = dist / "update-manifest.json"
     if manifest_path.exists():
@@ -123,9 +131,6 @@ def build(args):
             raise BuildError("Existing manifest must be a JSON object.")
     else:
         data = {}
-    notes = json.loads((ROOT / "scripts/manifest-notes.json").read_text(encoding="utf-8"))
-    if not isinstance(notes, dict) or not isinstance(notes.get("additional_data"), str) or not notes["additional_data"].strip():
-        raise BuildError("manifest-notes.json must contain a nonempty core additional_data string.")
 
     basename = f"perfex-crm-update-from-{source_version}-to-{args.to_version}"
     package_dir = dist / basename

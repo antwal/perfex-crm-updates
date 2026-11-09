@@ -69,7 +69,11 @@ class CorePackageTests(unittest.TestCase):
                         self.assertEqual(z.read(name), (target / name).read_bytes())
                 manifest = json.loads((self.dist / "update-manifest.json").read_text())
                 self.assertEqual(manifest["core_packages"][0]["sha256"], hashlib.sha256(archive.read_bytes()).hexdigest())
-                self.assertTrue(manifest["core_packages"][0]["additional_data"])
+                expected_note = {
+                    "3.4.2": "Core update release.",
+                    "3.4.3": "Core update release.",
+                }
+                self.assertEqual(manifest["core_packages"][0]["additional_data"], expected_note[version])
                 self.assertEqual(manifest["core_latest_version"], int(version.replace(".", "")))
                 if version == "3.4.3":
                     history = json.loads((self.dist / manifest["core_history"][0]).read_text())
@@ -126,6 +130,13 @@ class CorePackageTests(unittest.TestCase):
         )
         self.assertNotEqual(result.returncode, 0)
 
+    def test_missing_patch_notes_file_is_rejected(self):
+        (self.root / "security/perfex-3.4.3-core-fix.json").unlink(missing_ok=True)
+        result = self.run_build("3.4.3", "perfex-crm-3.4.2", "perfex-3.4.3-core-fix.patch")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("release notes", result.stderr.lower())
+        self.assertEqual(list(self.dist.glob("*.zip")), [])
+
     def test_invalid_manifest_is_not_overwritten(self):
         path = self.dist / "update-manifest.json"
         path.write_text("{bad")
@@ -159,6 +170,9 @@ class SyntheticPackageTests(unittest.TestCase):
                 "new file mode 100644\n--- /dev/null\n+++ b/application/migrations/101_version_101.php\n"
                 "@@ -0,0 +1 @@\n+class Migration_Version_101 extends CI_Migration {}\n"
             )
+            patch.with_suffix(".json").write_text(json.dumps({
+                "additional_data": "Synthetic core release note.",
+            }))
             result = subprocess.run(
                 [str(root / "scripts/build-perfex-update-package.sh"), "--to-version", "1.0.1",
                  "--from-version", "1.0.0", "--patch", str(patch)],
