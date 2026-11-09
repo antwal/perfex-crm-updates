@@ -35,10 +35,18 @@ git apply /path/to/security/perfex-3.4.2-core-fix.patch
 ./scripts/build-custom-update-module-package.sh --from-version 0.6.1 --to-version 0.6.2
 ```
 
-The notes shown in the update check come from `scripts/manifest-notes.json`
-(`additional_data` for the core, `module_additional_data` for the module). Each
-build script writes its note as `additional_data` in its package entry.
-`MODULE_NOTE` overrides the module note for a single build.
+Core notes are stored beside their patches in JSON files with the same basename
+and an `.json` extension. Each file must contain a nonempty `additional_data`
+string; for example, the builder reads
+`security/perfex-3.4.2-core-fix.json` for
+`security/perfex-3.4.2-core-fix.patch`.
+
+Module notes are read from the complete section in
+`modules/custom_update/CHANGELOG.md` matching the module `Version` header. The
+builder stores that section in `module_packages[].additional_data`. The update
+screen formats changelog headings, bullet lists, emphasis, and inline code
+while escaping embedded HTML. A missing or empty version section stops the
+build.
 
 Set `MODULE_ANY_FROM=1` to write the manifest entry without `from_version`, so a single entry upgrades every older installed version:
 

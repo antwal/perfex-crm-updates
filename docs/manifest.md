@@ -33,10 +33,14 @@ module-only manifest may omit the core fields. A core-only manifest may omit the
 module fields. Keep one current package entry for each kind.
 
 Each package has `to_version`, `asset_name` (or `url` / `download_url`),
-optional `sha256`, `signature`, and plain-text `additional_data`. `from_version`,
-when present, must equal the installed version. Omit it only for a package that
-has been verified to support every older installation. Core and module versions
-accept dotted strings or normalized digits, e.g. `"3.4.2"` or `342`.
+optional `sha256`, `signature`, and `additional_data`. Core package notes are
+plain text and come from the JSON file paired with the patch. Module package
+notes contain the Markdown from the matching module `CHANGELOG.md` version
+section; the update screen renders changelog headings, lists, emphasis, and
+inline code while escaping HTML. `from_version`, when present, must equal the
+installed version. Omit it only for a package that has been verified to
+support every older installation. Core and module versions accept dotted
+strings or normalized digits, e.g. `"3.4.2"` or `342`.
 
 When both package arrays are nonempty, `module_latest_version` is the **minimum
 required module version** for the core update. The updater selects a compatible

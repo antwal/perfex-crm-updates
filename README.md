@@ -63,7 +63,17 @@ Core packages are built from the source snapshot and its complete patch:
 ./scripts/build-perfex-update-package.sh --to-version 3.4.3 --patch security/perfex-3.4.3-core-fix.patch --base-dir perfex-crm-3.4.2
 ```
 
-Alternatively, `--from-version 3.4.2` selects the `perfex-crm-3.4.2` snapshot. If both options are given, the version must match the snapshot. The patch must include the target migration configuration and migration file; deleted or renamed files are not supported. The builder refuses to replace an existing package folder or ZIP, adds the new core entry and checksum to the local manifest, and archives the previous entry for HTTP server history. Core release notes come from `scripts/manifest-notes.json`.
+Alternatively, `--from-version 3.4.2` selects the `perfex-crm-3.4.2` snapshot. If both options are given, the version must match the snapshot. The patch must include the target migration configuration and migration file; deleted or renamed files are not supported. The builder refuses to replace an existing package folder or ZIP, adds the new core entry and checksum to the local manifest, and archives the previous entry for HTTP server history.
+
+Each core patch requires a matching JSON file in `security/` with the same basename and an `.json` extension. For example, `perfex-3.4.2-core-fix.patch` uses `perfex-3.4.2-core-fix.json`, containing a nonempty `additional_data` string. The builder copies that note to the package entry in `dist/update-manifest.json`; keep the note with its patch so releases can be rebuilt consistently.
+
+```json
+{
+  "additional_data": "Core update release."
+}
+```
+
+Module release notes come from the complete section in `modules/custom_update/CHANGELOG.md` matching the module's `Version` header. The section contents (such as `Changed`, `Fixed`, and `Added`) are stored in the module package's `additional_data` and formatted in the update screen.
 
 ### Module ZIP files: which one to use
 

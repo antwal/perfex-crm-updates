@@ -15,7 +15,9 @@ This module extends the Perfex system update page (`admin/settings?group=update`
   - Example: `perfex-crm-update-from-3.4.1-to-3.4.2.zip`
 - The manifest asset (`update-manifest.json`) defines `core_latest_version`,
   `core_packages`, `module_latest_version`, and `module_packages`. Notes and
-  integrity metadata belong to each package. See [the manifest reference](../../docs/manifest.md).
+  integrity metadata belong to each package. Module notes are Markdown copied
+  from the matching version section in this module's `CHANGELOG.md` and are
+  rendered safely in the update screen. See [the manifest reference](../../docs/manifest.md).
 - When both package lists are present, the module version is a minimum
   prerequisite for the core update; update the module first if required.
 - Self-update is allowed only for `modules/custom_update` in addition to core/default Perfex paths.
@@ -54,3 +56,13 @@ Generate keys and signatures with `php scripts/custom-update-sign.php keygen <se
 ## Priority
 
 Channels are ordered with the up/down buttons. "Check all" auto-selects the first channel in that order that offers an applicable update.
+
+## Release Notes
+
+The module package builder selects the section in `CHANGELOG.md` matching the
+module `Version` header and copies all of its content into
+`module_packages[].additional_data`. Include headings such as `Changed`,
+`Fixed`, or `Added` and their complete lists. The update screen formats these
+headings, bullet lists, bold/italic text, and inline code; embedded HTML is
+escaped. A missing or empty section stops the build rather than publishing an
+incomplete note.
