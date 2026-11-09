@@ -36,14 +36,20 @@ class ModulePackageTests(unittest.TestCase):
             entry = manifest["module_packages"][0]
             self.assertEqual(entry["sha256"], hashlib.sha256(archive.read_bytes()).hexdigest())
             self.assertNotIn("from_version", entry)
-            self.assertTrue(entry["additional_data"])
+            self.assertEqual(
+                entry["additional_data"],
+                "### Changed\n"
+                "- Render module release notes from the matching `CHANGELOG.md` section.\n"
+                "- Format changelog headings, lists, and inline styles safely in the update screen.\n"
+                "- Added migration file `069` to match module version `0.6.9`.",
+            )
             self.assertEqual(manifest["core_packages"][0]["additional_data"], "Core note")
             self.assertEqual(manifest["core_latest_version"], 343)
             self.assertNotIn("packages", manifest)
             with zipfile.ZipFile(install) as z:
-                self.assertIn("custom_update/migrations/068_version_068.php", z.namelist())
+                self.assertIn("custom_update/migrations/069_version_069.php", z.namelist())
             with zipfile.ZipFile(archive) as z:
-                self.assertIn("modules/custom_update/migrations/068_version_068.php", z.namelist())
+                self.assertIn("modules/custom_update/migrations/069_version_069.php", z.namelist())
                 self.assertFalse(any("/tests/" in name for name in z.namelist()))
             before = archive.read_bytes()
             second = subprocess.run(command, env=env, capture_output=True, text=True)
@@ -62,6 +68,23 @@ class ModulePackageTests(unittest.TestCase):
                                     capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertEqual(manifest.read_text(), "{bad")
+            self.assertFalse((root / "dist/modules").exists())
+
+    def test_missing_changelog_version_stops_before_packaging(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            shutil.copytree(ROOT / "scripts", root / "scripts")
+            shutil.copytree(ROOT / "modules/custom_update", root / "modules/custom_update")
+            main_file = root / "modules/custom_update/custom_update.php"
+            main_file.write_text(main_file.read_text().replace("Version: 0.6.9", "Version: 0.6.10"))
+            migration = root / "modules/custom_update/migrations/610_version_610.php"
+            migration.write_text("<?php\n")
+            result = subprocess.run(
+                [str(root / "scripts/build-custom-update-module-package.sh"), "--from-version", "0.6.9"],
+                capture_output=True, text=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Missing CHANGELOG.md section for module version 0.6.10", result.stderr)
             self.assertFalse((root / "dist/modules").exists())
 
 

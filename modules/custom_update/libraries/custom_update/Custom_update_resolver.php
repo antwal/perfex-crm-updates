@@ -384,7 +384,7 @@ class Custom_update_resolver
                 $html .= '<p class="mbot5"><strong>Package:</strong> ' . html_escape($name) . '</p>';
 
                 if (trim((string) $note) !== '') {
-                    $html .= '<p class="mbot0"><strong>Notes:</strong><br>' . nl2br(html_escape(trim((string) $note))) . '</p>';
+                    $html .= '<div class="mbot0"><strong>Notes:</strong>' . self::renderReleaseNote($note) . '</div>';
                 }
             } else {
                 $html .= '<p class="mbot0">No compatible package was found for your current version.';
@@ -401,6 +401,76 @@ class Custom_update_resolver
         }
 
         return $html . '</div>';
+    }
+
+    private static function renderReleaseNote($note)
+    {
+        $note = trim((string) $note);
+        if ($note === '') {
+            return '';
+        }
+
+        if (!preg_match('/(^|\n)(#{1,6}\s|[-*]\s)|\*\*|`|(?<!\*)\*[^*\n]+\*(?!\*)/', $note)) {
+            return nl2br(html_escape($note));
+        }
+
+        $html = '';
+        $paragraph = [];
+        $listOpen = false;
+        $flushParagraph = function () use (&$paragraph, &$html) {
+            if ($paragraph) {
+                $html .= '<p>' . self::formatReleaseNoteInline(implode(' ', $paragraph)) . '</p>';
+                $paragraph = [];
+            }
+        };
+        $closeList = function () use (&$listOpen, &$html) {
+            if ($listOpen) {
+                $html .= '</ul>';
+                $listOpen = false;
+            }
+        };
+
+        foreach (preg_split('/\r\n|\r|\n/', $note) as $line) {
+            $line = trim($line);
+            if ($line === '') {
+                $flushParagraph();
+                $closeList();
+                continue;
+            }
+
+            if (preg_match('/^(#{1,6})\s+(.+)$/', $line, $heading)) {
+                $flushParagraph();
+                $closeList();
+                $level = min(6, strlen($heading[1]) + 1);
+                $html .= '<h' . $level . '>' . self::formatReleaseNoteInline($heading[2]) . '</h' . $level . '>';
+                continue;
+            }
+
+            if (preg_match('/^[-*]\s+(.+)$/', $line, $item)) {
+                $flushParagraph();
+                if (!$listOpen) {
+                    $html .= '<ul>';
+                    $listOpen = true;
+                }
+                $html .= '<li>' . self::formatReleaseNoteInline($item[1]) . '</li>';
+                continue;
+            }
+
+            $closeList();
+            $paragraph[] = $line;
+        }
+
+        $flushParagraph();
+        $closeList();
+        return $html;
+    }
+
+    private static function formatReleaseNoteInline($text)
+    {
+        $text = html_escape($text);
+        $text = preg_replace('/`([^`]+)`/', '<code>$1</code>', $text);
+        $text = preg_replace('/\*\*(.+?)\*\*/', '<strong>$1</strong>', $text);
+        return preg_replace('/(?<!\*)\*([^*]+)\*(?!\*)/', '<em>$1</em>', $text);
     }
 
     /**

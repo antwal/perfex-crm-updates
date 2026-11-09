@@ -2,6 +2,13 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.6.9] - 2026-11-09
+
+### Changed
+- Render module release notes from the matching `CHANGELOG.md` section.
+- Format changelog headings, lists, and inline styles safely in the update screen.
+- Added migration file `069` to match module version `0.6.9`.
+
 ## [0.6.8] - 2026-11-08
 
 ### Changed

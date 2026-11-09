@@ -34,6 +34,18 @@ check('core up to date, no core note, no priority', strpos($modOnly, 'already us
 $none = Custom_update_resolver::renderUpdateBlocks(['latest_version' => 343, 'core_package' => [], 'module_package' => [], 'module_latest_version' => '0.6.5', 'manifest' => $manifest], 343, '0.6.5');
 check('everything up to date shows no notes', substr_count($none, 'already using the latest version.') === 2 && strpos($none, 'note') === false);
 
+$markdown = Custom_update_resolver::renderUpdateBlocks([
+    'latest_version' => 343,
+    'core_package' => [],
+    'module_package' => array_merge($module, [
+        'additional_data' => "### Changed\n\n- **Bold**, *italic* and `inline`.\n- <script>alert(1)</script>",
+    ]),
+    'module_latest_version' => '0.6.5',
+    'manifest' => [],
+], 343, '0.6.4');
+check('module release notes render changelog headings, lists and inline formatting', strpos($markdown, '<h4>Changed</h4>') !== false && strpos($markdown, '<ul>') !== false && strpos($markdown, '<strong>Bold</strong>') !== false && strpos($markdown, '<em>italic</em>') !== false && strpos($markdown, '<code>inline</code>') !== false);
+check('module release notes escape embedded HTML', strpos($markdown, '<script>') === false && strpos($markdown, '&lt;script&gt;') !== false);
+
 $noPkg = Custom_update_resolver::renderUpdateBlocks(['latest_version' => 343, 'core_package' => [], 'module_package' => [], 'module_latest_version' => '0.6.5', 'manifest' => []], 341, '0.6.5');
 check('newer core without package warns', strpos($noPkg, 'No compatible package') !== false);
 

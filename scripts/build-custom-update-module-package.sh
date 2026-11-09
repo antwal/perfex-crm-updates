@@ -21,7 +21,8 @@ Examples:
 
 Environment:
   MODULE_ANY_FROM   Set to 1 to omit "from_version" so one entry upgrades any older installed version.
-  MODULE_NOTE       Overrides scripts/manifest-notes.json. Stored as the module package's "additional_data".
+
+The module release note is read from the matching version section in modules/custom_update/CHANGELOG.md.
 USAGE
 }
 
@@ -129,17 +130,32 @@ if [[ ! -f "${TO_MIGRATION_FILE}" ]]; then
   exit 1
 fi
 
-python3 - "${MANIFEST_FILE}" "${ROOT_DIR}/scripts/manifest-notes.json" <<'PY'
+MODULE_RELEASE_NOTES="$(python3 - "${MANIFEST_FILE}" "${MODULE_DIR}/CHANGELOG.md" "${TO_VERSION}" <<'PY'
 import json
+import re
 import sys
 from pathlib import Path
 
 manifest = Path(sys.argv[1])
 if manifest.exists() and not isinstance(json.loads(manifest.read_text(encoding="utf-8")), dict):
     raise ValueError("Existing manifest must be a JSON object")
-if not isinstance(json.loads(Path(sys.argv[2]).read_text(encoding="utf-8")), dict):
-    raise ValueError("Manifest notes must be a JSON object")
+
+changelog = Path(sys.argv[2]).read_text(encoding="utf-8")
+version = re.escape(sys.argv[3])
+match = re.search(r"^## \[" + version + r"\][^\r\n]*(?:\r?\n|$)", changelog, re.MULTILINE)
+if not match:
+    raise ValueError(f"Missing CHANGELOG.md section for module version {sys.argv[3]}.")
+
+section = changelog[match.end():]
+next_section = re.search(r"^## \[", section, re.MULTILINE)
+if next_section:
+    section = section[:next_section.start()]
+section = section.strip()
+if not section:
+    raise ValueError(f"CHANGELOG.md section for module version {sys.argv[3]} is empty.")
+sys.stdout.write(section)
 PY
+)"
 
 PACKAGE_BASENAME="${MODULE_NAME}-${TO_VERSION}"
 PACKAGE_STAGE_DIR="${DIST_MODULES_DIR}/${PACKAGE_BASENAME}"
@@ -179,7 +195,7 @@ if [[ -n "${CUSTOM_UPDATE_SIGNING_KEY_FILE:-}" ]]; then
   PACKAGE_SIGNATURE="$(php "$(dirname "$0")/custom-update-sign.php" sign "${CUSTOM_UPDATE_SIGNING_KEY_FILE}" "${UPDATE_PACKAGE_ZIP}")"
 fi
 
-python3 - "${MANIFEST_FILE}" "${FROM_VERSION}" "${TO_VERSION}" "${ASSET_NAME}" "${PACKAGE_SHA256}" "${PACKAGE_SIGNATURE}" "${ROOT_DIR}/scripts/manifest-notes.json" <<'PY'
+python3 - "${MANIFEST_FILE}" "${FROM_VERSION}" "${TO_VERSION}" "${ASSET_NAME}" "${PACKAGE_SHA256}" "${PACKAGE_SIGNATURE}" "${MODULE_RELEASE_NOTES}" <<'PY'
 import json
 import os
 import sys
@@ -222,8 +238,7 @@ if signature:
 
 data["module_latest_version"] = to_version
 
-notes = json.loads(Path(sys.argv[7]).read_text(encoding="utf-8"))
-module_note = os.environ.get("MODULE_NOTE", "").strip() or str(notes.get("module_additional_data", "")).strip()
+module_note = sys.argv[7].strip()
 if module_note:
     entry["additional_data"] = module_note
 
