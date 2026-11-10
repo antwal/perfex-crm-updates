@@ -2,6 +2,12 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.7.3] - 2026-11-10
+
+### Changed
+- Channels table: the actions column is narrower and always uses two rows of icons, and the part of the type in parentheses goes on its own line.
+- Added migration file `073` to match module version `0.7.3`.
+
 ## [0.7.2] - 2026-11-10
 
 ### Changed
