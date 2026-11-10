@@ -67,19 +67,15 @@ $total = count($custom_update_channels);
                 </td>
                 <td><?= $channel['last_checked_at'] ? _dt($channel['last_checked_at']) : '-'; ?></td>
                 <td class="text-right custom-update-actions">
-                    <div class="custom-update-actions-row">
                     <?php if ($isUpdate) { ?>
                         <a href="#" class="btn btn-success btn-xs custom-update-channel-select" title="<?= _l('custom_update_channel_select'); ?>"><i class="fa-solid fa-download"></i></a>
                     <?php } ?>
                     <a href="#" class="btn btn-default btn-xs custom-update-channel-check<?= $enabled ? '' : ' disabled'; ?>" title="<?= _l('custom_update_check_updates'); ?>"><i class="fa-solid fa-rotate"></i></a>
                     <a href="#" class="btn btn-default btn-xs custom-update-channel-edit" title="<?= _l('custom_update_channel_edit'); ?>"><i class="fa-regular fa-pen-to-square"></i></a>
-                    </div>
-                    <div class="custom-update-actions-row">
                     <a href="#" class="btn btn-default btn-xs custom-update-channel-move<?= $index === 0 ? ' disabled' : ''; ?>" data-direction="up" title="<?= _l('custom_update_channel_move_up'); ?>"><i class="fa-solid fa-arrow-up"></i></a>
                     <a href="#" class="btn btn-default btn-xs custom-update-channel-move<?= $index === $total - 1 ? ' disabled' : ''; ?>" data-direction="down" title="<?= _l('custom_update_channel_move_down'); ?>"><i class="fa-solid fa-arrow-down"></i></a>
                     <a href="#" class="btn btn-default btn-xs custom-update-channel-toggle" title="<?= _l($enabled ? 'custom_update_channel_disable' : 'custom_update_channel_enable'); ?>"><i class="fa-solid <?= $enabled ? 'fa-toggle-on' : 'fa-toggle-off'; ?>"></i></a>
                     <a href="#" class="btn btn-danger btn-xs custom-update-channel-delete" title="<?= _l('delete'); ?>"><i class="fa-regular fa-trash-can"></i></a>
-                    </div>
                 </td>
             </tr>
         <?php } ?>
@@ -87,6 +83,5 @@ $total = count($custom_update_channels);
     </table>
 </div>
 <style>
-    .custom-update-channels-table td.custom-update-actions { width: 1%; white-space: nowrap; }
-    .custom-update-actions-row + .custom-update-actions-row { margin-top: 4px; }
+    .custom-update-channels-table td.custom-update-actions { width: 15%; }
 </style>

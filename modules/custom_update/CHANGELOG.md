@@ -2,6 +2,12 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.7.4] - 2026-11-10
+
+### Changed
+- Channels table: the actions column is 15% wide and the icons are a single group again, wrapping according to the available width.
+- Added migration file `074` to match module version `0.7.4`.
+
 ## [0.7.3] - 2026-11-10
 
 ### Changed
