@@ -253,6 +253,15 @@ def build_github_scenarios(core_current, module_current):
         "too-deep-history": GitHubScenario(
             "The module package is beyond the 5 page limit: the module reports no package.",
             [module_release_2] + filler(21) + [module_release_1]),
+        "no-package": GitHubScenario(
+            "Newer core and module releases exist but their packages target other installed versions: "
+            "an update is reported with no compatible package.",
+            [github_release("v%s" % module_2, {module_name(module_2): fake_module}, {
+                "module_latest_version": module_2,
+                "module_packages": [module_entry("9.9.9", module_2)]}),
+             github_release("v%s" % dotted(core_to), {core_name: fake_core}, {
+                "core_latest_version": core_to,
+                "core_packages": [dict(core_entry(), from_version=core_from - 100)]})]),
         "rate-limited": GitHubScenario(
             "Every API call answers HTTP 403 (rate limit exceeded).", api_status=403,
             api_message="API rate limit exceeded"),

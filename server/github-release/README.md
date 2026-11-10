@@ -55,6 +55,7 @@ Releases are returned newest first. The owner is ignored.
 | `legacy-assets` | no manifest, ZIP names only | Package resolved from asset names |
 | `deep-history` | module package about 18 releases back | Found within 5 pages of 4 releases |
 | `too-deep-history` | module package 23 releases back | Not found (search limit) |
+| `no-package` | newer module and core releases whose packages target other versions | Update reported, no compatible package |
 | `rate-limited` | HTTP 403 | Rate-limit error |
 | `no-releases` | HTTP 404 | "No releases" error |
 

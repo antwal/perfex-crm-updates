@@ -95,6 +95,8 @@ class GitHubEmulationTests(unittest.TestCase):
         self.assertEqual(resolve("other-module", 342, "0.6.7")["module"], "0.7.0")
         self.assertEqual(resolve("legacy-assets", 342, "0.6.7")["core"], 343)
         self.assertEqual(resolve("up-to-date", 342, "0.6.7")["target"], "none")
+        incompatible = resolve("no-package", 342, "0.6.7")
+        self.assertEqual((incompatible["core"], incompatible["module"], incompatible["target"]), (None, None, "none"))
 
 
 if __name__ == "__main__":
