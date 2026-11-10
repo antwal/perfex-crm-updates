@@ -35,3 +35,6 @@ htmlcov/
 /server/public-access/*.pem
 /server/purchase-code/*.pem
 /server/github-release/*.pem
+
+# Local scratch space
+/.tmp/
