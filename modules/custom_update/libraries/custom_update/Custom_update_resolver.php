@@ -15,6 +15,20 @@ class Custom_update_resolver
         $this->provider = $provider;
     }
 
+    /**
+     * Translated UI text; falls back to the English default outside Perfex (CLI tests).
+     */
+    public static function text($key, $default)
+    {
+        if (!function_exists('_l')) {
+            return $default;
+        }
+
+        $value = _l($key);
+
+        return $value === $key || $value === '' ? $default : $value;
+    }
+
     public static function normalizeVersion($version)
     {
         if ($version === null) {
@@ -374,7 +388,7 @@ class Custom_update_resolver
         $moduleHasNewer   = !empty($modulePackage) || (is_int($moduleCurrentNum) && is_int($moduleNewNum) && $moduleNewNum > $moduleCurrentNum);
 
         $html = self::renderBlock(
-            'Core',
+            self::text('custom_update_block_core', 'Core'),
             wordwrap((string) $currentVersion, 1, '.', true),
             $coreHasNewer ? wordwrap((string) $coreNew, 1, '.', true) : '',
             $coreHasNewer,
@@ -384,7 +398,7 @@ class Custom_update_resolver
         );
 
         $html .= self::renderBlock(
-            'custom_update module',
+            self::text('custom_update_block_module', 'custom_update module'),
             $moduleCurrent,
             $moduleHasNewer ? $moduleNew : '',
             $moduleHasNewer,
@@ -394,17 +408,19 @@ class Custom_update_resolver
         );
 
         if (!empty($resolution['required_module_version'])) {
-            $html .= '<div class="alert alert-warning mtop10"><strong>Dependency:</strong> core requires custom_update '
-                . html_escape($resolution['required_module_version']) . ' or newer. ';
+            $html .= '<div class="alert alert-warning mtop10"><strong>' . html_escape(self::text('custom_update_dependency_label', 'Dependency:')) . '</strong> '
+                . html_escape(sprintf(self::text('custom_update_dependency_required', 'core requires custom_update %s or newer.'), $resolution['required_module_version'])) . ' ';
             if (!empty($resolution['module_dependency_pending'])) {
-                $html .= !empty($modulePackage) ? 'Update the module first, then check again.' : 'No compatible module package is available.';
+                $html .= html_escape(!empty($modulePackage)
+                    ? self::text('custom_update_dependency_update_module', 'Update the module first, then check again.')
+                    : self::text('custom_update_dependency_no_module', 'No compatible module package is available.'));
             } else {
-                $html .= 'The installed module satisfies this requirement.';
+                $html .= html_escape(self::text('custom_update_dependency_satisfied', 'The installed module satisfies this requirement.'));
             }
             $html .= '</div>';
         } elseif (!empty($corePackage) && !empty($modulePackage)) {
-            $html .= '<div class="alert alert-warning mtop10"><strong>Priority:</strong> the core update is applied first. '
-                . 'Check for updates again after it completes to apply the custom_update module update.</div>';
+            $html .= '<div class="alert alert-warning mtop10"><strong>' . html_escape(self::text('custom_update_priority_label', 'Priority:')) . '</strong> '
+                . html_escape(self::text('custom_update_priority_text', 'the core update is applied first. Check for updates again after it completes to apply the custom_update module update.')) . '</div>';
         }
 
         return $html;
@@ -417,12 +433,12 @@ class Custom_update_resolver
 
         $html  = '<div class="alert ' . $class . ' mtop10">';
         $html .= '<p class="bold mbot10">' . html_escape($title) . '</p>';
-        $html .= '<p class="mbot5"><strong>Current version:</strong> ' . html_escape($current !== '' ? $current : 'unknown') . '</p>';
+        $html .= '<p class="mbot5"><strong>' . html_escape(self::text('custom_update_current_version', 'Current version:')) . '</strong> ' . html_escape($current !== '' ? $current : self::text('custom_update_unknown', 'unknown')) . '</p>';
 
         if (!$hasNewer) {
-            $html .= '<p class="mbot0">' . html_escape(function_exists('_l') ? _l('custom_update_msg_latest') : 'You are already using the latest version.') . '</p>';
+            $html .= '<p class="mbot0">' . html_escape(self::text('custom_update_msg_latest', 'You are already using the latest version.')) . '</p>';
         } else {
-            $html .= '<p class="mbot5"><strong>New version:</strong> '
+            $html .= '<p class="mbot5"><strong>' . html_escape(self::text('custom_update_new_version', 'New version:')) . '</strong> '
                 . ($releaseUrl !== ''
                     ? '<a href="' . html_escape($releaseUrl) . '" target="_blank" rel="noopener noreferrer">' . html_escape($new) . '</a>'
                     : html_escape($new))
@@ -430,18 +446,18 @@ class Custom_update_resolver
 
             if (!empty($package)) {
                 $name  = isset($package['name']) ? (string) $package['name'] : basename((string) parse_url((string) ($package['download_url'] ?? ''), PHP_URL_PATH));
-                $html .= '<p class="mbot5"><strong>Package:</strong> ' . html_escape($name) . '</p>';
+                $html .= '<p class="mbot5"><strong>' . html_escape(self::text('custom_update_package', 'Package:')) . '</strong> ' . html_escape($name) . '</p>';
 
                 if (trim((string) $note) !== '') {
-                    $html .= '<div class="mbot0"><strong>Notes:</strong>' . self::renderReleaseNote($note) . '</div>';
+                    $html .= '<div class="mbot0"><strong>' . html_escape(self::text('custom_update_notes', 'Notes:')) . '</strong>' . self::renderReleaseNote($note) . '</div>';
                 }
             } else {
-                $html .= '<p class="mbot0">No compatible package was found for your current version.';
+                $html .= '<p class="mbot0">' . html_escape(self::text('custom_update_no_package_found', 'No compatible package was found for your current version.'));
 
                 if (is_array($dependency)) {
                     $encoded = json_encode($dependency);
                     if (is_string($encoded)) {
-                        $html .= ' Dependency hint: <code>' . html_escape($encoded) . '</code>';
+                        $html .= ' ' . html_escape(self::text('custom_update_dependency_hint', 'Dependency hint:')) . ' <code>' . html_escape($encoded) . '</code>';
                     }
                 }
 

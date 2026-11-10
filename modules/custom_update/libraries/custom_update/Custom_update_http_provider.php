@@ -155,7 +155,7 @@ class Custom_update_http_provider implements Custom_update_provider_interface
     public function describe(array $context, array $resolution, $currentVersion, $currentModuleVersion)
     {
         $html  = '<div class="alert alert-info">';
-        $html .= '<p class="bold mbot10">Server: ' . html_escape($this->baseUrl) . '</p>';
+        $html .= '<p class="bold mbot10">' . html_escape(Custom_update_resolver::text('custom_update_server', 'Server:')) . ' ' . html_escape($this->baseUrl) . '</p>';
         $html .= '</div>';
 
         $html .= Custom_update_resolver::renderUpdateBlocks($resolution, $currentVersion, $currentModuleVersion);

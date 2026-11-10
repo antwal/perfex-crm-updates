@@ -188,6 +188,7 @@
                 id: channelId,
                 name: String($row.data('name') || ''),
                 source: $.trim($row.children().eq(3).text()),
+                repository: String($row.data('type')) === 'github' ? $row.data('owner') + '/' + $row.data('repo') : String($row.data('url') || ''),
                 statusHtml: $row.children().eq(4).html() || '',
                 response: response || null,
                 error: error || '',
@@ -252,7 +253,7 @@
             $('input[name="custom_update_channel_id"]').val(channelId);
             $('input[name="custom_update_latest_version"]').val(r.response.latest_version);
             $('input[name="custom_update_apply_available"]').val('1');
-            $('#custom_update_remote_btn').removeClass('disabled').text(applyLabel + ' (' + r.name + ')');
+            $('#custom_update_remote_btn').removeClass('disabled').text(applyLabel + ' (' + r.repository + ')');
             $container.find('tr').removeClass('info');
             $container.find('tr[data-id="' + channelId + '"]').addClass('info');
             renderCards();
@@ -445,7 +446,7 @@
                 replaceTable(response.channels_html);
 
                 if (!response.success) {
-                    storeResult(channelId, null, response.message || 'Unable to check custom updates.');
+                    storeResult(channelId, null, response.message || '<?= e(_l('custom_update_msg_check_failed')); ?>');
                     renderCards();
                     return;
                 }

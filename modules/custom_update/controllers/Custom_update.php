@@ -33,7 +33,7 @@ class Custom_update extends AdminController
             $existing = $id > 0 ? $this->custom_update_channels_model->get($id) : null;
 
             if ($id > 0 && !$existing) {
-                throw new Exception('Update channel not found.');
+                throw new Exception(_l('custom_update_msg_channel_not_found'));
             }
 
             $existingConfig = [];
@@ -73,7 +73,7 @@ class Custom_update extends AdminController
         $id = (int) $this->input->post('id');
 
         if ($id <= 0 || !$this->custom_update_channels_model->get($id)) {
-            return $this->jsonError('Update channel not found.', 404);
+            return $this->jsonError(_l('custom_update_msg_channel_not_found'), 404);
         }
 
         $this->custom_update_channels_model->delete($id);
@@ -89,7 +89,7 @@ class Custom_update extends AdminController
 
         $channel = $id > 0 ? $this->custom_update_channels_model->get($id) : null;
         if (!$channel) {
-            return $this->jsonError('Update channel not found.', 404);
+            return $this->jsonError(_l('custom_update_msg_channel_not_found'), 404);
         }
 
         $this->custom_update_channels_model->set_enabled($id, (int) $channel['enabled'] !== 1);
@@ -105,7 +105,7 @@ class Custom_update extends AdminController
         $direction = $this->input->post('direction') === 'up' ? 'up' : 'down';
 
         if (!$this->custom_update_channels_model->move($id, $direction)) {
-            return $this->jsonError('Update channel not found.', 404);
+            return $this->jsonError(_l('custom_update_msg_channel_not_found'), 404);
         }
 
         return $this->jsonSuccess(['channels_html' => $this->renderChannelsTable()]);
@@ -116,7 +116,7 @@ class Custom_update extends AdminController
         $this->ensureCanManageSettings();
 
         if (!extension_loaded('curl')) {
-            return $this->jsonError('CURL extension is not enabled.');
+            return $this->jsonError(_l('custom_update_msg_ext_curl'));
         }
 
         $channel = null;
@@ -183,12 +183,12 @@ class Custom_update extends AdminController
         $this->ensureCanManageSettings();
 
         if (!extension_loaded('zip')) {
-            return $this->jsonError('ZIP extension is not enabled.');
+            return $this->jsonError(_l('custom_update_msg_ext_zip'));
         }
 
         try {
             if (!extension_loaded('curl')) {
-                throw new Exception('CURL extension is not enabled.');
+                throw new Exception(_l('custom_update_msg_ext_curl'));
             }
 
             [$channel, $provider] = $this->resolveChannelProvider();
@@ -201,7 +201,7 @@ class Custom_update extends AdminController
             $resolution           = (new Custom_update_resolver($provider))->resolve($context, $currentVersion, $currentModuleVersion);
 
             if (empty($resolution['package']) || empty($resolution['package']['download_url'])) {
-                return $this->jsonError('No compatible update package was found for your current version.');
+                return $this->jsonError(_l('custom_update_msg_no_package_found'));
             }
 
             hooks()->do_action('before_perform_update', $resolution['latest_version']);
@@ -245,10 +245,10 @@ class Custom_update extends AdminController
 
             $packageName = isset($resolution['package']['name']) ? $resolution['package']['name'] : basename($resolution['package']['download_url']);
 
-            $targetLabel = $resolution['target'] === 'module' ? 'module' : 'core';
+            $targetLabel = $resolution['target'] === 'module' ? _l('custom_update_target_module') : _l('custom_update_target_core');
 
             return $this->jsonSuccess([
-                'message'      => 'Custom ' . $targetLabel . ' update package "' . html_escape($packageName) . '" extracted successfully.' . $databaseNote,
+                'message'      => sprintf(_l('custom_update_msg_package_extracted'), $targetLabel, html_escape($packageName)) . $databaseNote,
                 'reload'       => true,
                 'redirect_url' => admin_url() . '?custom_update_refresh=' . time(),
             ]);
@@ -262,11 +262,11 @@ class Custom_update extends AdminController
         $this->ensureCanManageSettings();
 
         if (!extension_loaded('zip')) {
-            return $this->jsonError('ZIP extension is not enabled.');
+            return $this->jsonError(_l('custom_update_msg_ext_zip'));
         }
 
         if (!isset($_FILES['custom_update_zip'])) {
-            return $this->jsonError('No ZIP file was uploaded.');
+            return $this->jsonError(_l('custom_update_msg_no_file'));
         }
 
         if (_perfex_upload_error($_FILES['custom_update_zip']['error'])) {
@@ -277,13 +277,13 @@ class Custom_update extends AdminController
         $extension    = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
 
         if ($extension !== 'zip') {
-            return $this->jsonError('Only ZIP files are allowed.');
+            return $this->jsonError(_l('custom_update_msg_only_zip'));
         }
 
         $tmpZipPath = rtrim($this->getWritableTempDir(), '/') . '/custom-update-' . uniqid() . '.zip';
 
         if (!move_uploaded_file($_FILES['custom_update_zip']['tmp_name'], $tmpZipPath)) {
-            return $this->jsonError('Failed to move uploaded ZIP file.');
+            return $this->jsonError(_l('custom_update_msg_move_failed'));
         }
 
         try {
@@ -297,7 +297,7 @@ class Custom_update extends AdminController
             $this->postUpdateFinalize();
 
             return $this->jsonSuccess([
-                'message'      => 'ZIP package extracted successfully.',
+                'message'      => _l('custom_update_msg_zip_applied'),
                 'reload'       => true,
                 'redirect_url' => admin_url() . '?custom_update_refresh=' . time(),
             ]);
@@ -323,7 +323,7 @@ class Custom_update extends AdminController
             $channel = $this->custom_update_channels_model->get($channelId);
 
             if (!$channel) {
-                throw new Exception('Update channel not found.');
+                throw new Exception(_l('custom_update_msg_channel_not_found'));
             }
         } else {
             $channel = $this->custom_update_channels_model->get_default();

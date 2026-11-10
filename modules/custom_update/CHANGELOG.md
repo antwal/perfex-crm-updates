@@ -2,6 +2,14 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.7.8] - 2026-11-10
+
+### Changed
+- The apply button now reads "Download and Install" followed by the selected repository in parentheses.
+- Update blocks (Core, module, versions, package, notes, dependency and priority notices), the HTTP server label and the controller messages are now translatable instead of hard-coded English.
+- Completed the translations of every language file shipped with the module (same keys as English); removed unused keys.
+- Added migration file `078` to match module version `0.7.8`.
+
 ## [0.7.7] - 2026-11-10
 
 ### Changed
