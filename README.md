@@ -44,14 +44,11 @@ The repository includes a module at `modules/custom_update` that extends `admin/
 - optional "Updates to show" scope (core only / modules only) for GitHub channels
 - search of older GitHub releases (up to 5 pages of 4) when the latest release carries only a core or only a module package, so core and module can be published in separate releases or repositories
 
-## Fake update servers
+## Fake and real update servers
 
 `server/` contains local test servers for every channel type: public access, purchase code and an
-emulated GitHub Releases API (`./server/github-release.sh`). See [server/README.md](server/README.md).
-
-To test actual release packages from `dist/`, use
-`./server/real-update.sh --github-release`. This serves real updates, not marker
-ZIPs; use a backed-up test installation. See [the real-update guide](server/real-update/README.md).
+emulated GitHub Releases API (`./server/github-release.sh`), plus a real update server
+for release packages from `dist/`. See [server/README.md](server/README.md).
 
 ## Build and Release Scripts
 

@@ -49,7 +49,7 @@ Releases are returned newest first. The owner is ignored.
 
 | Scenario | Releases (newest first) | Expected behavior |
 |---|---|---|
-| `mixed-history` | module-only, core-only, core + module | Core and module found across releases |
+| `mixed-history` | newer module-only, core-only, older module-only | Core and the next compatible module package found across releases |
 | `core-only` | core only | Core update, no module |
 | `module-only` | module only | Module update, no core |
 | `core-and-module` | one release with both | Module required before the core |

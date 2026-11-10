@@ -1,18 +1,18 @@
-# Fake update servers
+# Fake and real update servers
 
-These local servers simulate update channels for testing the `custom_update` module.
+These local servers provide fake scenarios and real release packages for testing the `custom_update` module.
 Do not use them in production.
 
-- Manifests and ZIPs are generated at runtime, in memory. The servers do **not** read
+- In the fake servers, manifests and ZIPs are generated at runtime, in memory. They do **not** read
   `./dist`, `security/` or `CHANGELOG.md`, so they never serve the real release packages
   or release notes. The `additional_data` values in the fake manifests are hard-coded.
-- The ZIPs contain only a marker file (`application/custom_update_test_marker.txt` or
+- Fake ZIPs contain only a marker file (`application/custom_update_test_marker.txt` or
   `modules/custom_update/TEST_MARKER.txt`) and never change the installed version, so the
   same update keeps being offered after it is applied.
-- Manifests are built relative to the versions the CRM currently runs
+- Fake manifests are built relative to the versions the CRM currently runs
   (`--core-current`, `--module-current`).
 
-Three servers are available, one per channel type:
+Three fake servers are available, one per channel type:
 
 | Launcher | Channel type | Authentication | Default port |
 |---|---|---|---|
@@ -24,7 +24,8 @@ For **real packages** instead of generated scenarios, run
 `./server/real-update.sh --github-release` (port 8083). It serves only the
 `real-update` repository using a snapshot of `dist/update-manifest.json` and
 its referenced ZIPs. The same ngrok, port and TLS launcher options apply.
-Unlike the fake servers above, applying these packages changes the installation.
+Unlike the fake servers above, applying these packages changes the installation;
+use a backed-up test CRM.
 See [the real-update guide](real-update/README.md).
 
 ## Requirements
@@ -81,7 +82,7 @@ press `Ctrl+C` to stop the server and its tunnel.
 ./server/github-release.sh
 ```
 
-The launcher prints the tunnel URL. In the module, create a channel of the matching type
+The launcher prints the tunnel URL. For public-access and purchase-code servers, create a channel of the matching type
 with the URL `https://<host>/<scenario>`, for example `https://<tunnel-host>/core-update`.
 If the tunnel URL changes, update the channel URL.
 
@@ -109,12 +110,14 @@ Server options (passed to `app.py`, all servers):
 | `--generate-cert` | off | Generate and use a self-signed `cert.pem`/`key.pem`. |
 
 Set `--core-current` and `--module-current` to the versions installed in the CRM so the
-"update available" scenarios offer a newer version. Options specific to a server are
+"update available" fake scenarios offer a newer version. These options do not alter
+the real-update manifest or package versions. Options specific to a server are
 described in its own guide:
 
 - [Public-access server](public-access/README.md)
 - [Purchase-code server](purchase-code/README.md)
 - [GitHub Releases emulation](github-release/README.md)
+- [Real update server](real-update/README.md)
 
 ## Scenarios
 
@@ -169,10 +172,11 @@ constant after testing. See [the guide](github-release/README.md).
 ## Logs and tests
 
 Requests and responses are printed to the terminal and written to
-`server/<server>/server.log` (`public-access`, `purchase-code` or `github-release`). Tunnel output
+`server/<server>/server.log` (`public-access`, `purchase-code`, `github-release` or `real-update`). Tunnel output
 is written to the corresponding `ngrok.log`.
 
-Server source and documentation are tracked. Logs, virtual environments, caches and
-locally generated TLS certificates and keys are ignored by Git.
+Server source and documentation are tracked. Logs, virtual environments and caches
+are ignored by Git. Generated TLS material is ignored for the three fake-server
+folders; do not add certificates or private keys from other locations to Git.
 
 Run launcher regression checks with `python3 -m unittest discover -s server/tests`.
