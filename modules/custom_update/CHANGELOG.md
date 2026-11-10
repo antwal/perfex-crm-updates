@@ -2,6 +2,12 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.7.5] - 2026-11-10
+
+### Changed
+- Channels table: the actions column is now 20% wide.
+- Added migration file `075` to match module version `0.7.5`.
+
 ## [0.7.4] - 2026-11-10
 
 ### Changed

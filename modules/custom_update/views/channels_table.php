@@ -83,5 +83,5 @@ $total = count($custom_update_channels);
     </table>
 </div>
 <style>
-    .custom-update-channels-table td.custom-update-actions { width: 15%; }
+    .custom-update-channels-table td.custom-update-actions { width: 20%; }
 </style>
