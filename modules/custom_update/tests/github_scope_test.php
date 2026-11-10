@@ -135,5 +135,19 @@ $policy = Custom_update_package_installer::isAllowedCorePath('modules/my_install
 check('installed module paths are allowed', $policy);
 check('uninstalled module paths are refused', !Custom_update_package_installer::isAllowedCorePath('modules/unknown/x.php', ['my_installed']));
 
+// Must stay last: defining the constant affects every provider created afterwards.
+define('CUSTOM_UPDATE_GITHUB_API_BASE', 'http://127.0.0.1:8082/');
+$seen = [];
+$p = new Custom_update_github_provider('o', 'r', 'test', function ($url) use (&$seen) {
+    $seen[] = $url;
+
+    return ['body' => '[]', 'status_code' => 200];
+}, 'all');
+try {
+    $p->fetchContext();
+} catch (Exception $e) {
+}
+check('API base constant redirects requests', $seen !== [] && strpos($seen[0], 'http://127.0.0.1:8082/repos/o/r/releases') === 0);
+
 echo $failures === 0 ? "\nAll scope checks passed.\n" : "\n{$failures} check(s) failed.\n";
 exit($failures === 0 ? 0 : 1);

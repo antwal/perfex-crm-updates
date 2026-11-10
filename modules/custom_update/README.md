@@ -25,6 +25,8 @@ This module extends the Perfex system update page (`admin/settings?group=update`
 - Module package entries may carry an optional `module` field naming the module folder. When it is absent, `custom_update` is assumed. Only `custom_update` is updated for now; entries for other modules are ignored.
 - Package ZIPs may write to the Perfex core paths, to `modules/custom_update`, to the preinstalled Perfex modules and to the folder of any module installed in the current installation.
 
+- **Testing against a fake GitHub server** (optional): define `CUSTOM_UPDATE_GITHUB_API_BASE` (an `http(s)` URL) in `application/config/app-config.php` to send the GitHub API calls to a test server, such as `./server/github-release.sh`. It is not configurable from the UI and must be removed after testing.
+
 > **Security notice:** the module applies the same restricted path policy to every package and performs no other check on the content of module files beyond the optional checksum and signature. Only add channels you trust, and prefer `require_checksum` or a public key.
 
 Planned for later releases: updating several installed modules from one manifest (modules that are not installed will be ignored) and an "Apply all" action.

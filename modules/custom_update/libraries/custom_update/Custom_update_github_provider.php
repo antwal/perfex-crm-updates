@@ -311,9 +311,22 @@ class Custom_update_github_provider implements Custom_update_provider_interface
         }
     }
 
+    /**
+     * The GitHub API base URL. A test server can be targeted by defining
+     * CUSTOM_UPDATE_GITHUB_API_BASE in the CRM configuration file (not configurable from the UI).
+     */
+    private function apiBase()
+    {
+        if (defined('CUSTOM_UPDATE_GITHUB_API_BASE') && preg_match('#^https?://[^\s/]+(/[^\s]*)?$#', (string) CUSTOM_UPDATE_GITHUB_API_BASE)) {
+            return rtrim((string) CUSTOM_UPDATE_GITHUB_API_BASE, '/');
+        }
+
+        return self::GITHUB_API_BASE;
+    }
+
     private function repoApiUrl()
     {
-        return self::GITHUB_API_BASE . '/repos/' . rawurlencode($this->owner) . '/' . rawurlencode($this->repo);
+        return $this->apiBase() . '/repos/' . rawurlencode($this->owner) . '/' . rawurlencode($this->repo);
     }
 
     private function requestLatestRelease()

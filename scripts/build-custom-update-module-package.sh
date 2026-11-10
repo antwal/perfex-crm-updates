@@ -225,6 +225,7 @@ if core_note and data.get("core_packages"):
 data.pop("module_additional_data", None)
 
 entry = {
+    "module": "custom_update",
     "from_version": from_version,
     "to_version": to_version,
     "asset_name": asset_name,

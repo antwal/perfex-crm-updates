@@ -2,6 +2,12 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.7.1] - 2026-11-10
+
+### Added
+- Optional `CUSTOM_UPDATE_GITHUB_API_BASE` constant (set in `app-config.php`) to point GitHub channels at a test server such as the fake GitHub Releases server; it is not configurable from the UI.
+- Added migration file `071` to match module version `0.7.1`.
+
 ## [0.7.0] - 2026-11-10
 
 ### Added

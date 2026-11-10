@@ -37,12 +37,14 @@ class ModulePackageTests(unittest.TestCase):
             self.assertEqual(entry["sha256"], hashlib.sha256(archive.read_bytes()).hexdigest())
             self.assertNotIn("from_version", entry)
             self.assertTrue(entry["additional_data"].startswith("### Added\n"))
-            self.assertIn("Added migration file `070` to match module version `0.7.0`.", entry["additional_data"])
+            digits = version.replace(".", "")
+            self.assertIn(f"Added migration file `{digits[:3].zfill(3)}` to match module version `{version}`.", entry["additional_data"])
+            self.assertEqual(entry["module"], "custom_update")
             self.assertEqual(manifest["core_packages"][0]["additional_data"], "Core note")
             self.assertEqual(manifest["core_latest_version"], 343)
             self.assertNotIn("packages", manifest)
             with zipfile.ZipFile(install) as z:
-                self.assertIn("custom_update/migrations/070_version_070.php", z.namelist())
+                self.assertIn(f"custom_update/migrations/{digits}_version_{digits}.php", z.namelist())
             with zipfile.ZipFile(archive) as z:
                 self.assertIn("modules/custom_update/migrations/070_version_070.php", z.namelist())
                 self.assertFalse(any("/tests/" in name for name in z.namelist()))
@@ -71,11 +73,11 @@ class ModulePackageTests(unittest.TestCase):
             shutil.copytree(ROOT / "scripts", root / "scripts")
             shutil.copytree(ROOT / "modules/custom_update", root / "modules/custom_update")
             main_file = root / "modules/custom_update/custom_update.php"
-            main_file.write_text(main_file.read_text().replace("Version: 0.7.0", "Version: 0.7.10"))
+            main_file.write_text(main_file.read_text().replace("Version: 0.7.1", "Version: 0.7.10"))
             migration = root / "modules/custom_update/migrations/710_version_710.php"
             migration.write_text("<?php\n")
             result = subprocess.run(
-                [str(root / "scripts/build-custom-update-module-package.sh"), "--from-version", "0.7.0"],
+                [str(root / "scripts/build-custom-update-module-package.sh"), "--from-version", "0.7.1"],
                 capture_output=True, text=True,
             )
             self.assertNotEqual(result.returncode, 0)
