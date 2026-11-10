@@ -233,15 +233,22 @@ def build_github_scenarios(core_current, module_current):
                 "module_latest_version": module_1,
                 "module_packages": [module_entry(module_current, module_1)]})]),
         "other-module": GitHubScenario(
-            "Two modules: other_module with incompatible packages (ignored), and custom_update with an "
-            "upgrade for the installed version followed by a later upgrade.",
-            [github_release("v%s" % module_2, {module_name(module_1): fake_module, module_name(module_2): fake_module,
-                                                "other-1.zip": fake_module, "other-2.zip": fake_module}, {
+            "A newer custom_update is announced but the manifest only lists packages for other modules and for "
+            "other custom_update versions: no compatible package.",
+            [github_release("v%s" % module_2, {"other-1.zip": fake_module, "other-2.zip": fake_module,
+                                                module_name("0.0.2"): fake_module}, {
                 "module_latest_version": module_2,
                 "module_packages": [
                     dict(module_entry("9.0.0", "9.1.0"), module="other_module", asset_name="other-1.zip"),
                     dict(module_entry("9.1.0", "9.2.0"), module="other_module", asset_name="other-2.zip"),
-                    dict(module_entry("0.0.1", "0.0.2"), module="custom_update"),
+                    dict(module_entry("0.0.1", "0.0.2"), module="custom_update")]})]),
+        "module-chain": GitHubScenario(
+            "Module upgrades chained over two releases (installed -> next -> next), plus an ignored other module.",
+            [github_release("v%s" % module_2, {module_name(module_1): fake_module, module_name(module_2): fake_module,
+                                                "other-1.zip": fake_module}, {
+                "module_latest_version": module_2,
+                "module_packages": [
+                    dict(module_entry("9.0.0", "9.1.0"), module="other_module", asset_name="other-1.zip"),
                     dict(module_entry(module_current, module_1), module="custom_update"),
                     dict(module_entry(module_1, module_2), module="custom_update")]})]),
         "up-to-date": GitHubScenario(
