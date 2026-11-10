@@ -2,11 +2,18 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.8.1] - 2026-11-11
+
+### Removed
+- Removed internal testing instructions and roadmap notes from the official module README.
+
+### Added
+- Added migration file `081` to match module version `0.8.1`.
+
 ## [0.8.0] - 2026-11-10
 
 ### Changed
 - The "Download and Install" button now shows the selected channel name in parentheses instead of its source.
-- Removed internal testing instructions and roadmap notes from the official module README.
 - Added migration file `080` to match module version `0.8.0`.
 
 ## [0.7.9] - 2026-11-10
