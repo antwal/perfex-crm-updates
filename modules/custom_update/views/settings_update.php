@@ -253,7 +253,7 @@
             $('input[name="custom_update_channel_id"]').val(channelId);
             $('input[name="custom_update_latest_version"]').val(r.response.latest_version);
             $('input[name="custom_update_apply_available"]').val('1');
-            $('#custom_update_remote_btn').removeClass('disabled').text(applyLabel + ' (' + r.repository + ')');
+            $('#custom_update_remote_btn').removeClass('disabled').text(applyLabel + ' (' + r.name + ')');
             $container.find('tr').removeClass('info');
             $container.find('tr[data-id="' + channelId + '"]').addClass('info');
             renderCards();
