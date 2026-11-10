@@ -1,85 +1,157 @@
 # Fake update servers
 
 These local servers simulate update channels for testing the `custom_update` module.
-They generate test manifests and ZIPs; the ZIPs contain marker files rather than real
-updates and do not change the installed version. Do not use them in production.
+Do not use them in production.
+
+- Manifests and ZIPs are generated at runtime, in memory. The servers do **not** read
+  `./dist`, `security/` or `CHANGELOG.md`, so they never serve the real release packages
+  or release notes. The `additional_data` values in the fake manifests are hard-coded.
+- The ZIPs contain only a marker file (`application/custom_update_test_marker.txt` or
+  `modules/custom_update/TEST_MARKER.txt`) and never change the installed version, so the
+  same update keeps being offered after it is applied.
+- Manifests are built relative to the versions the CRM currently runs
+  (`--core-current`, `--module-current`).
+
+Two servers are available, one per channel type:
+
+| Launcher | Channel type | Authentication | Default port |
+|---|---|---|---|
+| `./server/public-access.sh` | Private server (public access) | none | 8080 |
+| `./server/purchase-code.sh` | Private server (purchase code) | purchase code | 8081 |
 
 ## Requirements
 
 - Python 3.8 or later; the servers use only the standard library. The launchers
-  verify the active virtualenv, `server/venv/bin/python`, and then `python3`
-  interpreters on `PATH`. An unusable local virtualenv produces a warning.
-- [ngrok](https://ngrok.com/) installed in `PATH` and configured with an account and
-  auth token for the default tunnel.
+  check, in order, the active virtualenv, `server/venv/bin/python` and every `python3`
+  on `PATH`. An unusable local virtualenv produces a warning.
+- [ngrok](https://ngrok.com/) in `PATH`, configured with an account and auth token, for
+  the default tunnel mode only.
+- `openssl` in `PATH` only for `--generate-cert`.
 
-The module requires HTTPS with a trusted certificate. ngrok provides a public HTTPS
-tunnel for these local servers and is required for the recommended setup below. Plain
-HTTP is useful for local inspection but cannot be used as a channel URL. Other trusted
-HTTPS configurations are possible; see the individual server guides.
+## HTTPS requirement and connection modes
+
+The module accepts only `https://` channel URLs and verifies the certificate, so the
+URL must be served over HTTPS with a certificate trusted by the PHP running the CRM.
+Choose one mode:
+
+| Mode | Command | Certificate | Notes |
+|---|---|---|---|
+| ngrok, random URL (default) | `./server/public-access.sh` | ngrok (trusted) | Recommended. The URL changes at every start. |
+| ngrok, fixed domain | `--ngrok-domain my-domain.ngrok-free.dev` | ngrok (trusted) | The domain must belong to your ngrok account. |
+| Existing external tunnel | `--public-url https://your-tunnel.example` | tunnel (trusted) | Only the server starts; point the tunnel at the local port. |
+| Local HTTPS, own certificate | `--no-ngrok --tls-cert cert.pem --tls-key key.pem` | yours | For example created with [mkcert](https://github.com/FiloSottile/mkcert); PHP must trust its CA (`curl.cainfo` / `openssl.cafile`). |
+| Local HTTPS, self-signed | `--no-ngrok --generate-cert` | self-signed | See the limits below. |
+| Local HTTP | `--no-ngrok` | none | Inspection with `curl` only. The module rejects `http://` channel URLs. |
+
+Limits and warnings:
+
+- A self-signed certificate (`--generate-cert`) is rejected by the module unless PHP's CA
+  bundle trusts it. It works with `curl -k` and is only useful for checks outside the
+  module. `--generate-cert` writes `cert.pem` and `key.pem` in the server folder
+  (reused if present), valid for 365 days and only for `localhost` and `127.0.0.1`.
+- `localhost` addresses are not reachable from another host or container. When the CRM
+  runs elsewhere, use a tunnel or pass `--public-url` with an address that CRM can reach.
+- ngrok forwards plain HTTP to the local server, so TLS options (`--tls-cert`,
+  `--tls-key`, `--generate-cert`) cannot be combined with an ngrok tunnel. The launcher
+  stops with an error; add `--no-ngrok` (or `--public-url`) to serve HTTPS directly.
+- `--ngrok` and `--ngrok-domain` cannot be combined with `--no-ngrok` or `--public-url`.
+- Without `--public-url`, the server advertises `http(s)://localhost:<port>` in absolute
+  package URLs (the `absolute-url` scenario needs a reachable public URL).
+- The default bind address is `0.0.0.0`, so the server is reachable from your network.
+  Use `--host 127.0.0.1` for local-only access. A public tunnel exposes a test server to
+  the internet: use test codes only, stop it when finished and never expose production
+  credentials or data.
 
 ## Start a server
 
-Run these commands from the repository root. Keep the chosen process running while
-testing; press `Ctrl+C` to stop the server and its tunnel.
+Run these commands from the repository root. Keep the process running while testing;
+press `Ctrl+C` to stop the server and its tunnel.
 
 ```bash
-# Private server (public access), default port 8080
 ./server/public-access.sh
-
-# Private server (purchase code), default port 8081
 ./server/purchase-code.sh --codes TEST-VALID-CODE
 ```
 
-Set `--core-current` and `--module-current` to the versions installed in the CRM.
-Use `--port N` to change the local port. Additional options are passed to `app.py`:
-
-```bash
-./server/public-access.sh --help
-./server/purchase-code.sh --help
-```
-
-By default the launcher starts ngrok with a random URL and passes the resulting
-address to the server as `--public-url`. To request a domain available to your
-ngrok account, pass it explicitly:
-
-```bash
-./server/public-access.sh --ngrok-domain my-domain.ngrok-free.dev
-./server/purchase-code.sh --ngrok-domain my-domain.ngrok-free.dev
-```
-
-For an existing external tunnel, pass `--public-url https://your-tunnel.example`;
-the launcher will start only the server. Use `--no-ngrok` for local HTTP or a
-separately configured TLS server. `--ngrok` remains available explicitly but
-cannot be combined with `--public-url` or `--no-ngrok`.
-
-If ngrok reports `ERR_NGROK_334`, the requested domain is already online.
-Stop the existing tunnel, including one running on another machine, or choose
-another domain. Check active endpoints in the ngrok dashboard or the local
-inspector at `http://127.0.0.1:4040`. Do not enable endpoint pooling unless
-load balancing between servers is intentional.
-
-The launcher prints the tunnel URL. In the module, create a channel with the
-corresponding server type and use `https://<tunnel-host>/<scenario>` as its URL,
-for example `https://<tunnel-host>/core-update`. For the purchase-code channel,
-enter a code accepted by the server, such as `TEST-VALID-CODE` with the defaults.
+The launcher prints the tunnel URL. In the module, create a channel of the matching type
+with the URL `https://<host>/<scenario>`, for example `https://<tunnel-host>/core-update`.
 If the tunnel URL changes, update the channel URL.
 
-The public tunnel exposes a test server to the internet. Use test codes only, and
-stop it when finished. Do not expose production credentials or data.
+## Options
 
-## Scenarios and logs
+Launcher options (handled by the `.sh` scripts):
 
-The server root lists the available scenarios. See the detailed guides for expected
-behavior and authentication tests:
+| Option | Meaning |
+|---|---|
+| `--ngrok` | Start an ngrok tunnel (default). |
+| `--ngrok-domain HOST` | Start ngrok on a specific domain (hostname only). |
+| `--no-ngrok` | Start only the local server. |
+| `--public-url URL` | Use an existing public base URL; no ngrok. |
+| `--port N` | Local port. |
+| `-h`, `--help` | Show launcher and server options. |
+
+Server options (passed to `app.py`, both servers):
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--host` | `0.0.0.0` | Bind address. |
+| `--core-current` | `342` | Core version installed in the CRM, digits only. |
+| `--module-current` | `0.5.0` | `custom_update` version installed in the CRM. |
+| `--tls-cert`, `--tls-key` | none | PEM certificate and key to serve HTTPS directly. |
+| `--generate-cert` | off | Generate and use a self-signed `cert.pem`/`key.pem`. |
+
+Set `--core-current` and `--module-current` to the versions installed in the CRM so the
+"update available" scenarios offer a newer version. Options specific to a server are
+described in its own guide:
 
 - [Public-access server](public-access/README.md)
 - [Purchase-code server](purchase-code/README.md)
+
+## Scenarios
+
+The server root (`/`) lists the scenarios. Each channel URL uses one scenario. Both
+servers expose the same ones:
+
+| Scenario | Expected module behavior |
+|---|---|
+| `core-update` | Update available, package applies (marker file only) |
+| `module-update` | Module update available |
+| `core-and-module` | Module update required before the core update |
+| `core-history` | Historical core manifest resolves the first update step |
+| `absolute-url` | Package resolved from an absolute same-host `url` (needs a reachable `--public-url`) |
+| `up-to-date` | "Up to date" |
+| `no-package` | Newer version, no compatible package |
+| `foreign-url` | Download refused (other host) |
+| `http-url` | Download refused (plain http) |
+| `missing-asset` | Check OK, download fails with 404 |
+| `empty-zip` | "Downloaded package is empty" |
+| `corrupt-zip` | ZIP rejected |
+| `traversal-zip` | ZIP rejected (`../` entry) |
+| `disallowed-zip` | ZIP rejected (path outside allowed roots) |
+| `invalid-json` | Check error: invalid manifest |
+| `empty-manifest` | Up to date / nothing offered |
+| `server-error` | Check error: HTTP 500 |
+| `not-found` | Check error: HTTP 404 |
+| `slow` | Check error: timeout (30s) |
+| `oversized` | Check error: response too large |
+| `redirect` | Check error: redirect not followed |
+
+## Troubleshooting
+
+- `ERR_NGROK_334`: the requested domain is already online. Stop the existing tunnel,
+  including one running on another machine, or choose another domain. Check active
+  endpoints in the ngrok dashboard or the local inspector at `http://127.0.0.1:4040`.
+  Do not enable endpoint pooling unless load balancing between servers is intentional.
+- The module reports a certificate error: the certificate is not trusted by PHP. Use ngrok,
+  a tunnel, or a certificate whose CA is in PHP's `curl.cainfo` / `openssl.cafile`.
+- The CRM cannot reach the server: see the `localhost` and bind-address warnings above.
+
+## Logs and tests
 
 Requests and responses are printed to the terminal and written to
 `server/public-access/server.log` or `server/purchase-code/server.log`. Tunnel output
 is written to the corresponding `ngrok.log`.
 
-Server source and documentation are tracked. Logs, virtual environments, caches,
-and locally generated TLS certificates and keys are ignored by Git.
+Server source and documentation are tracked. Logs, virtual environments, caches and
+locally generated TLS certificates and keys are ignored by Git.
 
 Run launcher regression checks with `python3 -m unittest discover -s server/tests`.
