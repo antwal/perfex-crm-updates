@@ -97,6 +97,26 @@ class LauncherTests(unittest.TestCase):
             self.assertNotEqual(result.returncode, 0)
             self.assertFalse(self.args_file.exists())
 
+    def test_tls_options_conflict_with_ngrok_tunnel(self):
+        for args in (("--generate-cert",), ("--tls-cert", "c.pem", "--tls-key", "k.pem"),
+                     ("--ngrok-domain", "my.example.test", "--tls-cert=c.pem")):
+            with self.subTest(args=args):
+                result = self.run_launcher("public-access", *args)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("--no-ngrok", result.stderr)
+                self.assertFalse(self.args_file.exists())
+
+    def test_tls_options_allowed_without_ngrok_tunnel(self):
+        (self.root / "public-access/app.py").write_text(
+            'import sys\nprint("APP ARGS:", repr(sys.argv[1:]), flush=True)\n'
+        )
+        for args in (("--no-ngrok", "--generate-cert"),
+                     ("--public-url", "https://external.example.test", "--tls-cert", "c.pem")):
+            with self.subTest(args=args):
+                result = self.run_launcher("public-access", *args)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertFalse(self.args_file.exists())
+
     def test_ngrok_occupied_domain_reports_full_error(self):
         self.ngrok.write_text(
             '#!/bin/sh\n'

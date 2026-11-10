@@ -51,6 +51,16 @@ start_server() {
       use_ngrok=0
       args+=(--public-url "$public_url")
     fi
+    if [ "$use_ngrok" -eq 1 ]; then
+      for candidate in "${args[@]}"; do
+        case "$candidate" in
+          --generate-cert|--tls-cert|--tls-cert=*|--tls-key|--tls-key=*)
+            echo "TLS options cannot be combined with an ngrok tunnel, which forwards plain HTTP to the server. Add --no-ngrok to serve HTTPS directly." >&2
+            return 2
+            ;;
+        esac
+      done
+    fi
   fi
 
   if [ -n "${VIRTUAL_ENV:-}" ]; then
