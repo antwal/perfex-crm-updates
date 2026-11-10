@@ -4,6 +4,9 @@ Local test server for the `custom_update` channel type **GitHub Releases**. It e
 parts of the GitHub REST API and the asset downloads that the module uses. Pure Python 3.8+
 standard library. Manifests and ZIPs are generated at runtime (nothing is read from `./dist`).
 
+For actual release packages from `dist`, use the separate
+[real-update server](../real-update/README.md); the scenarios here remain fake.
+
 Launch modes (ngrok, external tunnel, local HTTPS), common options and HTTPS limits are
 described in the [launcher guide](../README.md).
 

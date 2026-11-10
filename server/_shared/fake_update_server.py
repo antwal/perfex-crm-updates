@@ -289,13 +289,16 @@ def mask_secret(header_value):
 
 
 class FakeServer:
-    def __init__(self, args, auth=None, extra_help="", github=False):
+    def __init__(self, args, auth=None, extra_help="", github=False, scenarios=None):
         self.args = args
         self.github = github
         self.auth = auth  # callable(headers, scenario, resource) -> (status, message) or None
         self.extra_help = extra_help
+        self.real_packages = scenarios is not None
         self.public_base = args.public_url.rstrip("/")
-        if github:
+        if scenarios is not None:
+            self.scenarios = scenarios
+        elif github:
             self.scenarios = build_github_scenarios(args.core_current, args.module_current)
         else:
             self.scenarios = build_scenarios(args.core_current, args.module_current, self.public_base)
@@ -429,8 +432,12 @@ class FakeServer:
                 return self._send(scenario.manifest_status, json.dumps(scenario.manifest, indent=2).encode(), "application/json")
 
             def _index(self):
-                lines = ["Fake update server", "",
-                         "Core current: %s   Module current: %s" % (outer.args.core_current, outer.args.module_current), ""]
+                if outer.real_packages:
+                    lines = ["Real package update server", "",
+                             "WARNING: these packages modify the installation. Use a backed-up test CRM.", ""]
+                else:
+                    lines = ["Fake update server", "",
+                             "Core current: %s   Module current: %s" % (outer.args.core_current, outer.args.module_current), ""]
                 if outer.github:
                     lines += ["GitHub Releases emulation. Add a GitHub channel with any owner (e.g. fake) and one of",
                               "these repositories, and point the CRM at %s/ with" % outer.public_base,
@@ -473,7 +480,7 @@ def maybe_generate_cert(args, folder):
     args.tls_cert, args.tls_key = cert, key
 
 
-def run(args, folder, name, auth=None, extra_help="", github=False):
+def run(args, folder, name, auth=None, extra_help="", github=False, scenarios=None):
     log_file = os.path.join(folder, "server.log")
     logging.basicConfig(
         level=logging.INFO,
@@ -486,7 +493,7 @@ def run(args, folder, name, auth=None, extra_help="", github=False):
     if not args.public_url:
         args.public_url = "%s://localhost:%d" % (scheme, args.port)
 
-    app = FakeServer(args, auth, extra_help, github)
+    app = FakeServer(args, auth, extra_help, github, scenarios)
     httpd = ThreadingHTTPServer((args.host, args.port), app.make_handler())
     httpd.daemon_threads = True
 

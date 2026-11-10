@@ -49,6 +49,10 @@ The repository includes a module at `modules/custom_update` that extends `admin/
 `server/` contains local test servers for every channel type: public access, purchase code and an
 emulated GitHub Releases API (`./server/github-release.sh`). See [server/README.md](server/README.md).
 
+To test actual release packages from `dist/`, use
+`./server/real-update.sh --github-release`. This serves real updates, not marker
+ZIPs; use a backed-up test installation. See [the real-update guide](server/real-update/README.md).
+
 ## Build and Release Scripts
 
 Scripts are provided in `scripts/`:

@@ -20,6 +20,13 @@ Three servers are available, one per channel type:
 | `./server/purchase-code.sh` | Private server (purchase code) | purchase code | 8081 |
 | `./server/github-release.sh` | GitHub Releases (emulated API) | none | 8082 |
 
+For **real packages** instead of generated scenarios, run
+`./server/real-update.sh --github-release` (port 8083). It serves only the
+`real-update` repository using a snapshot of `dist/update-manifest.json` and
+its referenced ZIPs. The same ngrok, port and TLS launcher options apply.
+Unlike the fake servers above, applying these packages changes the installation.
+See [the real-update guide](real-update/README.md).
+
 ## Requirements
 
 - Python 3.8 or later; the servers use only the standard library. The launchers

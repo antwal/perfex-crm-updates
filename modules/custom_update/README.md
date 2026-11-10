@@ -29,6 +29,11 @@ After **Check all**, a card per channel shows its details (notes, priority, depe
 
 - **Testing against a fake GitHub server** (optional): define `CUSTOM_UPDATE_GITHUB_API_BASE` (an `http(s)` URL) in `application/config/app-config.php` to send the GitHub API calls to a test server, such as `./server/github-release.sh`. It is not configurable from the UI and must be removed after testing.
 
+- **Testing real packages from dist**: run `./server/real-update.sh --github-release`
+  and use a `fake/real-update` channel with the same API override. Choose
+  *Modules only* for a module-only test. These packages modify the installation;
+  use a backed-up test CRM. See [the real-update guide](../../server/real-update/README.md).
+
 > **Security notice:** the module applies the same restricted path policy to every package and performs no other check on the content of module files beyond the optional checksum and signature. Only add channels you trust, and prefer `require_checksum` or a public key.
 
 Planned for later releases: updating several installed modules from one manifest (modules that are not installed will be ignored) and an "Apply all" action.
