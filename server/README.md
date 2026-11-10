@@ -12,12 +12,13 @@ Do not use them in production.
 - Manifests are built relative to the versions the CRM currently runs
   (`--core-current`, `--module-current`).
 
-Two servers are available, one per channel type:
+Three servers are available, one per channel type:
 
 | Launcher | Channel type | Authentication | Default port |
 |---|---|---|---|
 | `./server/public-access.sh` | Private server (public access) | none | 8080 |
 | `./server/purchase-code.sh` | Private server (purchase code) | purchase code | 8081 |
+| `./server/github-release.sh` | GitHub Releases (emulated API) | none | 8082 |
 
 ## Requirements
 
@@ -70,6 +71,7 @@ press `Ctrl+C` to stop the server and its tunnel.
 ```bash
 ./server/public-access.sh
 ./server/purchase-code.sh --codes TEST-VALID-CODE
+./server/github-release.sh
 ```
 
 The launcher prints the tunnel URL. In the module, create a channel of the matching type
@@ -89,7 +91,7 @@ Launcher options (handled by the `.sh` scripts):
 | `--port N` | Local port. |
 | `-h`, `--help` | Show launcher and server options. |
 
-Server options (passed to `app.py`, both servers):
+Server options (passed to `app.py`, all servers):
 
 | Option | Default | Meaning |
 |---|---|---|
@@ -105,11 +107,13 @@ described in its own guide:
 
 - [Public-access server](public-access/README.md)
 - [Purchase-code server](purchase-code/README.md)
+- [GitHub Releases emulation](github-release/README.md)
 
 ## Scenarios
 
-The server root (`/`) lists the scenarios. Each channel URL uses one scenario. Both
-servers expose the same ones:
+The server root (`/`) lists the scenarios. Each channel URL uses one scenario. The
+public-access and purchase-code servers expose the same ones (the GitHub emulation has
+its own scenarios, see its guide):
 
 | Scenario | Expected module behavior |
 |---|---|
@@ -135,6 +139,16 @@ servers expose the same ones:
 | `oversized` | Check error: response too large |
 | `redirect` | Check error: redirect not followed |
 
+## GitHub Releases emulation
+
+`./server/github-release.sh` emulates the GitHub REST API (`/repos/<owner>/<repo>/releases`)
+and the asset downloads, so GitHub channels can be tested without publishing anything.
+The module only talks to it when `CUSTOM_UPDATE_GITHUB_API_BASE` is defined in the CRM
+`app-config.php`; this is deliberately not configurable from the UI. Limits: the constant
+must be an `http(s)` URL reachable by the CRM, and a self-signed HTTPS certificate is
+rejected by PHP, so use plain HTTP on the local network or an ngrok/tunnel URL. Remove the
+constant after testing. See [the guide](github-release/README.md).
+
 ## Troubleshooting
 
 - `ERR_NGROK_334`: the requested domain is already online. Stop the existing tunnel,
@@ -148,7 +162,7 @@ servers expose the same ones:
 ## Logs and tests
 
 Requests and responses are printed to the terminal and written to
-`server/public-access/server.log` or `server/purchase-code/server.log`. Tunnel output
+`server/<server>/server.log` (`public-access`, `purchase-code` or `github-release`). Tunnel output
 is written to the corresponding `ngrok.log`.
 
 Server source and documentation are tracked. Logs, virtual environments, caches and

@@ -19,9 +19,9 @@ class LauncherTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for name in ("_common.sh", "public-access.sh", "purchase-code.sh"):
+        for name in ("_common.sh", "public-access.sh", "purchase-code.sh", "github-release.sh"):
             shutil.copy2(SERVER / name, self.root / name)
-        for name in ("public-access", "purchase-code"):
+        for name in ("public-access", "purchase-code", "github-release"):
             (self.root / name).mkdir()
             shutil.copy2(SERVER / name / "app.py", self.root / name / "app.py")
         shutil.copytree(SERVER / "_shared", self.root / "_shared", ignore=shutil.ignore_patterns("__pycache__"))
@@ -50,7 +50,7 @@ class LauncherTests(unittest.TestCase):
                               env=self.env, text=True, capture_output=True, timeout=10)
 
     def test_help_handles_broken_venv_without_starting_ngrok(self):
-        for name in ("public-access", "purchase-code"):
+        for name in ("public-access", "purchase-code", "github-release"):
             result = self.run_launcher(name, "--help")
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("--ngrok-domain", result.stdout)

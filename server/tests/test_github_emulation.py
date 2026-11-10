@@ -1,0 +1,101 @@
+import json
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import sys
+import time
+import unittest
+import urllib.error
+import urllib.request
+
+
+SERVER = Path(__file__).resolve().parents[1]
+MODULE = SERVER.parent / "modules" / "custom_update"
+
+PHP_DRIVER = r"""<?php
+define('BASEPATH', __DIR__);
+define('CUSTOM_UPDATE_GITHUB_API_BASE', $argv[1]);
+require_once $argv[2] . '/libraries/custom_update/bootstrap.php';
+$provider = new Custom_update_github_provider('fake', $argv[3], 'test', null, $argv[6] ?? 'all');
+$r = (new Custom_update_resolver($provider))->resolve($provider->fetchContext(), (int) $argv[4], $argv[5]);
+echo json_encode([
+    'core' => $r['core_package']['to_version'] ?? null,
+    'module' => $r['module_package']['to_version_display'] ?? ($r['module_package']['to_version'] ?? null),
+    'target' => $r['target'],
+]);
+"""
+
+
+class GitHubEmulationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            cls.port = sock.getsockname()[1]
+        cls.base = f"http://127.0.0.1:{cls.port}"
+        cls.process = subprocess.Popen(
+            [sys.executable, str(SERVER / "github-release/app.py"), "--host", "127.0.0.1", "--port", str(cls.port),
+             "--public-url", cls.base, "--core-current", "342", "--module-current", "0.6.7"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        for _ in range(50):
+            try:
+                urllib.request.urlopen(cls.base + "/", timeout=1).read()
+                break
+            except OSError:
+                time.sleep(0.1)
+        else:
+            raise RuntimeError("Fake GitHub server did not start")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.process.terminate()
+        cls.process.wait(timeout=5)
+
+    def get(self, path):
+        with urllib.request.urlopen(self.base + path, timeout=5) as response:
+            return json.loads(response.read())
+
+    def test_api_shape_and_pagination(self):
+        latest = self.get("/repos/fake/mixed-history/releases/latest")
+        self.assertEqual(latest["tag_name"], "v0.8.0")
+        self.assertTrue(latest["assets"][0]["browser_download_url"].startswith(self.base + "/download/mixed-history/"))
+        page = self.get("/repos/fake/deep-history/releases?per_page=4&page=5")
+        self.assertEqual(len(page), 2)
+        self.assertEqual(self.get("/repos/fake/deep-history/releases?per_page=4&page=6"), [])
+        self.assertEqual(self.get("/repos/fake/mixed-history/releases/tags/v3.4.3")["tag_name"], "v3.4.3")
+
+    def test_errors(self):
+        for path, code in (("/repos/fake/rate-limited/releases/latest", 403),
+                           ("/repos/fake/no-releases/releases/latest", 404),
+                           ("/repos/fake/unknown/releases/latest", 404)):
+            with self.assertRaises(urllib.error.HTTPError) as error:
+                self.get(path)
+            self.assertEqual(error.exception.code, code)
+
+    @unittest.skipUnless(shutil.which("php"), "php is required")
+    def test_module_resolves_against_the_emulation(self):
+        driver = SERVER / "tests" / "_driver.php"
+        driver.write_text(PHP_DRIVER)
+        self.addCleanup(driver.unlink)
+
+        def resolve(repo, core, module, scope="all"):
+            out = subprocess.run(["php", str(driver), self.base, str(MODULE), repo, str(core), module, scope],
+                                 capture_output=True, text=True, timeout=30)
+            self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+            return json.loads(out.stdout)
+
+        result = resolve("mixed-history", 342, "0.6.7")
+        self.assertEqual((result["core"], result["module"]), (343, "0.7.0"))
+        self.assertEqual(resolve("mixed-history", 342, "0.6.7", "core")["module"], None)
+        self.assertEqual(resolve("mixed-history", 342, "0.6.7", "modules")["core"], None)
+        self.assertEqual(resolve("mixed-history", 343, "0.8.0")["target"], "none")
+        self.assertEqual(resolve("deep-history", 342, "0.6.7")["module"], "0.7.0")
+        self.assertIsNone(resolve("too-deep-history", 342, "0.6.7")["module"])
+        self.assertEqual(resolve("other-module", 342, "0.6.7")["module"], "0.7.0")
+        self.assertEqual(resolve("legacy-assets", 342, "0.6.7")["core"], 343)
+        self.assertEqual(resolve("up-to-date", 342, "0.6.7")["target"], "none")
+
+
+if __name__ == "__main__":
+    unittest.main()

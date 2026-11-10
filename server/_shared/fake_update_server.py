@@ -22,7 +22,7 @@ import sys
 import time
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 MANIFEST_NAME = "update-manifest.json"
 
@@ -169,6 +169,97 @@ def build_scenarios(core_current, module_current, public_base):
     }
 
 
+class GitHubScenario:
+    """A fake GitHub repository: releases (newest first) and their assets."""
+
+    def __init__(self, description, releases=None, api_status=200, api_message=""):
+        self.description = description
+        self.releases = releases or []
+        self.api_status = api_status
+        self.api_message = api_message
+
+
+def github_release(tag, assets, manifest=None):
+    files = dict(assets)
+    if manifest is not None:
+        files[MANIFEST_NAME] = json.dumps(manifest, indent=2).encode()
+    return {"tag": tag, "files": files}
+
+
+def build_github_scenarios(core_current, module_current):
+    core_from = digits(core_current)
+    core_to = core_from + 1
+    module_1 = bump_module(module_current)
+    module_2 = bump_module(module_1)
+
+    fake_core = build_zip({"application/custom_update_test_marker.txt": "Fake core update from the test server.\n"})
+    fake_module = build_zip({"modules/custom_update/TEST_MARKER.txt": "Fake module update from the test server.\n"})
+
+    core_name = core_zip_name(core_from, core_to)
+
+    def module_name(version):
+        return "custom_update-%s-update.zip" % version
+
+    def core_entry():
+        return {"from_version": core_from, "to_version": core_to, "asset_name": core_name,
+                "sha256": hashlib.sha256(fake_core).hexdigest(), "additional_data": "Fake core release for testing."}
+
+    def module_entry(frm, to):
+        return {"from_version": frm, "to_version": to, "asset_name": module_name(to),
+                "sha256": hashlib.sha256(fake_module).hexdigest(),
+                "additional_data": "### Changed\n- Fake module release %s for testing." % to}
+
+    core_release = github_release("v%s" % dotted(core_to), {core_name: fake_core}, {
+        "core_latest_version": core_to, "core_packages": [core_entry()]})
+    module_release_1 = github_release("v%s" % module_1, {module_name(module_1): fake_module}, {
+        "module_latest_version": module_1, "module_packages": [module_entry(module_current, module_1)]})
+    module_release_2 = github_release("v%s" % module_2, {module_name(module_2): fake_module}, {
+        "module_latest_version": module_2, "module_packages": [module_entry(module_1, module_2)]})
+
+    def filler(count):
+        return [github_release("v0.0.%d" % index, {}) for index in range(count, 0, -1)]
+
+    return {
+        "mixed-history": GitHubScenario(
+            "Newest release is module-only, then a core-only release, then the first module release: "
+            "the core and a lagging module are found in older releases.",
+            [module_release_2, core_release, module_release_1]),
+        "core-only": GitHubScenario("One release with a core package.", [core_release]),
+        "module-only": GitHubScenario("One release with a module package.", [module_release_1]),
+        "core-and-module": GitHubScenario(
+            "One release with both packages (the module is the minimum required version).",
+            [github_release("v%s" % dotted(core_to), {core_name: fake_core, module_name(module_1): fake_module}, {
+                "core_latest_version": core_to, "core_packages": [core_entry()],
+                "module_latest_version": module_1,
+                "module_packages": [module_entry(module_current, module_1)]})]),
+        "other-module": GitHubScenario(
+            "Module package for a module other than custom_update plus a custom_update one: the other module is ignored.",
+            [github_release("v%s" % module_1, {module_name(module_1): fake_module, "other.zip": fake_module}, {
+                "module_latest_version": module_1,
+                "module_packages": [
+                    dict(module_entry(module_current, module_1), module="other_module", asset_name="other.zip"),
+                    dict(module_entry(module_current, module_1), module="custom_update")]})]),
+        "up-to-date": GitHubScenario(
+            "Latest manifest equals the installed versions.",
+            [github_release("v%s" % dotted(core_from), {}, {
+                "core_latest_version": core_from, "core_packages": [],
+                "module_latest_version": str(module_current), "module_packages": []})]),
+        "legacy-assets": GitHubScenario(
+            "No manifest: core package found from the from-X-to-Y asset name.",
+            [github_release("v%s" % dotted(core_to), {core_name: fake_core})]),
+        "deep-history": GitHubScenario(
+            "The module package is in the 18th release (page 5): found within the 5 page search limit.",
+            [module_release_2] + filler(16) + [module_release_1]),
+        "too-deep-history": GitHubScenario(
+            "The module package is beyond the 5 page limit: the module reports no package.",
+            [module_release_2] + filler(21) + [module_release_1]),
+        "rate-limited": GitHubScenario(
+            "Every API call answers HTTP 403 (rate limit exceeded).", api_status=403,
+            api_message="API rate limit exceeded"),
+        "no-releases": GitHubScenario("The repository has no releases (HTTP 404).", api_status=404, api_message="Not Found"),
+    }
+
+
 def mask_secret(header_value):
     if header_value.lower().startswith("bearer "):
         token = header_value[7:]
@@ -177,12 +268,16 @@ def mask_secret(header_value):
 
 
 class FakeServer:
-    def __init__(self, args, auth=None, extra_help=""):
+    def __init__(self, args, auth=None, extra_help="", github=False):
         self.args = args
+        self.github = github
         self.auth = auth  # callable(headers, scenario, resource) -> (status, message) or None
         self.extra_help = extra_help
         self.public_base = args.public_url.rstrip("/")
-        self.scenarios = build_scenarios(args.core_current, args.module_current, self.public_base)
+        if github:
+            self.scenarios = build_github_scenarios(args.core_current, args.module_current)
+        else:
+            self.scenarios = build_scenarios(args.core_current, args.module_current, self.public_base)
 
     def make_handler(self):
         outer = self
@@ -229,6 +324,9 @@ class FakeServer:
                     return self._index()
 
                 parts = [p for p in path.split("/") if p]
+                if outer.github:
+                    return self._github(parts)
+
                 if len(parts) != 2 or parts[0] not in outer.scenarios:
                     return self._send(404, b"Unknown scenario or file", "text/plain")
 
@@ -251,6 +349,53 @@ class FakeServer:
 
                 return self._send(404, b"Package not found", "text/plain")
 
+            def _release_json(self, scenario_name, release):
+                base = "%s/download/%s/%s/" % (outer.public_base, scenario_name, release["tag"])
+                return {
+                    "tag_name": release["tag"], "name": "Release " + release["tag"], "draft": False, "prerelease": False,
+                    "html_url": "%s/releases/%s" % (outer.public_base, release["tag"]),
+                    "assets": [{"name": name, "browser_download_url": base + name} for name in release["files"]],
+                }
+
+            def _github(self, parts):
+                if len(parts) >= 3 and parts[0] == "download":
+                    scenario = outer.scenarios.get(parts[1])
+                    release = next((r for r in scenario.releases if r["tag"] == parts[2]), None) if scenario else None
+                    if release and len(parts) == 4 and parts[3] in release["files"]:
+                        kind = "application/json" if parts[3].endswith(".json") else "application/zip"
+                        return self._send(200, release["files"][parts[3]], kind)
+                    return self._send(404, b"Asset not found", "text/plain")
+
+                # /repos/<owner>/<scenario>/releases[/latest|/tags/<tag>]
+                if len(parts) < 4 or parts[0] != "repos" or parts[3] != "releases" or parts[2] not in outer.scenarios:
+                    return self._send(404, json.dumps({"message": "Not Found"}).encode(), "application/json")
+
+                name = parts[2]
+                scenario = outer.scenarios[name]
+                if scenario.api_status != 200:
+                    return self._send(scenario.api_status, json.dumps({"message": scenario.api_message}).encode(), "application/json")
+
+                releases = scenario.releases
+                if len(parts) == 5 and parts[4] == "latest":
+                    if not releases:
+                        return self._send(404, json.dumps({"message": "Not Found"}).encode(), "application/json")
+                    return self._send(200, json.dumps(self._release_json(name, releases[0])).encode(), "application/json")
+
+                if len(parts) == 6 and parts[4] == "tags":
+                    release = next((r for r in releases if r["tag"] == parts[5]), None)
+                    if not release:
+                        return self._send(404, json.dumps({"message": "Not Found"}).encode(), "application/json")
+                    return self._send(200, json.dumps(self._release_json(name, release)).encode(), "application/json")
+
+                if len(parts) == 4:
+                    query = parse_qs(urlparse(self.path).query)
+                    per_page = max(1, min(100, int((query.get("per_page") or ["30"])[0] or 30)))
+                    page = max(1, int((query.get("page") or ["1"])[0] or 1))
+                    chunk = releases[(page - 1) * per_page:page * per_page]
+                    return self._send(200, json.dumps([self._release_json(name, r) for r in chunk]).encode(), "application/json")
+
+                return self._send(404, json.dumps({"message": "Not Found"}).encode(), "application/json")
+
             def _manifest(self, name, scenario):
                 if scenario.manifest_delay:
                     logging.info("SCENARIO %s delaying manifest by %ss", name, scenario.manifest_delay)
@@ -264,10 +409,18 @@ class FakeServer:
 
             def _index(self):
                 lines = ["Fake update server", "",
-                         "Core current: %s   Module current: %s" % (outer.args.core_current, outer.args.module_current), "",
-                         "Use one of these as the channel server URL:", ""]
-                for name, scenario in outer.scenarios.items():
-                    lines.append("  %s/%s  -  %s" % (outer.public_base, name, scenario.description))
+                         "Core current: %s   Module current: %s" % (outer.args.core_current, outer.args.module_current), ""]
+                if outer.github:
+                    lines += ["GitHub Releases emulation. Add a GitHub channel with any owner (e.g. fake) and one of",
+                              "these repositories, and point the CRM at %s/ with" % outer.public_base,
+                              "    define('CUSTOM_UPDATE_GITHUB_API_BASE', '%s');" % outer.public_base,
+                              "in app-config.php:", ""]
+                    for name, scenario in outer.scenarios.items():
+                        lines.append("  repository %s  -  %s" % (name, scenario.description))
+                else:
+                    lines += ["Use one of these as the channel server URL:", ""]
+                    for name, scenario in outer.scenarios.items():
+                        lines.append("  %s/%s  -  %s" % (outer.public_base, name, scenario.description))
                 if outer.extra_help:
                     lines += ["", outer.extra_help]
                 self._send(200, "\n".join(lines).encode(), "text/plain; charset=utf-8")
@@ -299,7 +452,7 @@ def maybe_generate_cert(args, folder):
     args.tls_cert, args.tls_key = cert, key
 
 
-def run(args, folder, name, auth=None, extra_help=""):
+def run(args, folder, name, auth=None, extra_help="", github=False):
     log_file = os.path.join(folder, "server.log")
     logging.basicConfig(
         level=logging.INFO,
@@ -312,7 +465,7 @@ def run(args, folder, name, auth=None, extra_help=""):
     if not args.public_url:
         args.public_url = "%s://localhost:%d" % (scheme, args.port)
 
-    app = FakeServer(args, auth, extra_help)
+    app = FakeServer(args, auth, extra_help, github)
     httpd = ThreadingHTTPServer((args.host, args.port), app.make_handler())
     httpd.daemon_threads = True
 
