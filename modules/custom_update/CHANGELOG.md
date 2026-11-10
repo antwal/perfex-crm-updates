@@ -2,6 +2,18 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.7.0] - 2026-11-10
+
+### Added
+- Optional "Updates to show" scope (core only or modules only) for GitHub channels.
+- Optional `module` field in `module_packages` entries (default `custom_update`); entries for other modules are ignored.
+- Package paths may target the folder of any module installed in the current installation, with a security notice in the README.
+- Added migration file `070` to match module version `0.7.0`.
+
+### Fixed
+- A newer module-only release no longer hides core updates published in earlier releases.
+- A module that is several releases behind finds its next package by reading older release manifests.
+
 ## [0.6.9] - 2026-11-09
 
 ### Changed

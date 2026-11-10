@@ -68,7 +68,18 @@ class Custom_update_channel_factory
 
             Custom_update_github_provider::validateRepositoryInput($owner, $repo);
 
-            return ['owner' => $owner, 'repo' => $repo];
+            $config = ['owner' => $owner, 'repo' => $repo];
+            $scope  = trim((string) ($input['scope'] ?? ''));
+
+            if ($scope !== '' && $scope !== 'all') {
+                if (!in_array($scope, Custom_update_github_provider::SCOPES, true)) {
+                    throw new Exception('Scope must be core or modules.');
+                }
+
+                $config['scope'] = $scope;
+            }
+
+            return $config;
         }
 
         if ($type === self::TYPE_HTTP || $type === self::TYPE_LICENSE) {
@@ -110,7 +121,9 @@ class Custom_update_channel_factory
         $config = self::decodeConfig($config);
 
         if ($type === self::TYPE_GITHUB) {
-            return trim(($config['owner'] ?? '') . '/' . ($config['repo'] ?? ''), '/');
+            $label = trim(($config['owner'] ?? '') . '/' . ($config['repo'] ?? ''), '/');
+
+            return empty($config['scope']) ? $label : $label . ' (' . $config['scope'] . ')';
         }
 
         if ($type === self::TYPE_HTTP || $type === self::TYPE_LICENSE) {
@@ -136,7 +149,7 @@ class Custom_update_channel_factory
 
             Custom_update_github_provider::validateRepositoryInput($owner, $repo);
 
-            return new Custom_update_github_provider($owner, $repo, $userAgent);
+            return new Custom_update_github_provider($owner, $repo, $userAgent, null, (string) ($config['scope'] ?? 'all'));
         }
 
         if ($type === self::TYPE_HTTP || $type === self::TYPE_LICENSE) {

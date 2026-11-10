@@ -116,6 +116,15 @@
                         <input type="text" class="form-control" id="custom_update_channel_form_repo" autocomplete="off" placeholder="perfex-crm-updates">
                     </div>
                 </div>
+                <div class="form-group custom-update-fields custom-update-fields-github">
+                    <label for="custom_update_channel_form_scope"><?= _l('custom_update_channel_scope'); ?></label>
+                    <select class="form-control" id="custom_update_channel_form_scope">
+                        <option value=""><?= _l('custom_update_channel_scope_all'); ?></option>
+                        <option value="core"><?= _l('custom_update_channel_scope_core'); ?></option>
+                        <option value="modules"><?= _l('custom_update_channel_scope_modules'); ?></option>
+                    </select>
+                    <p class="text-muted mtop5"><?= _l('custom_update_channel_scope_help'); ?></p>
+                </div>
                 <div class="checkbox checkbox-info">
                     <input type="checkbox" id="custom_update_channel_form_checksum">
                     <label for="custom_update_channel_form_checksum"><?= _l('custom_update_channel_require_checksum'); ?></label>
@@ -242,6 +251,7 @@
             $('#custom_update_channel_form_type').val($('#custom_update_channel_form_type option:first').val());
             $('#custom_update_channel_form_owner').val('');
             $('#custom_update_channel_form_repo').val('');
+            $('#custom_update_channel_form_scope').val('');
             $('#custom_update_channel_form_url').val('');
             $('#custom_update_channel_form_code').val('');
             $('#custom_update_channel_form_checksum').prop('checked', false);
@@ -261,6 +271,7 @@
             $('#custom_update_channel_form_type').val($row.attr('data-type'));
             $('#custom_update_channel_form_owner').val($row.attr('data-owner'));
             $('#custom_update_channel_form_repo').val($row.attr('data-repo'));
+            $('#custom_update_channel_form_scope').val($row.attr('data-scope') || '');
             $('#custom_update_channel_form_url').val($row.attr('data-url'));
             $('#custom_update_channel_form_code').val('');
             $('#custom_update_channel_form_checksum').prop('checked', String($row.attr('data-require-checksum')) === '1');
@@ -279,6 +290,7 @@
                 type: $('#custom_update_channel_form_type').val(),
                 owner: $('#custom_update_channel_form_owner').val(),
                 repo: $('#custom_update_channel_form_repo').val(),
+                scope: $('#custom_update_channel_form_scope').val(),
                 url: $('#custom_update_channel_form_url').val(),
                 purchase_code: $('#custom_update_channel_form_code').val(),
                 require_checksum: $('#custom_update_channel_form_checksum').is(':checked') ? 1 : 0,

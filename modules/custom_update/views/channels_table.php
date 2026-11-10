@@ -39,6 +39,7 @@ $total = count($custom_update_channels);
                 data-type="<?= html_escape($channel['type']); ?>"
                 data-owner="<?= html_escape($config['owner'] ?? ''); ?>"
                 data-repo="<?= html_escape($config['repo'] ?? ''); ?>"
+                data-scope="<?= html_escape($config['scope'] ?? ''); ?>"
                 data-require-checksum="<?= !empty($config['require_checksum']) ? 1 : 0; ?>"
                 data-public-key="<?= html_escape($config['public_key'] ?? ''); ?>"
                 data-url="<?= html_escape($config['url'] ?? ''); ?>"

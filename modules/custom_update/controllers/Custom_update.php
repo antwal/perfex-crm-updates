@@ -48,6 +48,7 @@ class Custom_update extends AdminController
                 'require_checksum' => $this->input->post('require_checksum', false),
                 'public_key'       => $this->input->post('public_key', false),
                 'repo'          => $this->input->post('repo', false),
+                'scope'         => $this->input->post('scope', false),
                 'url'           => $this->input->post('url', false),
                 'purchase_code' => $this->input->post('purchase_code', false),
                 'enabled'       => $this->input->post('enabled', false),
@@ -356,7 +357,18 @@ class Custom_update extends AdminController
 
     private function validateZipForCoreFilesOnly($zipFile)
     {
-        Custom_update_package_installer::validateZipForCoreFilesOnly($zipFile, uninstallable_modules());
+        Custom_update_package_installer::validateZipForCoreFilesOnly($zipFile, $this->allowedModuleFolders());
+    }
+
+    /**
+     * Module folders a package may write to: the preinstalled core modules plus every module installed here.
+     * No further checks are made on their content (see the README security notice).
+     */
+    private function allowedModuleFolders()
+    {
+        $installed = isset($this->app_modules) ? array_column($this->app_modules->get(), 'system_name') : [];
+
+        return array_values(array_unique(array_merge(uninstallable_modules(), array_filter($installed))));
     }
 
     private function getCurrentModuleVersion()

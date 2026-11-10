@@ -11,16 +11,22 @@ class Custom_update_github_provider implements Custom_update_provider_interface
 {
     private const GITHUB_API_BASE          = 'https://api.github.com';
     private const GITHUB_RELEASES_PER_PAGE = 4;
+    private const MAX_HISTORY_PAGES        = 5;
+
+    public const SCOPES = ['core', 'modules'];
 
     private $owner;
     private $repo;
     private $userAgent;
+    private $scope;
+    private $manifestCache = [];
 
     /** @var callable|null function ($url): array{body: string, status_code: int} */
     private $httpGet;
 
-    public function __construct($owner, $repo, $userAgent = 'Perfex-Custom-Update', $httpGet = null)
+    public function __construct($owner, $repo, $userAgent = 'Perfex-Custom-Update', $httpGet = null, $scope = 'all')
     {
+        $this->scope     = in_array($scope, self::SCOPES, true) ? (string) $scope : 'all';
         $this->owner     = (string) $owner;
         $this->repo      = (string) $repo;
         $this->userAgent = (string) $userAgent;
@@ -48,11 +54,64 @@ class Custom_update_github_provider implements Custom_update_provider_interface
         $releaseList   = $this->requestReleaseList(self::GITHUB_RELEASES_PER_PAGE, 1);
         $manifest      = $this->fetchReleaseManifest($latestRelease);
 
-        return [
+        $context = [
             'latest_release' => $latestRelease,
             'release_list'   => $releaseList,
             'manifest'       => $manifest,
+            'scope'          => $this->scope,
         ];
+
+        // A release that only carries one kind of package must not hide the other kind.
+        if (!empty($manifest) && $this->scope !== 'modules' && !Custom_update_resolver::manifestHasCore($manifest)) {
+            $context['core_context'] = $this->findReleaseContext($context, [Custom_update_resolver::class, 'manifestHasCore']);
+        }
+
+        if (!empty($manifest) && $this->scope !== 'core' && !Custom_update_resolver::manifestHasModule($manifest)) {
+            $context['module_context'] = $this->findReleaseContext($context, [Custom_update_resolver::class, 'manifestHasModule']);
+        }
+
+        return $context;
+    }
+
+    /**
+     * Newest older release whose manifest satisfies the predicate, as a resolver context.
+     */
+    private function findReleaseContext(array $context, callable $predicate)
+    {
+        $releases = $context['release_list'] ?? [];
+        $page     = 1;
+
+        do {
+            foreach ($releases as $release) {
+                if ($this->isSkippableRelease($release, $context)) {
+                    continue;
+                }
+
+                $manifest = $this->fetchReleaseManifest($release);
+
+                if (!empty($manifest) && $predicate($manifest)) {
+                    return ['latest_release' => $release, 'manifest' => $manifest];
+                }
+            }
+
+            if (count($releases) < self::GITHUB_RELEASES_PER_PAGE || $page >= self::MAX_HISTORY_PAGES) {
+                break;
+            }
+
+            $releases = $this->requestReleaseList(self::GITHUB_RELEASES_PER_PAGE, ++$page);
+        } while (!empty($releases));
+
+        return null;
+    }
+
+    private function isSkippableRelease($release, array $context)
+    {
+        if (!is_array($release) || !empty($release['draft']) || !empty($release['prerelease'])) {
+            return true;
+        }
+
+        return isset($release['tag_name'], $context['latest_release']['tag_name'])
+            && $release['tag_name'] === $context['latest_release']['tag_name'];
     }
 
     public function getLatestVersionHint(array $context)
@@ -145,7 +204,34 @@ class Custom_update_github_provider implements Custom_update_provider_interface
 
     public function findModulePackageInHistory(array $context, $currentModuleVersion)
     {
-        return $this->findModulePackageFromReleaseList($context['release_list'] ?? null, $currentModuleVersion);
+        $releases = $context['release_list'] ?? [];
+        $page     = 1;
+        $resolver = new Custom_update_resolver($this);
+
+        do {
+            foreach ($releases as $release) {
+                if (!is_array($release) || !empty($release['draft']) || !empty($release['prerelease'])) {
+                    continue;
+                }
+
+                $manifest = $this->fetchReleaseManifest($release);
+                $package  = empty($manifest)
+                    ? $this->findModulePackageFromReleaseAssets($release, $currentModuleVersion)
+                    : $resolver->findModulePackageFromManifest(['latest_release' => $release], $manifest, $currentModuleVersion);
+
+                if (!empty($package)) {
+                    return $package;
+                }
+            }
+
+            if (count($releases) < self::GITHUB_RELEASES_PER_PAGE || $page >= self::MAX_HISTORY_PAGES) {
+                break;
+            }
+
+            $releases = $this->requestReleaseList(self::GITHUB_RELEASES_PER_PAGE, ++$page);
+        } while (!empty($releases));
+
+        return [];
     }
 
     public function describe(array $context, array $resolution, $currentVersion, $currentModuleVersion)
@@ -355,6 +441,10 @@ class Custom_update_github_provider implements Custom_update_provider_interface
             return [];
         }
 
+        if (isset($this->manifestCache[$manifestAssetUrl])) {
+            return $this->manifestCache[$manifestAssetUrl];
+        }
+
         $manifestResponse = $this->requestHttpResponse($manifestAssetUrl);
         $manifest         = json_decode($manifestResponse['body'], true);
 
@@ -362,7 +452,7 @@ class Custom_update_github_provider implements Custom_update_provider_interface
             throw new Exception('Release manifest exists but is not valid JSON.');
         }
 
-        return $manifest;
+        return $this->manifestCache[$manifestAssetUrl] = $manifest;
     }
 
     private function findModulePackageFromReleaseList($releaseList, $currentModuleVersion)

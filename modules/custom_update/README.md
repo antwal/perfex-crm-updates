@@ -20,7 +20,14 @@ This module extends the Perfex system update page (`admin/settings?group=update`
   rendered safely in the update screen. See [the manifest reference](../../docs/manifest.md).
 - When both package lists are present, the module version is a minimum
   prerequisite for the core update; update the module first if required.
-- Self-update is allowed only for `modules/custom_update` in addition to core/default Perfex paths.
+- **Updates to show** (optional): limits a GitHub channel to *Core only* or *Modules only*. The default shows both. Private server channels have no such option because the server URL already decides what is offered.
+- A release may carry only core packages or only module packages. The module searches older releases (up to 5 pages of 4 releases, manifests fetched once per check) for the missing kind, so a newer module-only release does not hide a core update and a module several releases behind can still find its next package. Unauthenticated GitHub API calls are limited to 60 requests per hour.
+- Module package entries may carry an optional `module` field naming the module folder. When it is absent, `custom_update` is assumed. Only `custom_update` is updated for now; entries for other modules are ignored.
+- Package ZIPs may write to the Perfex core paths, to `modules/custom_update`, to the preinstalled Perfex modules and to the folder of any module installed in the current installation.
+
+> **Security notice:** the module applies the same restricted path policy to every package and performs no other check on the content of module files beyond the optional checksum and signature. Only add channels you trust, and prefer `require_checksum` or a public key.
+
+Planned for later releases: updating several installed modules from one manifest (modules that are not installed will be ignored) and an "Apply all" action.
 
 ## Private Server Channels
 

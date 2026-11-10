@@ -37,14 +37,44 @@ class Custom_update_resolver
         return (int) $digitsOnly;
     }
 
+    public static function manifestHasCore($manifest)
+    {
+        return is_array($manifest)
+            && (isset($manifest['core_packages']) || isset($manifest['packages']) || isset($manifest['package']) || isset($manifest['core_latest_version']));
+    }
+
+    public static function manifestHasModule($manifest)
+    {
+        return is_array($manifest) && (isset($manifest['module_packages']) || isset($manifest['module_package']));
+    }
+
     public function resolve(array $context, $currentVersion, $currentModuleVersion)
     {
         $manifest = isset($context['manifest']) && is_array($context['manifest']) ? $context['manifest'] : [];
+        $scope    = (string) ($context['scope'] ?? 'all');
 
-        $latestVersion         = $this->resolveLatestVersion($context, $manifest, $currentVersion);
-        $moduleLatestVersion   = $this->resolveModuleLatestVersion($manifest, $currentModuleVersion);
+        // Core and module data may come from different releases of the same channel.
+        $coreContext = $context;
+        if (!self::manifestHasCore($manifest) && !empty($context['core_context']['manifest'])) {
+            $coreContext = $context['core_context'] + ['scope' => $scope];
+        }
+        $coreManifest = isset($coreContext['manifest']) && is_array($coreContext['manifest']) ? $coreContext['manifest'] : [];
+
+        $moduleContext = $context;
+        if (!self::manifestHasModule($manifest) && !empty($context['module_context']['manifest'])) {
+            $moduleContext = $context['module_context'] + ['scope' => $scope];
+        }
+        $moduleManifest = isset($moduleContext['manifest']) && is_array($moduleContext['manifest']) ? $moduleContext['manifest'] : [];
+
+        if ($scope === 'modules') {
+            $latestVersion = (int) $currentVersion;
+        } else {
+            $latestVersion = $this->resolveLatestVersion($coreContext, $coreManifest, $currentVersion);
+        }
+
+        $moduleLatestVersion   = $scope === 'core' ? $this->resolveModuleLatestVersion([], $currentModuleVersion) : $this->resolveModuleLatestVersion($moduleManifest, $currentModuleVersion);
         $moduleLatestNumeric   = self::normalizeVersion($moduleLatestVersion);
-        $currentModuleNumeric  = self::normalizeVersion($currentModuleVersion);
+        $currentModuleNumeric  = $scope === 'core' ? null : self::normalizeVersion($currentModuleVersion);
         $package               = [];
         $corePackage           = [];
         $modulePackage         = [];
@@ -52,14 +82,14 @@ class Custom_update_resolver
         $target                = 'none';
 
         if ($latestVersion > $currentVersion) {
-            $corePackage = $this->findPackageFromManifest($context, $manifest, $currentVersion, $latestVersion);
+            $corePackage = $this->findPackageFromManifest($coreContext, $coreManifest, $currentVersion, $latestVersion);
 
-            if (empty($corePackage) && !array_key_exists('core_packages', $manifest)) {
-                $corePackage = $this->provider->findCorePackageInLatest($context, $currentVersion, $latestVersion);
+            if (empty($corePackage) && !array_key_exists('core_packages', $coreManifest)) {
+                $corePackage = $this->provider->findCorePackageInLatest($coreContext, $currentVersion, $latestVersion);
             }
 
             if (empty($corePackage)) {
-                [$corePackage, $dependency] = $this->resolvePackageFromManifestDependency($manifest, $currentVersion, $latestVersion);
+                [$corePackage, $dependency] = $this->resolvePackageFromManifestDependency($coreManifest, $currentVersion, $latestVersion);
             }
 
             if (empty($corePackage)) {
@@ -68,7 +98,7 @@ class Custom_update_resolver
         }
 
         if (is_int($currentModuleNumeric)) {
-            $modulePackage = $this->findModulePackageFromManifest($context, $manifest, $currentModuleNumeric);
+            $modulePackage = $this->findModulePackageFromManifest($moduleContext, $moduleManifest, $currentModuleNumeric);
 
             if (empty($modulePackage)) {
                 $modulePackage = $this->provider->findModulePackageInLatest($context, $currentModuleNumeric);
@@ -85,8 +115,8 @@ class Custom_update_resolver
         }
 
         $requiredModule = null;
-        if (!empty($manifest['core_packages']) && !empty($manifest['module_packages'])) {
-            $requiredModule = self::normalizeVersion($manifest['module_latest_version'] ?? null);
+        if ($scope === 'all' && !empty($coreManifest['core_packages']) && !empty($coreManifest['module_packages'])) {
+            $requiredModule = self::normalizeVersion($coreManifest['module_latest_version'] ?? null);
             if (!is_int($requiredModule)) {
                 throw new Exception('A core and module manifest requires a valid module_latest_version.');
             }
@@ -130,7 +160,7 @@ class Custom_update_resolver
             'module_latest_version'  => $moduleLatestVersion,
         ];
         if ($requiredModule !== null && !empty($corePackage)) {
-            $result['required_module_version'] = (string) $manifest['module_latest_version'];
+            $result['required_module_version'] = (string) $coreManifest['module_latest_version'];
             $result['module_dependency_pending'] = $moduleRequired;
         }
 
@@ -177,7 +207,7 @@ class Custom_update_resolver
         return '';
     }
 
-    private function findModulePackageFromManifest(array $context, $manifest, $currentModuleVersion)
+    public function findModulePackageFromManifest(array $context, $manifest, $currentModuleVersion)
     {
         if (!is_array($manifest)) {
             return [];
@@ -198,6 +228,11 @@ class Custom_update_resolver
         }
 
         foreach ($entries as $entry) {
+            // Only the updater module itself is handled; entries for other modules are ignored.
+            if (isset($entry['module']) && (string) $entry['module'] !== 'custom_update') {
+                continue;
+            }
+
             $fromVersion = isset($entry['from_version']) ? self::normalizeVersion($entry['from_version']) : null;
             $toVersion   = isset($entry['to_version']) ? self::normalizeVersion($entry['to_version']) : null;
             $assetName   = isset($entry['asset_name']) ? trim((string) $entry['asset_name']) : '';
