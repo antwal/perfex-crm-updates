@@ -41,6 +41,13 @@ The repository includes a module at `modules/custom_update` that extends `admin/
 - support for both:
   - core update packages
   - `custom_update` module self-update packages
+- optional "Updates to show" scope (core only / modules only) for GitHub channels
+- search of older GitHub releases (up to 5 pages of 4) when the latest release carries only a core or only a module package, so core and module can be published in separate releases or repositories
+
+## Fake update servers
+
+`server/` contains local test servers for every channel type: public access, purchase code and an
+emulated GitHub Releases API (`./server/github-release.sh`). See [server/README.md](server/README.md).
 
 ## Build and Release Scripts
 

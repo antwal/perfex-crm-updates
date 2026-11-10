@@ -81,6 +81,12 @@ release and `asset_name` is resolved against its assets.
 
 The upload script also publishes the matching first-install `custom_update-<version>.zip` (not listed in the manifest) so new installations can download the module from the release page and install it with Setup > Modules > Upload module.
 
+A release may carry only core or only module packages; the module looks through older releases
+(up to 5 pages of 4 releases) for the other kind, so one repository can publish them independently.
+The module build script writes `"module": "custom_update"` in its manifest entry. Users can restrict a
+GitHub channel with **Updates to show** (core only or modules only). To rehearse a publication without
+touching GitHub, use the [GitHub Releases emulation](../server/github-release/README.md).
+
 Create the release first (`gh release create <tag>`) if it does not exist. It must be the repository's **latest**
 release (not a draft or pre-release).
 

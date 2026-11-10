@@ -33,7 +33,8 @@ module-only manifest may omit the core fields. A core-only manifest may omit the
 module fields. Keep one current package entry for each kind.
 
 A GitHub release may publish only one kind of package; the updater looks at
-older releases for the other kind (see the module README). A module entry may
+older releases for the other kind (see the module README). The build script emits
+`"module": "custom_update"` for its entry. A module entry may
 include `"module": "<folder>"`; if it is absent, `custom_update` is assumed and
 entries for other modules are ignored for now.
 
