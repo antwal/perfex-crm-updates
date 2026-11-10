@@ -288,7 +288,7 @@ class Custom_update extends AdminController
 
         try {
             $this->checkWritePermissions();
-            $this->validateZipForCoreFilesOnly($tmpZipPath);
+            $this->validateZipForCoreFilesOnly($tmpZipPath, true);
 
             $unzip = new Unzip();
             $unzip->throwExceptionOnInvalidFileName(true);
@@ -355,8 +355,16 @@ class Custom_update extends AdminController
         ], true);
     }
 
-    private function validateZipForCoreFilesOnly($zipFile)
+    /**
+     * Manual uploads are core only: Perfex core files and the preinstalled modules, never custom_update or other installed modules.
+     */
+    private function validateZipForCoreFilesOnly($zipFile, $coreOnly = false)
     {
+        if ($coreOnly) {
+            Custom_update_package_installer::validateZipForCoreFilesOnly($zipFile, uninstallable_modules(), false);
+            return;
+        }
+
         Custom_update_package_installer::validateZipForCoreFilesOnly($zipFile, $this->allowedModuleFolders());
     }
 

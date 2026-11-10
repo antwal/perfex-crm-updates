@@ -20,7 +20,7 @@
         </li>
         <li role="presentation">
             <a href="#custom_update_manual_tab" aria-controls="custom_update_manual_tab" role="tab" data-toggle="tab">
-                <?= _l('custom_update_tab_manual'); ?>
+                <?= _l('custom_update_tab_manual_core'); ?>
             </a>
         </li>
     </ul>
@@ -52,7 +52,7 @@
 
         <div role="tabpanel" class="tab-pane pt15" id="custom_update_manual_tab">
             <h5 class="bold"><?= _l('custom_update_upload_title'); ?></h5>
-            <p class="text-muted"><?= _l('custom_update_upload_description'); ?></p>
+            <p class="text-muted"><?= _l('custom_update_upload_description_core'); ?></p>
 
             <div class="row">
                 <div class="col-md-8">
@@ -174,6 +174,90 @@
             return fallbackMessage;
         }
 
+        var applyLabel = $('#custom_update_remote_btn').text();
+        var results = {};
+        var order = [];
+
+        function isApplicable(response) {
+            return !!(response && response.success && response.update_available && response.apply_available);
+        }
+
+        function storeResult(channelId, response, error) {
+            var $row = $container.find('tr[data-id="' + channelId + '"]');
+            results[channelId] = {
+                id: channelId,
+                name: String($row.data('name') || ''),
+                source: $.trim($row.children().eq(3).text()),
+                statusHtml: $row.children().eq(4).html() || '',
+                response: response || null,
+                error: error || '',
+                open: false
+            };
+
+            if (order.indexOf(channelId) === -1) {
+                order.push(channelId);
+            }
+        }
+
+        function renderCards() {
+            var $out = $('#custom_update_remote_additional_data').empty();
+
+            order.forEach(function(id) {
+                var r = results[id];
+                var applicable = isApplicable(r.response);
+                var selected = applicable && String(selectedChannelId) === String(id);
+                var hasBody = r.error !== '' || (r.response && r.response.update_available);
+                var $card = $('<div class="custom-update-card"></div>')
+                    .toggleClass('custom-update-card-selected', selected)
+                    .attr('data-id', id);
+                var $head = $('<div class="custom-update-card-head"></div>').toggleClass('custom-update-card-toggle', hasBody);
+
+                $head.append($('<strong></strong>').text(r.name));
+                $head.append($('<span class="text-muted"></span>').text(r.source));
+                $head.append($('<span class="custom-update-card-status"></span>').html(r.statusHtml));
+
+                if (selected) {
+                    $head.append($('<span class="label label-success"></span>').text('<?= e(_l('custom_update_card_selected')); ?>'));
+                } else if (applicable) {
+                    $head.append($('<a href="#" class="btn btn-default btn-xs custom-update-card-select"></a>').text('<?= e(_l('custom_update_card_select')); ?>'));
+                }
+
+                $card.append($head);
+
+                if (hasBody) {
+                    var $body = $('<div class="custom-update-card-body"></div>');
+
+                    if (r.error !== '') {
+                        $body.append($('<p class="text-danger mbot0"></p>').text(r.error));
+                    } else {
+                        $body.html(r.response.additional_data || '');
+                    }
+
+                    $body.toggle(selected || r.open || order.length === 1);
+                    $card.append($body);
+                }
+
+                $out.append($card);
+            });
+        }
+
+        function selectChannel(channelId) {
+            var r = results[channelId];
+
+            if (!r || !isApplicable(r.response)) {
+                return;
+            }
+
+            selectedChannelId = channelId;
+            $('input[name="custom_update_channel_id"]').val(channelId);
+            $('input[name="custom_update_latest_version"]').val(r.response.latest_version);
+            $('input[name="custom_update_apply_available"]').val('1');
+            $('#custom_update_remote_btn').removeClass('disabled').text(applyLabel + ' (' + r.name + ')');
+            $container.find('tr').removeClass('info');
+            $container.find('tr[data-id="' + channelId + '"]').addClass('info');
+            renderCards();
+        }
+
         function renderRemoteAdditionalData(additionalData) {
             var $container = $('#custom_update_remote_additional_data');
             $container.empty();
@@ -203,7 +287,9 @@
             $('input[name="custom_update_apply_available"]').val('0');
             $('input[name="custom_update_latest_version"]').val('');
             $('input[name="custom_update_channel_id"]').val('');
-            $('#custom_update_remote_btn').addClass('disabled');
+            $('#custom_update_remote_btn').addClass('disabled').text(applyLabel);
+            results = {};
+            order = [];
             renderRemoteAdditionalData('');
         }
 
@@ -346,30 +432,11 @@
             channelPost('move_channel', {id: rowId($(this)), direction: $(this).data('direction')});
         });
 
-        function applyCheckResponse(channelId, response) {
-            $('input[name="custom_update_channel_id"]').val(channelId);
-            $('input[name="custom_update_latest_version"]').val(response.latest_version);
-            $('input[name="custom_update_apply_available"]').val(response.apply_available ? '1' : '0');
-
-            if (response.update_available && response.apply_available) {
-                $('#custom_update_remote_btn').removeClass('disabled');
-                var packageLabel = response.package_label ? ' (' + response.package_label + ')' : '';
-                showMessage('#custom_update_remote_messages', 'warning', '<?= e(_l('custom_update_msg_available')); ?>' + packageLabel);
-            } else if (response.update_available && !response.apply_available) {
-                $('#custom_update_remote_btn').addClass('disabled');
-                showMessage('#custom_update_remote_messages', 'warning', '<?= e(_l('custom_update_msg_dependency_required')); ?>');
-            } else {
-                $('#custom_update_remote_btn').addClass('disabled');
-                $('#custom_update_remote_messages').empty();
-            }
-
-            renderRemoteAdditionalData(response.additional_data || '');
-        }
-
         // force=true always contacts the channel; otherwise a fresh cached result is reused.
         function checkChannel(channelId, force) {
             selectedChannelId = channelId;
             resetApplyState();
+            $('#custom_update_remote_messages').empty();
 
             return $.post(admin_url + 'custom_update/check_update_info', {
                 channel_id: channelId,
@@ -378,16 +445,28 @@
                 replaceTable(response.channels_html);
 
                 if (!response.success) {
-                    showMessage('#custom_update_remote_messages', 'danger', response.message || 'Unable to check custom updates.');
+                    storeResult(channelId, null, response.message || 'Unable to check custom updates.');
+                    renderCards();
                     return;
                 }
 
-                applyCheckResponse(channelId, response);
+                $('input[name="custom_update_latest_version"]').val(response.latest_version);
+                storeResult(channelId, response, '');
+
+                if (isApplicable(response)) {
+                    selectChannel(channelId);
+                } else {
+                    if (response.update_available) {
+                        showMessage('#custom_update_remote_messages', 'warning', '<?= e(_l('custom_update_msg_dependency_required')); ?>');
+                    }
+                    renderCards();
+                }
             }).fail(function(xhr) {
                 if (xhr.responseJSON && xhr.responseJSON.channels_html) {
                     replaceTable(xhr.responseJSON.channels_html);
                 }
-                showMessage('#custom_update_remote_messages', 'danger', parseError(xhr, '<?= e(_l('custom_update_msg_check_failed')); ?>'));
+                storeResult(channelId, null, parseError(xhr, '<?= e(_l('custom_update_msg_check_failed')); ?>'));
+                renderCards();
             });
         }
 
@@ -408,7 +487,27 @@
 
         $container.on('click', '.custom-update-channel-select', function(e) {
             e.preventDefault();
-            checkChannel(rowId($(this)), false);
+            var id = rowId($(this));
+
+            if (results[id] && isApplicable(results[id].response)) {
+                selectChannel(id);
+                return;
+            }
+
+            checkChannel(id, false);
+        });
+
+        $('#custom_update_remote_additional_data').on('click', '.custom-update-card-select', function(e) {
+            e.preventDefault();
+            selectChannel($(this).closest('.custom-update-card').data('id'));
+        }).on('click', '.custom-update-card-toggle', function(e) {
+            if ($(e.target).closest('a').length) {
+                return;
+            }
+
+            var r = results[$(this).closest('.custom-update-card').data('id')];
+            r.open = !r.open;
+            $(this).next('.custom-update-card-body').toggle(r.open || (isApplicable(r.response) && String(selectedChannelId) === String(r.id)));
         });
 
         $('#custom_update_check_all_btn').on('click', function(e) {
@@ -432,6 +531,7 @@
             resetApplyState();
             selectedChannelId = '';
 
+            $('#custom_update_remote_messages').empty();
             var found = [];
             var failed = 0;
             var chain = $.Deferred().resolve();
@@ -442,7 +542,8 @@
                     var d = $.Deferred();
                     $.post(admin_url + 'custom_update/check_update_info', {channel_id: id, force: 0}).done(function(response) {
                         replaceTable(response.channels_html);
-                        if (response.success && response.update_available && response.apply_available) {
+                        storeResult(id, response, '');
+                        if (isApplicable(response)) {
                             found.push(id);
                         }
                     }).fail(function(xhr) {
@@ -450,6 +551,7 @@
                         if (xhr.responseJSON && xhr.responseJSON.channels_html) {
                             replaceTable(xhr.responseJSON.channels_html);
                         }
+                        storeResult(id, null, parseError(xhr, '<?= e(_l('custom_update_msg_check_failed')); ?>'));
                     }).always(function() {
                         d.resolve();
                     });
@@ -461,9 +563,12 @@
             chain.always(function() {
                 $btn.removeClass('disabled');
 
-                // Channels are listed by priority, so the first one with an applicable update wins.
+                // Channels are listed by priority, so the first one with an applicable update is selected.
+                selectedChannelId = found.length ? found[0] : '';
                 if (found.length) {
-                    checkChannel(found[0], false);
+                    selectChannel(found[0]);
+                } else {
+                    renderCards();
                 }
 
                 var text = '<?= e(_l('custom_update_check_all_summary')); ?>'
@@ -569,3 +674,12 @@
         initCustomUpdateBindings(window.jQuery);
     })();
 </script>
+<style>
+    .custom-update-card { border: 1px solid #e5e7eb; border-radius: 4px; margin-bottom: 10px; background: #fff; }
+    .custom-update-card-selected { border-color: #3b82f6; box-shadow: 0 0 0 1px #3b82f6; }
+    .custom-update-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 12px; }
+    .custom-update-card-toggle { cursor: pointer; }
+    .custom-update-card-status { margin-left: auto; }
+    .custom-update-card-body { padding: 0 12px 12px; }
+    .custom-update-card-body .alert { margin-bottom: 8px; }
+</style>

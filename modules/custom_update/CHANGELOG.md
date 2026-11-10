@@ -2,6 +2,14 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.7.6] - 2026-11-10
+
+### Changed
+- Renamed the manual tab to "Core only (Manual)"; manual uploads are now strictly core only and refuse `modules/custom_update` and installed third-party modules (channel updates keep their policy).
+- Update details are shown as one card per channel, with a Select button to choose which update to apply; the apply button names the selected channel.
+- Check all keeps its summary and no longer shows the "Custom update available" message.
+- Added migration file `076` to match module version `0.7.6`.
+
 ## [0.7.5] - 2026-11-10
 
 ### Changed

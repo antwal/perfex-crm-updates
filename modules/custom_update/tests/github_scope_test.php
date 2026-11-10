@@ -133,6 +133,9 @@ check('source label unchanged without scope', Custom_update_channel_factory::sou
 
 $policy = Custom_update_package_installer::isAllowedCorePath('modules/my_installed/x.php', ['my_installed']);
 check('installed module paths are allowed', $policy);
+check('manual core-only policy refuses custom_update', !Custom_update_package_installer::isAllowedCorePath('modules/custom_update/x.php', [], false));
+check('manual core-only policy refuses installed modules', !Custom_update_package_installer::isAllowedCorePath('modules/my_installed/x.php', ['backup'], false));
+check('manual core-only policy keeps preinstalled modules', Custom_update_package_installer::isAllowedCorePath('modules/backup/x.php', ['backup'], false));
 check('uninstalled module paths are refused', !Custom_update_package_installer::isAllowedCorePath('modules/unknown/x.php', ['my_installed']));
 
 // Must stay last: defining the constant affects every provider created afterwards.

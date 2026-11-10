@@ -8,9 +8,10 @@ defined('BASEPATH') or exit('No direct script access allowed');
 class Custom_update_package_installer
 {
     /**
-     * @param string[] $allowedModules Default (uninstallable) core module folder names.
+     * @param string[] $allowedModules Module folder names the package may write to.
+     * @param bool     $allowCustomUpdate Whether modules/custom_update may be written (false for manual uploads).
      */
-    public static function validateZipForCoreFilesOnly($zipFile, array $allowedModules)
+    public static function validateZipForCoreFilesOnly($zipFile, array $allowedModules, $allowCustomUpdate = true)
     {
         $zip = new ZipArchive();
 
@@ -43,13 +44,13 @@ class Custom_update_package_installer
                 continue;
             }
 
-            if (self::isAllowedCorePath($path, $allowedModules)) {
+            if (self::isAllowedCorePath($path, $allowedModules, $allowCustomUpdate)) {
                 $allowedFiles++;
                 continue;
             }
 
             $zip->close();
-            throw new Exception('Disallowed path found in ZIP: ' . $path . '. Allowed roots are application/, assets/, system/, pipe.php, default core modules, and modules/custom_update only.');
+            throw new Exception('Disallowed path found in ZIP: ' . $path . '. Allowed roots are application/, assets/, system/, pipe.php, and the allowed module folders only.');
         }
 
         $zip->close();
@@ -75,7 +76,7 @@ class Custom_update_package_installer
         return true;
     }
 
-    public static function isAllowedCorePath($path, array $allowedModules)
+    public static function isAllowedCorePath($path, array $allowedModules, $allowCustomUpdate = true)
     {
         if ($path === 'pipe.php') {
             return true;
@@ -96,7 +97,7 @@ class Custom_update_package_installer
             }
 
             if ($parts[1] === 'custom_update') {
-                return true;
+                return (bool) $allowCustomUpdate;
             }
 
             return in_array($parts[1], $allowedModules, true);

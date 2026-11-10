@@ -2,7 +2,9 @@
 
 This module extends the Perfex system update page (`admin/settings?group=update`) with:
 - a list of update channels (currently GitHub Releases owner/repository sources), managed from the settings page; each channel is checked and applied individually,
-- a ZIP upload update flow with a restricted core-only policy.
+- a **Core only (Manual)** ZIP upload flow: only Perfex core files and the preinstalled Perfex modules can be written; `modules/custom_update` and other installed modules are refused (update them from a channel).
+
+After **Check all**, a card per channel shows its details (notes, priority, dependencies, release list). The first channel by priority with an applicable update is selected; use **Select** on another card to apply that one instead.
 
 ## GitHub Remote Channel Contract
 

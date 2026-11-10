@@ -461,8 +461,8 @@
     "zips": {
         "valid_core": "ok",
         "valid_module": "ok",
-        "disallowed_root": "Disallowed path found in ZIP: uploads/shell.php. Allowed roots are application/, assets/, system/, pipe.php, default core modules, and modules/custom_update only.",
-        "disallowed_mod": "Disallowed path found in ZIP: modules/other/o.php. Allowed roots are application/, assets/, system/, pipe.php, default core modules, and modules/custom_update only.",
+        "disallowed_root": "Disallowed path found in ZIP: uploads/shell.php. Allowed roots are application/, assets/, system/, pipe.php, and the allowed module folders only.",
+        "disallowed_mod": "Disallowed path found in ZIP: modules/other/o.php. Allowed roots are application/, assets/, system/, pipe.php, and the allowed module folders only.",
         "only_junk": "ZIP does not contain any allowed core files.",
         "traversal": "Invalid path found in ZIP: application/../../x.php",
         "empty_dirs": "ok"
