@@ -50,7 +50,7 @@ Releases are returned newest first. The owner is ignored.
 | `core-only` | core only | Core update, no module |
 | `module-only` | module only | Module update, no core |
 | `core-and-module` | one release with both | Module required before the core |
-| `other-module` | manifest with entries for another module | Entries of other modules are ignored |
+| `other-module` | another module with incompatible versions plus a chained custom_update upgrade | Entries of other modules and incompatible versions are ignored; the custom_update upgrade for the installed version is offered |
 | `up-to-date` | nothing newer | "Up to date" |
 | `legacy-assets` | no manifest, ZIP names only | Package resolved from asset names |
 | `deep-history` | module package about 18 releases back | Found within 5 pages of 4 releases |
