@@ -238,39 +238,7 @@ class Custom_update_github_provider implements Custom_update_provider_interface
     {
         $owner       = $this->owner;
         $repo        = $this->repo;
-        $releaseList = $context['release_list'] ?? [];
-
-        $html = '<div class="alert alert-info">';
-        $html .= '<p class="bold mbot10">GitHub repository: ' . html_escape($owner . '/' . $repo) . '</p>';
-        $html .= '<ul class="mbot0">';
-
-        if (is_array($releaseList)) {
-            foreach ($releaseList as $release) {
-                if (!is_array($release)) {
-                    continue;
-                }
-
-                $name = isset($release['name']) && is_string($release['name']) && trim($release['name']) !== ''
-                    ? (string) $release['name']
-                    : (string) ($release['tag_name'] ?? '');
-                $tag  = (string) ($release['tag_name'] ?? '');
-                $url  = isset($release['html_url']) ? (string) $release['html_url'] : '';
-
-                if ($tag === '') {
-                    continue;
-                }
-
-                $label = html_escape($name . ' (' . $tag . ')');
-                if ($url !== '') {
-                    $html .= '<li><a href="' . html_escape($url) . '" target="_blank" rel="noopener noreferrer">' . $label . '</a></li>';
-                } else {
-                    $html .= '<li>' . $label . '</li>';
-                }
-            }
-        }
-
-        $html .= '</ul>';
-        $html .= '</div>';
+        $html = '';
 
         $html .= Custom_update_resolver::renderUpdateBlocks($resolution, $currentVersion, $currentModuleVersion);
 
@@ -543,6 +511,7 @@ class Custom_update_github_provider implements Custom_update_provider_interface
                 'name'         => $assetName,
                 'from_version' => $range['from_version'],
                 'to_version'   => $range['to_version'],
+                'release_url'  => Custom_update_resolver::releaseUrl($release),
             ];
         }
 
@@ -634,6 +603,7 @@ class Custom_update_github_provider implements Custom_update_provider_interface
                 'name'         => $assetName,
                 'from_version' => $range['from_version'],
                 'to_version'   => $range['to_version'],
+                'release_url'  => Custom_update_resolver::releaseUrl($release),
             ];
         }
 

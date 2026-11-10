@@ -113,4 +113,11 @@ $ctx = $gh->fetchContext();
 $r = (new Custom_update_resolver($gh))->resolve($ctx, 341, '0.6.7');
 expect_contract(($r['package']['additional_data'] ?? '') === 'Legacy core note', 'Historic legacy notes must follow the package.');
 
+$linked = Custom_update_resolver::renderUpdateBlocks(
+    ['latest_version' => 342, 'core_package' => ['name' => 'a.zip', 'release_url' => 'https://github.com/o/r/releases/tag/v342']],
+    341,
+    '0.6.7'
+);
+expect_contract(strpos($linked, '<a href="https://github.com/o/r/releases/tag/v342"') !== false, 'New version must link to the release of its package.');
+
 echo "Manifest contract checks passed.\n";

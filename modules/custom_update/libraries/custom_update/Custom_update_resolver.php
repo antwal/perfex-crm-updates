@@ -207,6 +207,13 @@ class Custom_update_resolver
         return '';
     }
 
+    public static function releaseUrl($release)
+    {
+        $url = is_array($release) && isset($release['html_url']) ? trim((string) $release['html_url']) : '';
+
+        return preg_match('#^https?://#i', $url) ? $url : '';
+    }
+
     public function findModulePackageFromManifest(array $context, $manifest, $currentModuleVersion)
     {
         if (!is_array($manifest)) {
@@ -269,6 +276,7 @@ class Custom_update_resolver
                 'to_version'           => $toVersion,
                 'from_version_display' => isset($entry['from_version']) ? (string) $entry['from_version'] : '',
                 'to_version_display'   => isset($entry['to_version']) ? (string) $entry['to_version'] : '',
+                'release_url'          => self::releaseUrl($context['latest_release'] ?? null),
             ] + self::integrityFields($entry);
         }
 
@@ -331,6 +339,7 @@ class Custom_update_resolver
                 'name'         => $assetName !== '' ? $assetName : basename(parse_url($downloadUrl, PHP_URL_PATH)),
                 'from_version' => $fromVersion,
                 'to_version'   => $toVersion,
+                'release_url'  => self::releaseUrl($context['latest_release'] ?? null),
             ] + self::integrityFields($entry);
         }
 
@@ -403,6 +412,7 @@ class Custom_update_resolver
 
     private static function renderBlock($title, $current, $new, $hasNewer, array $package, $note, $dependency)
     {
+        $releaseUrl = $hasNewer && !empty($package['release_url']) ? (string) $package['release_url'] : '';
         $class = !$hasNewer ? 'alert-success' : (!empty($package) ? 'alert-info' : 'alert-warning');
 
         $html  = '<div class="alert ' . $class . ' mtop10">';
@@ -412,7 +422,11 @@ class Custom_update_resolver
         if (!$hasNewer) {
             $html .= '<p class="mbot0">' . html_escape(function_exists('_l') ? _l('custom_update_msg_latest') : 'You are already using the latest version.') . '</p>';
         } else {
-            $html .= '<p class="mbot5"><strong>New version:</strong> ' . html_escape($new) . '</p>';
+            $html .= '<p class="mbot5"><strong>New version:</strong> '
+                . ($releaseUrl !== ''
+                    ? '<a href="' . html_escape($releaseUrl) . '" target="_blank" rel="noopener noreferrer">' . html_escape($new) . '</a>'
+                    : html_escape($new))
+                . '</p>';
 
             if (!empty($package)) {
                 $name  = isset($package['name']) ? (string) $package['name'] : basename((string) parse_url((string) ($package['download_url'] ?? ''), PHP_URL_PATH));

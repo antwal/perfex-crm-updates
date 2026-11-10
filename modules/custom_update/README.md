@@ -4,14 +4,14 @@ This module extends the Perfex system update page (`admin/settings?group=update`
 - a list of update channels (currently GitHub Releases owner/repository sources), managed from the settings page; each channel is checked and applied individually,
 - a **Core only (Manual)** ZIP upload flow: only Perfex core files and the preinstalled Perfex modules can be written; `modules/custom_update` and other installed modules are refused (update them from a channel).
 
-After **Check all**, a card per channel shows its details (notes, priority, dependencies, release list). The first channel by priority with an applicable update is selected; use **Select** on another card to apply that one instead.
+After **Check all**, a card per channel shows its details (notes, priority, dependencies); the **New version** of an available update links to the GitHub release that carries its package. The first channel by priority with an applicable update is selected; use **Select** on another card to apply that one instead.
 
 ## GitHub Remote Channel Contract
 
 - Each GitHub channel uses only:
   - `GitHub owner`
   - `GitHub repository`
-- The module checks `GET /repos/{owner}/{repo}/releases/latest` and also loads recent releases for update context in UI.
+- The module checks `GET /repos/{owner}/{repo}/releases/latest` and loads recent releases only to search older packages (history); they are not listed in the UI.
 - For automated package selection, release ZIP asset names should include the explicit range pattern:
   - `...from-<fromVersion>-to-<toVersion>...zip`
   - Example: `perfex-crm-update-from-3.4.1-to-3.4.2.zip`

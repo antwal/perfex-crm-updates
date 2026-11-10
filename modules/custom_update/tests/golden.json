@@ -8,14 +8,16 @@
                     "download_url": "https://github.com/o/r/releases/download/v3.4.2/perfex-crm-update-from-3.4.1-to-3.4.2.zip",
                     "name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip",
                     "from_version": 341,
-                    "to_version": 342
+                    "to_version": 342,
+                    "release_url": "https://github.com/o/r/releases/tag/v3.4.2"
                 },
                 "module_package": [],
                 "package": {
                     "download_url": "https://github.com/o/r/releases/download/v3.4.2/perfex-crm-update-from-3.4.1-to-3.4.2.zip",
                     "name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip",
                     "from_version": 341,
-                    "to_version": 342
+                    "to_version": 342,
+                    "release_url": "https://github.com/o/r/releases/tag/v3.4.2"
                 },
                 "target": "core",
                 "update_available": true,
@@ -33,7 +35,7 @@
                 },
                 "module_latest_version": "0.2.7"
             },
-            "html": "<div class=\"alert alert-info\"><p class=\"bold mbot10\">GitHub repository: o/r</p><p class=\"mbot5\"><strong>Current core version:</strong> 3.4.1</p><p class=\"mbot5\"><strong>Current custom_update version:</strong> 0.2.7</p><p class=\"mbot5\"><strong>Latest custom_update version:</strong> 0.2.7</p><ul class=\"mbot0\"><li><a href=\"https://github.com/o/r/releases/tag/v3.4.2\" target=\"_blank\" rel=\"noopener noreferrer\">Release v3.4.2 (v3.4.2)</a></li></ul></div><div class=\"alert alert-success mtop10\"><strong>Compatible core package:</strong> perfex-crm-update-from-3.4.1-to-3.4.2.zip</div><div class=\"alert alert-info mtop10\"><p class=\"bold mbot5\">Core update: 3.4.1 \u2192 3.4.2</p>Note &lt;b&gt;x&lt;/b&gt;<br />\nline2</div>"
+            "html": "<div class=\"alert alert-info\"><p class=\"bold mbot10\">GitHub repository: o/r</p><p class=\"mbot5\"><strong>Current core version:</strong> 3.4.1</p><p class=\"mbot5\"><strong>Current custom_update version:</strong> 0.2.7</p><p class=\"mbot5\"><strong>Latest custom_update version:</strong> 0.2.7</p><ul class=\"mbot0\"><li><a href=\"https://github.com/o/r/releases/tag/v3.4.2\" target=\"_blank\" rel=\"noopener noreferrer\">Release v3.4.2 (v3.4.2)</a></li></ul></div><div class=\"alert alert-success mtop10\"><strong>Compatible core package:</strong> perfex-crm-update-from-3.4.1-to-3.4.2.zip</div><div class=\"alert alert-info mtop10\"><p class=\"bold mbot5\">Core update: 3.4.1 → 3.4.2</p>Note &lt;b&gt;x&lt;/b&gt;<br />\nline2</div>"
         },
         "module_only_manifest": {
             "resolution": {
@@ -46,7 +48,8 @@
                     "from_version": 27,
                     "to_version": 28,
                     "from_version_display": "0.2.7",
-                    "to_version_display": "0.2.8"
+                    "to_version_display": "0.2.8",
+                    "release_url": "https://github.com/o/r/releases/tag/v3.4.2"
                 },
                 "package": {
                     "download_url": "https://github.com/o/r/releases/download/v3.4.2/custom_update-0.2.8.zip",
@@ -54,7 +57,8 @@
                     "from_version": 27,
                     "to_version": 28,
                     "from_version_display": "0.2.7",
-                    "to_version_display": "0.2.8"
+                    "to_version_display": "0.2.8",
+                    "release_url": "https://github.com/o/r/releases/tag/v3.4.2"
                 },
                 "target": "module",
                 "update_available": true,
@@ -85,7 +89,8 @@
                     "from_version": 27,
                     "to_version": 28,
                     "from_version_display": "0.2.7",
-                    "to_version_display": "0.2.8"
+                    "to_version_display": "0.2.8",
+                    "release_url": "https://github.com/o/r/releases/tag/v3.4.2"
                 },
                 "package": {
                     "download_url": "https://example.com/m/custom_update-0.2.8.zip",
@@ -93,7 +98,8 @@
                     "from_version": 27,
                     "to_version": 28,
                     "from_version_display": "0.2.7",
-                    "to_version_display": "0.2.8"
+                    "to_version_display": "0.2.8",
+                    "release_url": "https://github.com/o/r/releases/tag/v3.4.2"
                 },
                 "target": "module",
                 "update_available": true,
@@ -117,14 +123,16 @@
                     "download_url": "https://github.com/o/r/releases/download/v3.4.2/perfex-crm-update-from-3.4.1-to-3.4.2.zip",
                     "name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip",
                     "from_version": 341,
-                    "to_version": 342
+                    "to_version": 342,
+                    "release_url": "https://github.com/o/r/releases/tag/v3.4.2"
                 },
                 "module_package": [],
                 "package": {
                     "download_url": "https://github.com/o/r/releases/download/v3.4.2/perfex-crm-update-from-3.4.1-to-3.4.2.zip",
                     "name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip",
                     "from_version": 341,
-                    "to_version": 342
+                    "to_version": 342,
+                    "release_url": "https://github.com/o/r/releases/tag/v3.4.2"
                 },
                 "target": "core",
                 "update_available": true,
@@ -142,14 +150,16 @@
                     "download_url": "https://github.com/o/r/releases/download/v3.4.2/perfex-crm-update-from-3.4.1-to-3.4.2.zip",
                     "name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip",
                     "from_version": 341,
-                    "to_version": 342
+                    "to_version": 342,
+                    "release_url": "https://github.com/o/r/releases/tag/v3.4.2"
                 },
                 "module_package": [],
                 "package": {
                     "download_url": "https://github.com/o/r/releases/download/v3.4.2/perfex-crm-update-from-3.4.1-to-3.4.2.zip",
                     "name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip",
                     "from_version": 341,
-                    "to_version": 342
+                    "to_version": 342,
+                    "release_url": "https://github.com/o/r/releases/tag/v3.4.2"
                 },
                 "target": "core",
                 "update_available": true,
@@ -201,14 +211,16 @@
                     "download_url": "https://github.com/o/r/releases/download/v3.4.2/perfex-crm-update-from-3.4.1-to-3.4.2.zip",
                     "name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip",
                     "from_version": 341,
-                    "to_version": 342
+                    "to_version": 342,
+                    "release_url": "https://github.com/o/r/releases/tag/v3.4.2"
                 },
                 "module_package": [],
                 "package": {
                     "download_url": "https://github.com/o/r/releases/download/v3.4.2/perfex-crm-update-from-3.4.1-to-3.4.2.zip",
                     "name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip",
                     "from_version": 341,
-                    "to_version": 342
+                    "to_version": 342,
+                    "release_url": "https://github.com/o/r/releases/tag/v3.4.2"
                 },
                 "target": "core",
                 "update_available": true,
@@ -233,14 +245,16 @@
                     "download_url": "https://github.com/o/r/releases/download/v3.4.2/perfex-crm-update-from-3.4.1-to-3.4.2.zip",
                     "name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip",
                     "from_version": 341,
-                    "to_version": 342
+                    "to_version": 342,
+                    "release_url": "https://github.com/o/r/releases/tag/v3.4.2"
                 },
                 "module_package": [],
                 "package": {
                     "download_url": "https://github.com/o/r/releases/download/v3.4.2/perfex-crm-update-from-3.4.1-to-3.4.2.zip",
                     "name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip",
                     "from_version": 341,
-                    "to_version": 342
+                    "to_version": 342,
+                    "release_url": "https://github.com/o/r/releases/tag/v3.4.2"
                 },
                 "target": "core",
                 "update_available": true,
@@ -264,13 +278,15 @@
                     "download_url": "https://github.com/o/r/releases/download/v3.4.2/custom_update-from-0.2.7-to-0.2.8.zip",
                     "name": "custom_update-from-0.2.7-to-0.2.8.zip",
                     "from_version": 27,
-                    "to_version": 28
+                    "to_version": 28,
+                    "release_url": "https://github.com/o/r/releases/tag/v3.4.2"
                 },
                 "package": {
                     "download_url": "https://github.com/o/r/releases/download/v3.4.2/custom_update-from-0.2.7-to-0.2.8.zip",
                     "name": "custom_update-from-0.2.7-to-0.2.8.zip",
                     "from_version": 27,
-                    "to_version": 28
+                    "to_version": 28,
+                    "release_url": "https://github.com/o/r/releases/tag/v3.4.2"
                 },
                 "target": "module",
                 "update_available": true,
@@ -289,13 +305,15 @@
                     "download_url": "https://github.com/o/r/releases/download/v3.4.2/custom_update-from-0.2.7-to-0.2.8.zip",
                     "name": "custom_update-from-0.2.7-to-0.2.8.zip",
                     "from_version": 27,
-                    "to_version": 28
+                    "to_version": 28,
+                    "release_url": "https://github.com/o/r/releases/tag/v3.4.2"
                 },
                 "package": {
                     "download_url": "https://github.com/o/r/releases/download/v3.4.2/custom_update-from-0.2.7-to-0.2.8.zip",
                     "name": "custom_update-from-0.2.7-to-0.2.8.zip",
                     "from_version": 27,
-                    "to_version": 28
+                    "to_version": 28,
+                    "release_url": "https://github.com/o/r/releases/tag/v3.4.2"
                 },
                 "target": "module",
                 "update_available": true,
@@ -358,14 +376,16 @@
                     "download_url": "https://github.com/o/r/releases/download/v3.4.2/perfex-crm-update-from-3.4.1-to-3.4.2.zip",
                     "name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip",
                     "from_version": 341,
-                    "to_version": 342
+                    "to_version": 342,
+                    "release_url": "https://github.com/o/r/releases/tag/v3.4.2"
                 },
                 "module_package": [],
                 "package": {
                     "download_url": "https://github.com/o/r/releases/download/v3.4.2/perfex-crm-update-from-3.4.1-to-3.4.2.zip",
                     "name": "perfex-crm-update-from-3.4.1-to-3.4.2.zip",
                     "from_version": 341,
-                    "to_version": 342
+                    "to_version": 342,
+                    "release_url": "https://github.com/o/r/releases/tag/v3.4.2"
                 },
                 "target": "core",
                 "update_available": true,

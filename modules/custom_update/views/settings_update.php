@@ -212,7 +212,7 @@
                     .attr('data-id', id);
                 var $head = $('<div class="custom-update-card-head"></div>').toggleClass('custom-update-card-toggle', hasBody);
 
-                $head.append($('<strong></strong>').text(r.name));
+                $head.append($('<strong></strong>').text(r.name + ':'));
                 $head.append($('<span class="text-muted"></span>').text(r.source));
                 $head.append($('<span class="custom-update-card-status"></span>').html(r.statusHtml));
 

@@ -2,6 +2,13 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.7.7] - 2026-11-10
+
+### Changed
+- Update cards: the channel name is followed by a colon and the source, and the GitHub release list is no longer shown.
+- The "New version" of an available update links to the GitHub release that carries its package.
+- Added migration file `077` to match module version `0.7.7`.
+
 ## [0.7.6] - 2026-11-10
 
 ### Changed
