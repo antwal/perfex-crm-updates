@@ -49,4 +49,12 @@ check('module release notes escape embedded HTML', strpos($markdown, '<script>')
 $noPkg = Custom_update_resolver::renderUpdateBlocks(['latest_version' => 343, 'core_package' => [], 'module_package' => [], 'module_latest_version' => '0.6.5', 'manifest' => []], 341, '0.6.5');
 check('newer core without package warns', strpos($noPkg, 'No compatible package') !== false);
 
+$base = ['latest_version' => 343, 'core_package' => $core, 'module_package' => $module, 'module_latest_version' => '0.6.5', 'manifest' => $manifest];
+$coreScope = Custom_update_resolver::renderUpdateBlocks($base + ['scope' => 'core'], 342, '0.2.8');
+check('core scope hides the module block', strpos($coreScope, 'Core</p>') !== false && strpos($coreScope, 'custom_update module') === false && strpos($coreScope, 'Priority:') === false);
+$modScope = Custom_update_resolver::renderUpdateBlocks($base + ['scope' => 'modules'], 342, '0.2.8');
+check('modules scope hides the core block', strpos($modScope, 'Core</p>') === false && strpos($modScope, 'custom_update module</p>') !== false);
+$allScope = Custom_update_resolver::renderUpdateBlocks($base + ['scope' => 'all'], 342, '0.2.8');
+check('all scope shows both blocks', strpos($allScope, 'Core</p>') !== false && strpos($allScope, 'custom_update module</p>') !== false);
+
 exit($fail ? 1 : 0);

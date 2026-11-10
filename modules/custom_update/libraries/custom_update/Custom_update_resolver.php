@@ -172,6 +172,7 @@ class Custom_update_resolver
             'dependency'             => $dependency,
             'manifest'               => $manifest,
             'module_latest_version'  => $moduleLatestVersion,
+            'scope'                  => $scope,
         ];
         if ($requiredModule !== null && !empty($corePackage)) {
             $result['required_module_version'] = (string) $coreManifest['module_latest_version'];
@@ -387,7 +388,11 @@ class Custom_update_resolver
         $moduleNewNum     = self::normalizeVersion($moduleNew);
         $moduleHasNewer   = !empty($modulePackage) || (is_int($moduleCurrentNum) && is_int($moduleNewNum) && $moduleNewNum > $moduleCurrentNum);
 
-        $html = self::renderBlock(
+        $scope = isset($resolution['scope']) ? (string) $resolution['scope'] : 'all';
+        $html  = '';
+
+        if ($scope !== 'modules') {
+            $html .= self::renderBlock(
             self::text('custom_update_block_core', 'Core'),
             wordwrap((string) $currentVersion, 1, '.', true),
             $coreHasNewer ? wordwrap((string) $coreNew, 1, '.', true) : '',
@@ -395,9 +400,11 @@ class Custom_update_resolver
             $corePackage,
             $corePackage['additional_data'] ?? (isset($manifest['additional_data']) && is_string($manifest['additional_data']) ? $manifest['additional_data'] : ''),
             !empty($resolution['dependency']) ? $resolution['dependency'] : null
-        );
+            );
+        }
 
-        $html .= self::renderBlock(
+        if ($scope !== 'core') {
+            $html .= self::renderBlock(
             self::text('custom_update_block_module', 'custom_update module'),
             $moduleCurrent,
             $moduleHasNewer ? $moduleNew : '',
@@ -405,7 +412,8 @@ class Custom_update_resolver
             $modulePackage,
             $modulePackage['additional_data'] ?? (isset($manifest['module_additional_data']) && is_string($manifest['module_additional_data']) ? $manifest['module_additional_data'] : ''),
             null
-        );
+            );
+        }
 
         if (!empty($resolution['required_module_version'])) {
             $html .= '<div class="alert alert-warning mtop10"><strong>' . html_escape(self::text('custom_update_dependency_label', 'Dependency:')) . '</strong> '
@@ -418,7 +426,7 @@ class Custom_update_resolver
                 $html .= html_escape(self::text('custom_update_dependency_satisfied', 'The installed module satisfies this requirement.'));
             }
             $html .= '</div>';
-        } elseif (!empty($corePackage) && !empty($modulePackage)) {
+        } elseif ($scope === 'all' && !empty($corePackage) && !empty($modulePackage)) {
             $html .= '<div class="alert alert-warning mtop10"><strong>' . html_escape(self::text('custom_update_priority_label', 'Priority:')) . '</strong> '
                 . html_escape(self::text('custom_update_priority_text', 'the core update is applied first. Check for updates again after it completes to apply the custom_update module update.')) . '</div>';
         }

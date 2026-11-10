@@ -2,6 +2,12 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.7.9] - 2026-11-10
+
+### Fixed
+- Update blocks respect the channel scope: a core-only channel no longer shows the custom_update module block, and a modules-only channel no longer shows the Core block.
+- Added migration file `079` to match module version `0.7.9`.
+
 ## [0.7.8] - 2026-11-10
 
 ### Changed
