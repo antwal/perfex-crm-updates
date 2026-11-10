@@ -55,7 +55,6 @@ $lang['custom_update_channel_url_help'] = 'URL base HTTPS che serve update-manif
 $lang['custom_update_channel_purchase_code'] = 'Codice di acquisto';
 $lang['custom_update_channel_purchase_code_help'] = 'Salvato cifrato e inviato solo a questo server. In modifica, lascia vuoto per mantenere il codice attuale.';
 $lang['custom_update_check_all'] = 'Verifica tutti i canali';
-$lang['custom_update_channel_available'] = 'Disponibile';
 $lang['custom_update_channel_select'] = 'Seleziona questo aggiornamento';
 $lang['custom_update_check_all_summary'] = 'Canali con aggiornamenti: %1 su %2 verificati, %3 con errori. Viene selezionato in automatico il canale con priorità più alta.';
 $lang['custom_update_channel_require_checksum'] = 'Richiedi checksum SHA-256 per i pacchetti';

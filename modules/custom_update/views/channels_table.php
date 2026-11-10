@@ -20,7 +20,6 @@ $total = count($custom_update_channels);
                 <th><?= _l('custom_update_channel_type'); ?></th>
                 <th><?= _l('custom_update_channel_source'); ?></th>
                 <th><?= _l('custom_update_channel_status'); ?></th>
-                <th><?= _l('custom_update_channel_available'); ?></th>
                 <th><?= _l('custom_update_channel_last_check'); ?></th>
                 <th class="text-right"><?= _l('custom_update_channel_actions'); ?></th>
             </tr>
@@ -65,11 +64,6 @@ $total = count($custom_update_channels);
                     <?php } else { ?>
                         <span class="label label-default"><?= _l('custom_update_channel_never'); ?></span>
                     <?php } ?>
-                </td>
-                <td>
-                    <?php if ($isUpdate) { ?>
-                        <strong><?= html_escape($result['package_label'] ?: ($result['latest_version_display'] ?? '')); ?></strong>
-                    <?php } else { ?>-<?php } ?>
                 </td>
                 <td><?= $channel['last_checked_at'] ? _dt($channel['last_checked_at']) : '-'; ?></td>
                 <td class="text-right">

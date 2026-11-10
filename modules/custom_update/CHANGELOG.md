@@ -2,6 +2,12 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.7.2] - 2026-11-10
+
+### Changed
+- Remove the "Available" column from the channels table; the update details are shown below the table after a check.
+- Added migration file `072` to match module version `0.7.2`.
+
 ## [0.7.1] - 2026-11-10
 
 ### Added
