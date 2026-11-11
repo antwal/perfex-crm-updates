@@ -39,3 +39,6 @@ htmlcov/
 
 # Local scratch space
 /.tmp/
+
+# Captured evidence from manually run browser tests
+/test-artifacts/

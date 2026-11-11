@@ -175,6 +175,12 @@ Requests and responses are printed to the terminal and written to
 `server/<server>/server.log` (`public-access`, `purchase-code`, `github-release` or `real-update`). Tunnel output
 is written to the corresponding `ngrok.log`.
 
+The fake servers append to `server.log` across starts. The shared launcher
+truncates `ngrok.log` when starting a tunnel; copy it elsewhere first if its
+contents must be preserved. Do not clear logs as part of the custom_update UI
+test. The manually requested browser test kit is documented in
+[`tests/e2e/custom_update/README.md`](../tests/e2e/custom_update/README.md).
+
 Server source and documentation are tracked. Logs, virtual environments and caches
 are ignored by Git. Generated TLS material is ignored for the three fake-server
 folders; do not add certificates or private keys from other locations to Git.
