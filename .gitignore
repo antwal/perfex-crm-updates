@@ -42,3 +42,6 @@ htmlcov/
 
 # Captured evidence from manually run browser tests
 /test-artifacts/
+
+# Keep the repository-scoped automation skill tracked
+!/.github/skills/custom-update-ui-tests/SKILL.md
