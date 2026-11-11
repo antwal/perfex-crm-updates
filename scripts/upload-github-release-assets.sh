@@ -56,39 +56,9 @@ if [[ ! -f "${MANIFEST_ASSET}" ]]; then
 fi
 
 ASSET_LINES="$(
-  python3 - "${MANIFEST_ASSET}" "${ONLY_SCOPE}" <<'PY'
-import json
-import re
-import sys
-from pathlib import Path
-
-manifest_path = Path(sys.argv[1])
-scope = sys.argv[2]
-data = json.loads(manifest_path.read_text(encoding="utf-8"))
-if not isinstance(data, dict):
-    raise ValueError("Manifest must be a JSON object")
-
-names = set()
-for key, key_scope in (("core_packages", "core"), ("module_packages", "module")):
-    if scope not in ("all", key_scope):
-        continue
-    value = data.get(key)
-    if value is None:
-        continue
-    if not isinstance(value, list):
-        raise ValueError(f"{key} must be an array")
-    for entry in value:
-        if not isinstance(entry, dict):
-            raise ValueError(f"Invalid {key} entry")
-        asset = entry.get("asset_name")
-        if asset is not None:
-            if not isinstance(asset, str) or not re.fullmatch(r"[A-Za-z0-9._-]+", asset):
-                raise ValueError(f"Invalid asset name in {key}")
-            names.add(asset)
-
-for item in sorted(names):
-    print(item)
-PY
+  python3 "${ROOT_DIR}/scripts/lib/release_assets.py" \
+    --manifest "${MANIFEST_ASSET}" \
+    --scope "${ONLY_SCOPE}"
 )"
 MANIFEST_ASSET_NAMES=()
 while IFS= read -r line; do

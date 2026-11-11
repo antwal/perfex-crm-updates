@@ -14,7 +14,7 @@ import tempfile
 import zipfile
 
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 CONFIG = "application/config/migration.php"
 VERSION = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
 CONFIG_VERSION = re.compile(
