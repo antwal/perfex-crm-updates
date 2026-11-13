@@ -184,6 +184,10 @@ class Custom_update_resolver
 
     private function resolveLatestVersion(array $context, $manifest, $currentVersion)
     {
+        if (!empty($context['empty_http_manifest']) && $manifest === []) {
+            return (int) $currentVersion;
+        }
+
         if (is_array($manifest) && (isset($manifest['core_latest_version']) || isset($manifest['latest_version']))) {
             $manifestLatest = self::normalizeVersion($manifest['core_latest_version'] ?? $manifest['latest_version']);
             if (is_int($manifestLatest)) {

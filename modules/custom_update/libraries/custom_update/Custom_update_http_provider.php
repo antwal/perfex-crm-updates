@@ -83,7 +83,12 @@ class Custom_update_http_provider implements Custom_update_provider_interface
             throw new Exception('The server returned an invalid ' . self::MANIFEST_FILE . '.');
         }
 
-        return ['manifest' => $manifest];
+        $context = ['manifest' => $manifest];
+        if ($manifest === [] && json_decode($response['body']) instanceof stdClass) {
+            $context['empty_http_manifest'] = true;
+        }
+
+        return $context;
     }
 
     public function getLatestVersionHint(array $context)

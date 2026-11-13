@@ -2,6 +2,14 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.8.2] - 2026-11-13
+
+### Fixed
+- Treat an empty JSON object from a private update server as having no updates.
+
+### Added
+- Added migration file `082` to match module version `0.8.2`.
+
 ## [0.8.1] - 2026-11-11
 
 ### Removed

@@ -78,6 +78,28 @@ foreach ([401, 403] as $status) {
 $invalid = new Custom_update_http_provider('https://u.example.com', null, 'UA', fn ($u, $h) => ['body' => 'not json', 'status_code' => 200]);
 check('invalid manifest rejected', throwsMessage(fn () => $invalid->fetchContext()) !== null);
 
+foreach ([null, 'fake-code'] as $code) {
+    $empty = new Custom_update_http_provider('https://u.example.com', $code, 'UA', fn ($u, $h) => ['body' => '{}', 'status_code' => 200]);
+    $emptyResult = null;
+    $error = throwsMessage(function () use ($empty, &$emptyResult) {
+        $emptyResult = (new Custom_update_resolver($empty))->resolve($empty->fetchContext(), 342, '0.8.1');
+    });
+    $label = $code === null ? 'public' : 'purchase-code';
+    check("$label empty object offers no update", $error === null
+        && $emptyResult['latest_version'] === 342
+        && $emptyResult['module_latest_version'] === '0.8.1'
+        && $emptyResult['update_available'] === false
+        && $emptyResult['target'] === 'none'
+        && $emptyResult['package'] === []);
+}
+
+foreach (['[]', '{"unexpected":"value"}'] as $body) {
+    $badManifest = new Custom_update_http_provider('https://u.example.com', null, 'UA', fn ($u, $h) => ['body' => $body, 'status_code' => 200]);
+    check("manifest $body without version remains an error", throwsMessage(
+        fn () => (new Custom_update_resolver($badManifest))->resolve($badManifest->fetchContext(), 342, '0.8.1')
+    ) !== null);
+}
+
 check('download from other host rejected', throwsMessage(fn () => $provider->download('https://evil.example.org/x.zip', sys_get_temp_dir() . '/x.zip')) !== null);
 check('download over http rejected', throwsMessage(fn () => $provider->download('http://u.example.com/x.zip', sys_get_temp_dir() . '/x.zip')) !== null);
 
