@@ -154,9 +154,13 @@ its own scenarios, see its guide):
 `./server/github-release.sh` emulates the GitHub REST API (`/repos/<owner>/<repo>/releases`)
 and the asset downloads, so GitHub channels can be tested without publishing anything.
 The module only talks to it when `CUSTOM_UPDATE_GITHUB_API_BASE` is defined in the CRM
-`app-config.php`; this is deliberately not configurable from the UI. Limits: the constant
-must be an `http(s)` URL reachable by the CRM, and a self-signed HTTPS certificate is
-rejected by PHP, so use plain HTTP on the local network or an ngrok/tunnel URL. Remove the
+`app-config.php`; this is deliberately not configurable from the UI. For module checks,
+use a CRM-reachable trusted HTTPS tunnel, such as the launcher's default ngrok tunnel.
+The emulator publishes HTTPS package-asset URLs even when its `--public-url` uses HTTP,
+so local HTTP is suitable only for inspecting endpoints with `curl`, not for checking
+package updates. Add the tunnel hostname (and any explicit port in the asset URL) to
+**Additional package download hosts** on each GitHub channel that resolves a package;
+the tunnel host is not in the module's default download-host allowlist. Remove the API
 constant after testing. See [the guide](github-release/README.md).
 
 ## Troubleshooting

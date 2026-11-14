@@ -15,7 +15,7 @@ From the repository root:
 
 The default port is 8083. The existing launcher options for ngrok, an external
 tunnel, local TLS, bind address and port apply; see [the launcher guide](../README.md).
-For local inspection without a tunnel:
+For local endpoint inspection with `curl` (not for module package checks):
 
 ```bash
 ./server/real-update.sh --github-release --no-ngrok --host 127.0.0.1
@@ -29,15 +29,21 @@ For local inspection without a tunnel:
    ```
 
 2. Add a GitHub Releases channel with owner `fake`, repository `real-update`.
-   Select **Modules only** to test the custom_update module without applying
-   core packages also present in the manifest.
+   Add the exact package-asset hostname from the tunnel URL to **Additional
+   package download hosts** (no scheme or path; include an explicit port if it
+   appears in the asset URL). The release assets use the tunnel host, which is not
+   in the module's default GitHub-host allowlist. Select **Modules only** to test
+   the custom_update module without applying core packages also present in the
+   manifest.
 3. With custom_update 0.7.9 installed and the 0.8.0 manifest built, force a check
    with the channel's refresh button, then download and install the update.
    Verify the module version is 0.8.0 and the button uses the channel name.
 4. Remove the API override after testing and stop the server/tunnel.
 
 The API override affects all GitHub channels in the installation; only this
-repository is served, so other scenario repositories return 404.
+repository is served, so other scenario repositories return 404. The local
+`--no-ngrok` HTTP mode is only for `curl` inspection: package URLs require HTTPS
+and will be rejected during module resolution.
 
 ## Source and validation
 

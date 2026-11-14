@@ -40,16 +40,21 @@ remain **Not executed**.
 Run one server phase at a time; the UI has a 25-channel limit.
 
 1. **GitHub Releases emulation:** start `./server/github-release.sh` with the
-   versions found on the test CRM. Provide the CRM-reachable server base URL to the
-   user and wait while they add
-   `define('CUSTOM_UPDATE_GITHUB_API_BASE', '<base-url>');` to
+   versions found on the test CRM, using its default ngrok tunnel or another
+   CRM-reachable trusted HTTPS tunnel. Do not use `--no-ngrok` for a module check;
+   local HTTP is only suitable for inspecting the emulator with `curl`. Provide
+   the HTTPS base URL printed by the launcher and wait while the user adds
+   `define('CUSTOM_UPDATE_GITHUB_API_BASE', '<https-base-url>');` to
    `application/config/app-config.php`. Do not proceed until they confirm. Then
-   delete the existing channels, add the GitHub fake channels, and run this phase.
-   For `additional-download-host`, first leave **Additional package download
-   hosts** blank and verify that the URL is rejected; then edit the channel to add
-   exactly `downloads.example.com` and repeat the check. The package URL should
-   resolve only after that change. This is a check-only policy test; do not contact
-   the external host or download the package.
+   delete the existing channels and add the GitHub fake channels. For each channel
+   that resolves a package, add the exact hostname from the tunnel's package URL
+   to **Additional package download hosts** (no scheme or path; include an
+   explicit port if the URL contains one) before checking.
+   For `additional-download-host`, keep the tunnel host configured and check
+   without `downloads.example.com`; the external URL should be rejected. Add
+   exactly `downloads.example.com` to that channel and repeat **Check all
+   channels**; the module update should then be offered. This is a check-only
+   policy test; do not contact the external host or download the package.
    Afterward stop the server and ask the user to remove the constant. Wait for
    confirmation before starting another test server.
 2. **Private server (public access):** after the GitHub setting is confirmed
@@ -117,7 +122,9 @@ result with the documented behavior rather than treating every error as a defect
 | `deep-history` | Module package found within the release search limit |
 | `too-deep-history` | Package outside the search limit is not found |
 | `no-package` | Update announced, no compatible package |
-| `additional-download-host` | Direct URL rejected without the additional host; module update offered when exact `downloads.example.com` is configured; package request is Not executed |
+| `foreign-url` | Package resolution fails because `evil.example.org` is not allowlisted |
+| `http-url` | Package resolution fails because the direct package URL is not HTTPS |
+| `additional-download-host` | Rejected with only the tunnel host allowlisted; module update offered after exact `downloads.example.com` is added; package request is Not executed |
 | `rate-limited` | GitHub API rate-limit error is shown |
 | `no-releases` | No-releases error is shown |
 

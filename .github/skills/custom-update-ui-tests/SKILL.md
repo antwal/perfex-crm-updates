@@ -49,20 +49,27 @@ download/install status.
 ### GitHub emulation configuration
 
 1. Start `./server/github-release.sh` using the installed core and module versions.
-   Use the server URL that the CRM can reach; do not assume `localhost` is reachable
-   from the CRM container.
-2. Report the exact `CUSTOM_UPDATE_GITHUB_API_BASE` definition needed in
-   `application/config/app-config.php`.
+   Use its default ngrok tunnel or another CRM-reachable trusted HTTPS tunnel; do
+   not use `--no-ngrok` for a module check. Local HTTP is only suitable for
+   inspecting the emulator with `curl`.
+2. Report the exact HTTPS `CUSTOM_UPDATE_GITHUB_API_BASE` definition needed in
+   `application/config/app-config.php`, using the public base URL printed by the
+   launcher.
 3. Stop and wait for the user to confirm they added the setting. Do not change
    channels or run checks before that confirmation.
-4. Run only the GitHub Releases emulation phase. Afterward stop the server and ask
-   the user to remove the setting. Stop and wait for confirmation before proceeding
-   to either HTTP fake server.
-5. In that phase, verify the `additional-download-host` scenario twice: first with
-   **Additional package download hosts** blank, then edit the same channel to add
-   the exact host `downloads.example.com` and repeat **Check all channels**. Expect
-   the first check to reject the package URL and the second to offer the module
-   update. This checks URL resolution only; never request the package itself.
+4. Run only the GitHub Releases emulation phase. For each channel that resolves a
+   package, add the exact host from the tunnel's package URL to **Additional
+   package download hosts**. Enter a hostname (no scheme or path) and include an
+   explicit port if the package URL contains one. This is required because the
+   emulator's package assets use the tunnel host, which is not in the module's
+   default GitHub-host allowlist.
+5. For `additional-download-host`, keep the tunnel host configured, check once
+   without `downloads.example.com` and expect the external package URL to be
+   rejected. Add exactly `downloads.example.com` to that channel and repeat
+   **Check all channels**; the module update should then be offered. This checks
+   URL resolution only; never request the package itself.
+6. Afterward stop the server and ask the user to remove the setting. Stop and wait
+   for confirmation before proceeding to either HTTP fake server.
 
 ### Server phases
 
