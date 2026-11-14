@@ -2,6 +2,25 @@
 
 This repository contains core patches for **Perfex CRM 3.4.1 -> 3.4.2 -> 3.4.3** and a custom module used to manage update delivery from GitHub Releases.
 
+## Unofficial Project and Core Version Numbers
+
+This is an independent, unofficial project and is not affiliated with or endorsed by Perfex CRM.
+The upstream release referenced when this patch line was prepared is
+[Perfex CRM 3.4.1](https://help.perfexcrm.com/version-3-4-1-security-maintenance-release/).
+The `3.4.2` and `3.4.3` targets in this repository are project-assigned patch versions, not
+official Perfex CRM releases.
+
+These patch versions use the same numeric migration-version scheme as Perfex. If Perfex later
+publishes an official `3.4.2` or `3.4.3`, an installation already patched to the matching number
+may be treated as current by the official updater, and the official migration may not run.
+
+Before applying a future official release that reuses one of these numbers, back up both the
+database and files and follow release-specific recovery guidance. Do not lower the database
+migration version or manually rerun migrations without release-specific, tested instructions.
+Recovery steps will be finalized after the
+official migration files are available and the required reconciliation has been tested on a copy
+of an installation.
+
 ## Core Patch Scope (3.4.1 -> 3.4.2)
 
 The core patch updates selected Perfex CRM core files.
@@ -43,6 +62,32 @@ The repository includes a module at `modules/custom_update` that extends `admin/
   - `custom_update` module self-update packages
 - optional "Updates to show" scope (core only / modules only) for GitHub channels
 - search of older GitHub releases (up to 5 pages of 4) when the latest release carries only a core or only a module package, so core and module can be published in separate releases or repositories
+
+## End-User Installation and Updates
+
+### Requirements
+
+- Perfex CRM 3.4.x with a compatible update package available from the release channel.
+- PHP with the `curl` and `zip` extensions enabled.
+- The PHP `sodium` extension is optional; it is needed only when verifying Ed25519 package signatures.
+
+### Install the module
+
+1. Download `custom_update-<version>.zip` from the project's GitHub Releases.
+2. In Perfex CRM, open **Setup > Modules > Upload**, select the ZIP, and upload it.
+3. Activate **Custom Update Channel** in the Modules page.
+
+### Configure the GitHub channel
+
+1. Open the Perfex update settings page and add a GitHub Releases channel.
+2. Enter owner `antwal` and repository `perfex-crm-updates`, then save the channel.
+3. Select **Check all channels** to look for compatible updates.
+4. Review the available update and select **Download and Install** to apply it.
+
+The GitHub channel can be checked only after a release has been published. If no
+release is available, GitHub will return **Not Found**; if a release does not
+contain a package compatible with the installed Perfex version, no update can
+be installed from that release.
 
 ## Fake and real update servers
 
@@ -103,3 +148,15 @@ module translations were generated using AI and may contain errors.
 
 Automated testing is performed by AI using the dedicated
 [`custom-update-ui-tests` skill](.github/skills/custom-update-ui-tests/SKILL.md).
+
+## License
+
+Original project code and documentation, including the `custom_update` module,
+scripts, and test servers, are licensed under the Apache License 2.0. See
+[`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). Please retain the NOTICE file when
+redistributing this work and cite this repository when referencing the project.
+
+The license does not apply to Perfex CRM code. In particular, patches in
+`security/` and core packages in `dist/` contain Perfex CRM material and remain
+subject to their respective authors' and CodeCanyon's terms. Third-party
+materials remain under their own licenses.

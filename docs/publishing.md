@@ -90,6 +90,33 @@ touching GitHub, use the [GitHub Releases emulation](../server/github-release/RE
 Create the release first (`gh release create <tag>`) if it does not exist. It must be the repository's **latest**
 release (not a draft or pre-release).
 
+### Publishing the initial core update chain to GitHub
+
+Publish the older core step as a release before publishing the latest manifest. The first release
+can contain just the update ZIP; when the current release has no compatible core package, the module
+searches older releases and can resolve a package from its asset name without a manifest.
+
+```bash
+gh release create v3.4.2 \
+  --repo antwal/perfex-crm-updates \
+  --title "Perfex CRM v3.4.2" \
+  --notes "Core update package from 3.4.1 to 3.4.2."
+gh release upload v3.4.2 \
+  dist/perfex-crm-update-from-3.4.1-to-3.4.2.zip \
+  --repo antwal/perfex-crm-updates
+```
+
+Then publish the current release, whose manifest contains only the 3.4.2-to-3.4.3 core package
+and the latest module package:
+
+```bash
+./scripts/upload-github-release-assets.sh antwal/perfex-crm-updates v3.4.3
+```
+
+Do not upload `core-history-342.json` as a substitute for the older GitHub release: `core_history`
+is the history mechanism for HTTPS server channels. Keep the 3.4.2 release available so installations
+starting at 3.4.1 can find and apply that first step before checking again for 3.4.3.
+
 ## Publishing on a server
 
 Copy the files referenced by the manifest next to `update-manifest.json`:
