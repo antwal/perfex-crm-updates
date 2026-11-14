@@ -53,14 +53,18 @@ download/install status.
    Local HTTPS is also allowed only when the CRM can reach the server, the
    certificate SAN matches the URL host, and the CRM's PHP/cURL runtime trusts
    its issuing CA. For a CRM in Docker, `127.0.0.1` refers to the container;
-   use a reachable host name/address such as `host.docker.internal` when
-   available, bind the server to the required interface, and allowlist the exact
-   asset host and port. Never use local HTTP for a module check.
+   ask the user for the reachable host/IP, port, and required bind address
+   instead of assuming them. Use the same host in the public URL and certificate
+   SAN, and allowlist the exact asset host and port. Ask one question at a time
+   for missing values using `ask_user`. Never use local HTTP for a module check.
 2. Report the exact HTTPS `CUSTOM_UPDATE_GITHUB_API_BASE` definition needed in
-   `application/config/app-config.php`, using the public base URL printed by the
-   launcher.
-3. Stop and wait for the user to confirm they added the setting. Do not change
-   channels or run checks before that confirmation.
+   `application/config/app-config.php`, using the selected public base URL.
+   Use `ask_user` to ask whether the user can add it or needs tailored
+   instructions; include the exact setting and any applicable command.
+3. Stop and wait for the user's confirmation that the setting is in place. If
+   environment-specific commands are needed, ask one focused question at a time
+   for the relevant runtime details before supplying them. Do not change
+   channels or run checks before confirmation.
 4. Run only the GitHub Releases emulation phase. For each channel that resolves a
    package, add the exact host from the server's package URL to **Additional
    package download hosts**. Enter a hostname (no scheme or path) and include an
@@ -84,15 +88,17 @@ current server, run checks, record evidence, then delete those fake channels bef
 the next phase. The module permits at most 25 channels.
 
 If local HTTPS requires changing PHP's CA configuration, installing a CA in the
-CRM container, or changing host firewall/network settings, explain the exact
-change and wait for the user to make and confirm it. Never edit `app-config.php`,
-PHP/container configuration, or firewall settings yourself. Preserve the
-existing system CA roots; do not trust only a server leaf certificate or
-replace the system bundle with a development-only CA. The designated CRM
-currently reports PHP 8.4.14, cURL 8.14.1 and OpenSSL 3.5.1, with
-`curl.cainfo` and `openssl.cafile` unset. If a CA file is configured, verify
-the effective setting after restarting the relevant PHP/web-server process;
-account for `openssl.cafile` precedence when it is set.
+CRM container, or changing host firewall/network settings, stop and use
+`ask_user` to explain the required change and ask whether the user needs
+environment-specific commands. Ask for the container OS/base image and PHP
+configuration method before giving CA-install commands; ask one question at a
+time. Never edit `app-config.php`, PHP/container configuration, or firewall
+settings yourself. Preserve the existing system CA roots; do not trust only a
+server leaf certificate or replace the system bundle with a development-only
+CA. If a CA file is configured, have the user restart the relevant PHP/web-server
+process and verify the effective setting; account for `openssl.cafile`
+precedence when it is set. Do not continue until the user confirms the manual
+change.
 
 The public-access and purchase-code channel types require HTTPS trusted by the
 CRM's PHP runtime. Use ngrok, a trusted external tunnel, or a trusted TLS

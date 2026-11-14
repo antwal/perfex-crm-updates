@@ -156,12 +156,13 @@ and the asset downloads, so GitHub channels can be tested without publishing any
 The module only talks to it when `CUSTOM_UPDATE_GITHUB_API_BASE` is defined in the CRM
 `app-config.php`; this is deliberately not configurable from the UI. For module checks,
 use a CRM-reachable trusted HTTPS tunnel, such as the launcher's default ngrok tunnel.
-The emulator publishes HTTPS package-asset URLs even when its `--public-url` uses HTTP,
-so local HTTP is suitable only for inspecting endpoints with `curl`, not for checking
-package updates. Add the tunnel hostname (and any explicit port in the asset URL) to
+Package asset URLs use the server's `--public-url`; with plain HTTP the module rejects
+them, so local HTTP is suitable only for inspecting endpoints with `curl`, not for
+checking package updates. Add the package asset hostname (and any explicit port in the
+asset URL) to
 **Additional package download hosts** on each GitHub channel that resolves a package;
-the tunnel host is not in the module's default download-host allowlist. Remove the API
-constant after testing. See [the guide](github-release/README.md).
+the host is not in the module's default download-host allowlist. Remove the API constant
+after testing. See [the guide](github-release/README.md).
 
 ## Troubleshooting
 
@@ -170,7 +171,9 @@ constant after testing. See [the guide](github-release/README.md).
   endpoints in the ngrok dashboard or the local inspector at `http://127.0.0.1:4040`.
   Do not enable endpoint pooling unless load balancing between servers is intentional.
 - The module reports a certificate error: the certificate is not trusted by PHP. Use ngrok,
-  a tunnel, or a certificate whose CA is in PHP's `curl.cainfo` / `openssl.cafile`.
+  a trusted tunnel, or a certificate whose issuing CA is trusted by PHP/cURL. Preserve the
+  system roots when configuring a CA bundle; if `openssl.cafile` is set, account for its
+  precedence over `curl.cainfo`.
 - The CRM cannot reach the server: see the `localhost` and bind-address warnings above.
 
 ## Logs and tests

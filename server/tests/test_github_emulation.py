@@ -1,9 +1,11 @@
 import json
 from pathlib import Path
 import shutil
+import ssl
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import unittest
 import urllib.error
@@ -17,31 +19,8 @@ PHP_DRIVER = r"""<?php
 define('BASEPATH', __DIR__);
 define('CUSTOM_UPDATE_GITHUB_API_BASE', $argv[1]);
 require_once $argv[2] . '/libraries/custom_update/bootstrap.php';
-$host = parse_url($argv[1], PHP_URL_HOST);
-$port = parse_url($argv[1], PHP_URL_PORT);
-$allowedHosts = [$host . ($port ? ':' . $port : '')];
-if (isset($argv[7]) && $argv[7] !== '') {
-    $allowedHosts = array_merge($allowedHosts, explode(',', $argv[7]));
-}
-$httpGet = function ($url) use ($host, $port) {
-    $parts = parse_url($url);
-    if (($parts['scheme'] ?? '') === 'https' && ($parts['host'] ?? '') === $host) {
-        $url = 'http://' . $host . ($port ? ':' . $port : '') . ($parts['path'] ?? '')
-            . (isset($parts['query']) ? '?' . $parts['query'] : '');
-    }
-
-    $context = stream_context_create(['http' => ['timeout' => 30, 'ignore_errors' => true]]);
-    $body = file_get_contents($url, false, $context);
-    $status = 0;
-    foreach ($http_response_header ?? [] as $header) {
-        if (preg_match('/^HTTP\/\S+\s+([0-9]+)/', $header, $match)) {
-            $status = (int) $match[1];
-        }
-    }
-
-    return ['body' => $body === false ? '' : $body, 'status_code' => $status];
-};
-$provider = new Custom_update_github_provider('fake', $argv[3], 'test', $httpGet, $argv[6] ?? 'all', $allowedHosts);
+$allowedHosts = isset($argv[7]) && $argv[7] !== '' ? explode(',', $argv[7]) : [];
+$provider = new Custom_update_github_provider('fake', $argv[3], 'test', null, $argv[6] ?? 'all', $allowedHosts);
 
 try {
     $r = (new Custom_update_resolver($provider))->resolve($provider->fetchContext(), (int) $argv[4], $argv[5]);
@@ -59,41 +38,126 @@ try {
 class GitHubEmulationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        with socket.socket() as sock:
-            sock.bind(("127.0.0.1", 0))
-            cls.port = sock.getsockname()[1]
-        cls.base = f"http://127.0.0.1:{cls.port}"
-        cls.process = subprocess.Popen(
-            [sys.executable, str(SERVER / "github-release/app.py"), "--host", "127.0.0.1", "--port", str(cls.port),
-             "--public-url", cls.base, "--core-current", "342", "--module-current", "0.6.7"],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        for _ in range(50):
-            try:
-                urllib.request.urlopen(cls.base + "/", timeout=1).read()
-                break
-            except OSError:
-                time.sleep(0.1)
-        else:
-            raise RuntimeError("Fake GitHub server did not start")
+        openssl = shutil.which("openssl")
+        if openssl is None:
+            raise unittest.SkipTest("openssl is required for the local HTTPS emulation test")
+
+        cls.temp_dir = tempfile.TemporaryDirectory(prefix="custom-update-github-")
+        cls.cert_path = Path(cls.temp_dir.name) / "cert.pem"
+        cls.key_path = Path(cls.temp_dir.name) / "key.pem"
+        cls.process = None
+
+        try:
+            subprocess.run(
+                [
+                    openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2",
+                    "-keyout", str(cls.key_path), "-out", str(cls.cert_path), "-subj", "/CN=localhost",
+                    "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1",
+                ],
+                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+
+            with socket.socket() as sock:
+                sock.bind(("127.0.0.1", 0))
+                cls.port = sock.getsockname()[1]
+
+            cls.host = f"127.0.0.1:{cls.port}"
+            cls.base = f"https://{cls.host}"
+            cls.ssl_context = ssl.create_default_context(cafile=str(cls.cert_path))
+            cls.process = subprocess.Popen(
+                [
+                    sys.executable, str(SERVER / "github-release/app.py"), "--host", "127.0.0.1",
+                    "--port", str(cls.port), "--public-url", cls.base, "--tls-cert", str(cls.cert_path),
+                    "--tls-key", str(cls.key_path), "--core-current", "342", "--module-current", "0.6.7",
+                ],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+
+            for _ in range(50):
+                if cls.process.poll() is not None:
+                    raise RuntimeError("Fake GitHub HTTPS server exited before becoming ready")
+                try:
+                    with urllib.request.urlopen(cls.base + "/", context=cls.ssl_context, timeout=1) as response:
+                        response.read()
+                    break
+                except (OSError, urllib.error.URLError):
+                    time.sleep(0.1)
+            else:
+                raise RuntimeError("Fake GitHub HTTPS server did not start")
+        except Exception:
+            cls._stop_server()
+            cls.temp_dir.cleanup()
+            raise
 
     @classmethod
     def tearDownClass(cls):
+        cls._stop_server()
+        cls.temp_dir.cleanup()
+
+    @classmethod
+    def _stop_server(cls):
+        if cls.process is None or cls.process.poll() is not None:
+            return
+
         cls.process.terminate()
-        cls.process.wait(timeout=5)
+        try:
+            cls.process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            cls.process.kill()
+            cls.process.wait(timeout=5)
 
     def get(self, path):
-        with urllib.request.urlopen(self.base + path, timeout=5) as response:
+        with urllib.request.urlopen(self.base + path, context=self.ssl_context, timeout=5) as response:
             return json.loads(response.read())
 
     def test_api_shape_and_pagination(self):
         latest = self.get("/repos/fake/mixed-history/releases/latest")
         self.assertEqual(latest["tag_name"], "v0.8.0")
-        https_base = self.base.replace("http://", "https://", 1)
-        self.assertTrue(latest["assets"][0]["browser_download_url"].startswith(https_base + "/download/mixed-history/"))
+        self.assertTrue(latest["assets"][0]["browser_download_url"].startswith(self.base + "/download/mixed-history/"))
         page = self.get("/repos/fake/deep-history/releases?per_page=4&page=5")
         self.assertEqual(len(page), 2)
         self.assertEqual(self.get("/repos/fake/deep-history/releases?per_page=4&page=6"), [])
         self.assertEqual(self.get("/repos/fake/mixed-history/releases/tags/v3.4.3")["tag_name"], "v3.4.3")
+
+    def test_http_public_url_keeps_http_asset_links(self):
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        base = f"http://127.0.0.1:{port}"
+        process = subprocess.Popen(
+            [
+                sys.executable, str(SERVER / "github-release/app.py"), "--host", "127.0.0.1",
+                "--port", str(port), "--public-url", base, "--core-current", "342",
+                "--module-current", "0.6.7",
+            ],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+
+        try:
+            for _ in range(50):
+                if process.poll() is not None:
+                    self.fail("Fake GitHub HTTP server exited before becoming ready")
+                try:
+                    with urllib.request.urlopen(
+                        base + "/repos/fake/mixed-history/releases/latest", timeout=1,
+                    ) as response:
+                        latest = json.loads(response.read())
+                    break
+                except (OSError, urllib.error.URLError):
+                    time.sleep(0.1)
+            else:
+                self.fail("Fake GitHub HTTP server did not start")
+
+            asset_url = latest["assets"][0]["browser_download_url"]
+            self.assertTrue(asset_url.startswith(base + "/download/mixed-history/"))
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=5)
 
     def test_errors(self):
         for path, code in (("/repos/fake/rate-limited/releases/latest", 403),
@@ -105,14 +169,27 @@ class GitHubEmulationTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("php"), "php is required")
     def test_module_resolves_against_the_emulation(self):
-        driver = SERVER / "tests" / "_driver.php"
+        php_curl = subprocess.run(
+            ["php", "-r", "echo extension_loaded('curl') ? 'enabled' : 'missing';"],
+            capture_output=True, text=True, timeout=10,
+        )
+        self.assertEqual(php_curl.returncode, 0, php_curl.stderr)
+        if php_curl.stdout != "enabled":
+            self.skipTest("PHP cURL extension is required for the transport test")
+
+        driver = Path(self.temp_dir.name) / "driver.php"
         driver.write_text(PHP_DRIVER)
         self.addCleanup(driver.unlink)
 
-        def resolve(repo, core, module, scope="all", allowed_hosts=None):
-            command = ["php", str(driver), self.base, str(MODULE), repo, str(core), module, scope]
-            if allowed_hosts is not None:
-                command.append(",".join(allowed_hosts))
+        def resolve(repo, core, module, scope="all", allowed_hosts=None, trust_certificate=True):
+            command = ["php"]
+            if trust_certificate:
+                command.extend([
+                    "-d", f"openssl.cafile={self.cert_path}",
+                    "-d", f"curl.cainfo={self.cert_path}",
+                ])
+            command.extend([str(driver), self.base, str(MODULE), repo, str(core), module, scope])
+            command.append(",".join([self.host] if allowed_hosts is None else allowed_hosts))
             out = subprocess.run(command,
                                  capture_output=True, text=True, timeout=30)
             self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
@@ -133,6 +210,10 @@ class GitHubEmulationTests(unittest.TestCase):
         self.assertEqual(resolve("up-to-date", 342, "0.6.7")["target"], "none")
         incompatible = resolve("no-package", 342, "0.6.7")
         self.assertEqual((incompatible["core"], incompatible["module"], incompatible["target"]), (None, None, "none"))
+        self.assertIn("not allowed", resolve("core-only", 342, "0.6.7", allowed_hosts=[])["error"])
+        self.assertIn(
+            "GitHub API request failed",
+            resolve("mixed-history", 342, "0.6.7", trust_certificate=False)["error"])
         self.assertIn("not allowed", resolve("foreign-url", 342, "0.6.7")["error"])
         self.assertIn("https URL", resolve("http-url", 342, "0.6.7")["error"])
         self.assertIn(

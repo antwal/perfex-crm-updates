@@ -25,22 +25,24 @@ the CRM configuration.
    server, without a trailing path:
 
    ```php
-   define('CUSTOM_UPDATE_GITHUB_API_BASE', 'https://your-tunnel.example');
+   define('CUSTOM_UPDATE_GITHUB_API_BASE', 'https://<crm-reachable-host>');
    ```
+
+   Include a port in the URL when the CRM reaches the server on a non-default HTTPS port.
 
 2. In Setup > Settings > Update add a **GitHub Releases** channel with any owner (for example
    `fake`) and a scenario name as repository (for example `mixed-history`). For scenarios
    that resolve a package, add the exact package-asset hostname to **Additional package
    download hosts**. Enter only the hostname, without scheme or path; include an explicit
-   port if it appears in the asset URL. This is needed because the emulator serves the
-   assets from the tunnel host, which is not in the module's default GitHub-host allowlist.
+   port if it appears in the asset URL. This is needed because the emulator serves
+   assets from its public host, which is not in the module's default GitHub-host allowlist.
    Optionally set **Updates to show** to test the scope filter.
 3. Remove the constant when the test is over; the module then uses `api.github.com` again.
 
 Use the same HTTPS value as `--public-url` when the server sits behind a tunnel, because
-asset links are built from it. Although the constant accepts `http://`, the emulator
-rewrites package asset links to HTTPS; a local HTTP server cannot serve those links over
-TLS. Use local HTTP only to inspect endpoints with `curl`, not to check package resolution.
+asset links are built from it. Package URLs use the server's public base URL; if it uses
+plain HTTP, the module rejects those package URLs. Use local HTTP only to inspect endpoints
+with `curl`, not to check package resolution.
 
 ## Endpoints
 
@@ -66,7 +68,7 @@ Releases are returned newest first. The owner is ignored.
 | `deep-history` | module package about 18 releases back | Found within 5 pages of 4 releases |
 | `too-deep-history` | module package 23 releases back | Not found (search limit) |
 | `no-package` | newer module and core releases whose packages target other versions | Update reported, no compatible package |
-| `additional-download-host` | module package has a direct URL on `downloads.example.com` | Rejected with only the tunnel host allowlisted; offered after the exact `downloads.example.com` host is added; check-only, no package request |
+| `additional-download-host` | module package has a direct URL on `downloads.example.com` | Rejected with only the server's asset host allowlisted; offered after the exact `downloads.example.com` host is added; check-only, no package request |
 | `foreign-url` | manifest package URL points to `evil.example.org` | Package resolution rejected because the host is not allowlisted |
 | `http-url` | manifest package URL uses plain HTTP | Package resolution rejected because package URLs must use HTTPS |
 | `rate-limited` | HTTP 403 | Rate-limit error |

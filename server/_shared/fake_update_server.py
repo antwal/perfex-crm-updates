@@ -398,10 +398,7 @@ class FakeServer:
                 return self._send(404, b"Package not found", "text/plain")
 
             def _release_json(self, scenario_name, release):
-                download_base = outer.public_base
-                if not outer.real_packages:
-                    download_base = download_base.replace("http://", "https://", 1)
-                base = "%s/download/%s/%s/" % (download_base, scenario_name, release["tag"])
+                base = "%s/download/%s/%s/" % (outer.public_base, scenario_name, release["tag"])
                 return {
                     "tag_name": release["tag"], "name": "Release " + release["tag"], "draft": False, "prerelease": False,
                     "html_url": "%s/releases/%s" % (outer.public_base, release["tag"]),
