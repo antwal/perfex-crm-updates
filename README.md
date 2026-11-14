@@ -95,3 +95,11 @@ The module build produces two ZIP files with different folder layouts. They are 
 The remote updater extracts packages into the Perfex root and only accepts allowed paths (`application/`, `assets/`, `system/`, `modules/custom_update/`, ...). A ZIP rooted at `custom_update/` is rejected with "Disallowed path", so the manifest must always reference the `-update.zip` file.
 
 The upload script publishes both files for the module: the `-update.zip` referenced by the manifest and the matching first-install `custom_update-<version>.zip`, so new installations can download the module from the release page.
+
+## Translations and automated testing
+
+The module's English and Italian translations were written manually. All other
+module translations were generated using AI and may contain errors.
+
+Automated testing is performed by AI using the dedicated
+[`custom-update-ui-tests` skill](.github/skills/custom-update-ui-tests/SKILL.md).
