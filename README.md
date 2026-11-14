@@ -1,6 +1,6 @@
 # Perfex CRM Core Updates, Bug Fixes, and Custom Update Module
 
-This repository contains core patches for **Perfex CRM 3.4.1 -> 3.4.2 -> 3.4.3** and a custom module used to manage update delivery from GitHub Releases.
+This repository provides **unofficial core patches for Perfex CRM 3.4.1 (project-assigned patch versions 3.4.2 and 3.4.3)** and an independent module for managing update delivery from GitHub Releases.
 
 ## Unofficial Project and Core Version Numbers
 
@@ -44,6 +44,11 @@ Local release metadata is stored in:
 
 - `dist/update-manifest.json`
 
+The `dist/` directory and the `perfex-crm/` and `perfex-crm-<version>/` snapshots
+are generated or downloaded locally, ignored by Git, and are not part of this
+repository. The core build commands below require the corresponding local
+snapshot.
+
 Documentation for channel and manifest authors is in `docs/` (start with `docs/README.md`).
 
 The full release contract and selection logic are documented in:
@@ -70,6 +75,8 @@ The repository includes a module at `modules/custom_update` that extends `admin/
 - Perfex CRM 3.4.x with a compatible update package available from the release channel.
 - PHP with the `curl` and `zip` extensions enabled.
 - The PHP `sodium` extension is optional; it is needed only when verifying Ed25519 package signatures.
+- The web server user must be able to write to the Perfex installation files; the module checks write permissions before applying an update.
+- Use a Perfex staff account with permission to edit Settings to manage and apply updates.
 
 ### Install the module
 
@@ -79,7 +86,7 @@ The repository includes a module at `modules/custom_update` that extends `admin/
 
 ### Configure the GitHub channel
 
-1. Open the Perfex update settings page and add a GitHub Releases channel.
+1. Open **Setup > Settings > Update** and add a GitHub Releases channel.
 2. Enter owner `antwal` and repository `perfex-crm-updates`, then save the channel.
 3. Select **Check all channels** to look for compatible updates.
 4. Review the available update and select **Download and Install** to apply it.

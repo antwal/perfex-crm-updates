@@ -71,9 +71,14 @@ required to install the core update. The updater applies a required module updat
 All files of a release must be assets of the **same** release, because the manifest is read from the latest
 release and `asset_name` is resolved against its assets.
 
+> **Core asset publication is pending a distribution-rights decision.** Core ZIPs in `dist/` contain
+> complete Perfex CRM files, not just the patches in `security/`. Do not upload core ZIPs to a public
+> GitHub release until redistribution rights have been confirmed and publication has been explicitly
+> approved. The core commands below are conditional instructions, not authorization to publish.
+
 ```bash
-# core + module (first publication, or when the core changes)
-./scripts/upload-github-release-assets.sh antwal/perfex-crm-updates v3.4.2
+# current core + module release, or when the core changes
+./scripts/upload-github-release-assets.sh antwal/perfex-crm-updates v3.4.3
 
 # module only (core already published and unchanged)
 ./scripts/upload-github-release-assets.sh --only module antwal/perfex-crm-updates v0.6.2
@@ -87,8 +92,9 @@ The module build script writes `"module": "custom_update"` in its manifest entry
 GitHub channel with **Updates to show** (core only or modules only). To rehearse a publication without
 touching GitHub, use the [GitHub Releases emulation](../server/github-release/README.md).
 
-Create the release first (`gh release create <tag>`) if it does not exist. It must be the repository's **latest**
-release (not a draft or pre-release).
+The upload script creates a missing current release and marks it as the repository's **latest**
+release. Do not use it to create a historical release; the initial core chain below marks the
+historical `v3.4.2` release as non-latest.
 
 ### Publishing the initial core update chain to GitHub
 
@@ -98,6 +104,7 @@ searches older releases and can resolve a package from its asset name without a 
 
 ```bash
 gh release create v3.4.2 \
+  --latest=false \
   --repo antwal/perfex-crm-updates \
   --title "Perfex CRM v3.4.2" \
   --notes "Core update package from 3.4.1 to 3.4.2."
@@ -106,12 +113,29 @@ gh release upload v3.4.2 \
   --repo antwal/perfex-crm-updates
 ```
 
+This asset-name fallback has no manifest checksum or signature. GitHub channels
+configured to require SHA-256 or a signing key will reject the package. For those
+channels, publish a release-specific manifest with a valid `sha256` (and
+`signature`, when required) for the historical package instead of relying on
+asset-name fallback.
+
 Then publish the current release, whose manifest contains only the 3.4.2-to-3.4.3 core package
 and the latest module package:
 
 ```bash
 ./scripts/upload-github-release-assets.sh antwal/perfex-crm-updates v3.4.3
 ```
+
+When the upload script creates a release, it explicitly marks it as latest. If
+`v3.4.3` already exists, mark it explicitly with:
+
+```bash
+gh release edit v3.4.3 --repo antwal/perfex-crm-updates --latest
+gh api repos/antwal/perfex-crm-updates/releases/latest --jq .tag_name
+```
+
+Confirm that the API reports `v3.4.3` before announcing the channel. The historical
+`v3.4.2` release must remain non-latest.
 
 Do not upload `core-history-342.json` as a substitute for the older GitHub release: `core_history`
 is the history mechanism for HTTPS server channels. Keep the 3.4.2 release available so installations
