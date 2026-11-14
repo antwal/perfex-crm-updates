@@ -17,13 +17,40 @@ PHP_DRIVER = r"""<?php
 define('BASEPATH', __DIR__);
 define('CUSTOM_UPDATE_GITHUB_API_BASE', $argv[1]);
 require_once $argv[2] . '/libraries/custom_update/bootstrap.php';
-$provider = new Custom_update_github_provider('fake', $argv[3], 'test', null, $argv[6] ?? 'all');
-$r = (new Custom_update_resolver($provider))->resolve($provider->fetchContext(), (int) $argv[4], $argv[5]);
-echo json_encode([
-    'core' => $r['core_package']['to_version'] ?? null,
-    'module' => $r['module_package']['to_version_display'] ?? ($r['module_package']['to_version'] ?? null),
-    'target' => $r['target'],
+$host = parse_url($argv[1], PHP_URL_HOST);
+$port = parse_url($argv[1], PHP_URL_PORT);
+$httpGet = function ($url) use ($host, $port) {
+    $parts = parse_url($url);
+    if (($parts['scheme'] ?? '') === 'https' && ($parts['host'] ?? '') === $host) {
+        $url = 'http://' . $host . ($port ? ':' . $port : '') . ($parts['path'] ?? '')
+            . (isset($parts['query']) ? '?' . $parts['query'] : '');
+    }
+
+    $context = stream_context_create(['http' => ['timeout' => 30, 'ignore_errors' => true]]);
+    $body = file_get_contents($url, false, $context);
+    $status = 0;
+    foreach ($http_response_header ?? [] as $header) {
+        if (preg_match('/^HTTP\/\S+\s+([0-9]+)/', $header, $match)) {
+            $status = (int) $match[1];
+        }
+    }
+
+    return ['body' => $body === false ? '' : $body, 'status_code' => $status];
+};
+$provider = new Custom_update_github_provider('fake', $argv[3], 'test', $httpGet, $argv[6] ?? 'all', [
+    $host . ($port ? ':' . $port : ''),
 ]);
+
+try {
+    $r = (new Custom_update_resolver($provider))->resolve($provider->fetchContext(), (int) $argv[4], $argv[5]);
+    echo json_encode([
+        'core' => $r['core_package']['to_version'] ?? null,
+        'module' => $r['module_package']['to_version_display'] ?? ($r['module_package']['to_version'] ?? null),
+        'target' => $r['target'],
+    ]);
+} catch (Exception $e) {
+    echo json_encode(['error' => $e->getMessage()]);
+}
 """
 
 
@@ -59,7 +86,8 @@ class GitHubEmulationTests(unittest.TestCase):
     def test_api_shape_and_pagination(self):
         latest = self.get("/repos/fake/mixed-history/releases/latest")
         self.assertEqual(latest["tag_name"], "v0.8.0")
-        self.assertTrue(latest["assets"][0]["browser_download_url"].startswith(self.base + "/download/mixed-history/"))
+        https_base = self.base.replace("http://", "https://", 1)
+        self.assertTrue(latest["assets"][0]["browser_download_url"].startswith(https_base + "/download/mixed-history/"))
         page = self.get("/repos/fake/deep-history/releases?per_page=4&page=5")
         self.assertEqual(len(page), 2)
         self.assertEqual(self.get("/repos/fake/deep-history/releases?per_page=4&page=6"), [])
@@ -100,6 +128,8 @@ class GitHubEmulationTests(unittest.TestCase):
         self.assertEqual(resolve("up-to-date", 342, "0.6.7")["target"], "none")
         incompatible = resolve("no-package", 342, "0.6.7")
         self.assertEqual((incompatible["core"], incompatible["module"], incompatible["target"]), (None, None, "none"))
+        self.assertIn("not allowed", resolve("foreign-url", 342, "0.6.7")["error"])
+        self.assertIn("https URL", resolve("http-url", 342, "0.6.7")["error"])
 
 
 if __name__ == "__main__":

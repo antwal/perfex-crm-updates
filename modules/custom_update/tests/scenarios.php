@@ -38,7 +38,7 @@ return [
         'routes'  => [
             $latestUrl => cu_release('v3.4.2', ['manifest.json'], $dl),
             $listUrl   => [],
-            $dl . '/v3.4.2/manifest.json' => ['module_package' => ['from_version' => '0.2.7', 'to_version' => '0.2.8', 'url' => 'https://example.com/m/custom_update-0.2.8.zip']],
+            $dl . '/v3.4.2/manifest.json' => ['module_package' => ['from_version' => '0.2.7', 'to_version' => '0.2.8', 'url' => 'https://github.com/m/custom_update-0.2.8.zip']],
         ],
     ],
     'core_assets_no_manifest' => [
@@ -60,7 +60,7 @@ return [
         'routes'  => [
             $latestUrl => cu_release('v3.4.3', ['manifest.json'], $dl),
             $listUrl   => [],
-            $dl . '/v3.4.3/manifest.json' => ['latest_version' => '3.4.3', 'depends_on' => ['version' => '3.4.2', 'url' => 'https://example.com/p/perfex-crm-update-from-3.4.1-to-3.4.2.zip']],
+            $dl . '/v3.4.3/manifest.json' => ['latest_version' => '3.4.3', 'depends_on' => ['version' => '3.4.2', 'url' => 'https://github.com/p/perfex-crm-update-from-3.4.1-to-3.4.2.zip']],
         ],
     ],
     'depends_on_release_tag' => [

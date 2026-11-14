@@ -2,6 +2,20 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.8.4] - 2026-11-14
+
+### Security
+- Restrict GitHub package URLs and every redirect to HTTPS destinations on the channel's exact-host allowlist; validate dependency URLs and resolved packages.
+- Render error messages as text so untrusted server or package errors cannot inject HTML into the admin page.
+
+### Added
+- Add per-channel additional download hosts for trusted external package storage, while always allowing GitHub's release hosts.
+- Add regression coverage for URL allowlists, asset-name precedence, dependency URLs and redirect restrictions.
+- Add migration file `084` to match module version `0.8.4`.
+
+### Removed
+- Remove unused package-resolution and formatting code.
+
 ## [0.8.3] - 2026-11-14
 
 ### Added

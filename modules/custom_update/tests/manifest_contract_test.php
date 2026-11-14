@@ -93,7 +93,7 @@ $gh = new Custom_update_github_provider('o', 'r', 'test', function ($url) use ($
         throw new Exception('Unexpected URL: ' . $url);
     }
     return ['body' => json_encode($routes[$url]), 'status_code' => 200];
-});
+}, 'all', ['github.test']);
 $ctx = $gh->fetchContext();
 $r = (new Custom_update_resolver($gh))->resolve($ctx, 341, '0.6.7');
 expect_contract(($r['package']['download_url'] ?? '') === 'https://github.test/core-old.zip', 'GitHub must paginate historical manifests.');
@@ -108,7 +108,7 @@ $gh = new Custom_update_github_provider('o', 'r', 'test', function ($url) use ($
         throw new Exception('Unexpected URL: ' . $url);
     }
     return ['body' => json_encode($routes[$url]), 'status_code' => 200];
-});
+}, 'all', ['github.test']);
 $ctx = $gh->fetchContext();
 $r = (new Custom_update_resolver($gh))->resolve($ctx, 341, '0.6.7');
 expect_contract(($r['package']['additional_data'] ?? '') === 'Legacy core note', 'Historic legacy notes must follow the package.');

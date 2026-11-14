@@ -8,7 +8,7 @@ After **Check all**, a card per channel shows its details (notes, priority, depe
 
 ## GitHub Remote Channel Contract
 
-- Each GitHub channel uses only:
+- Each GitHub channel requires:
   - `GitHub owner`
   - `GitHub repository`
 - The module checks `GET /repos/{owner}/{repo}/releases/latest` and loads recent releases only to search older packages (history); they are not listed in the UI.
@@ -23,11 +23,12 @@ After **Check all**, a card per channel shows its details (notes, priority, depe
 - When both package lists are present, the module version is a minimum
   prerequisite for the core update; update the module first if required.
 - **Updates to show** (optional): limits a GitHub channel to *Core only* or *Modules only*. The default shows both. Private server channels have no such option because the server URL already decides what is offered.
+- **Additional package download hosts** (optional): permits GitHub package URLs from exact HTTPS hosts outside GitHub. `github.com`, `objects.githubusercontent.com`, and `release-assets.githubusercontent.com` are always allowed. Enter host names only, one per line or comma-separated; use `host:port` for explicit ports. Wildcards and URL credentials are rejected, query strings are allowed, and every redirect is checked against the same allowlist. Matching `asset_name` release assets take precedence over a manifest URL; `depends_on.url` follows the same policy. Allowlisting a host does not verify package contents, so prefer a SHA-256 checksum or signature for external packages.
 - A release may carry only core packages or only module packages. The module searches older releases (up to 5 pages of 4 releases, manifests fetched once per check) for the missing kind, so a newer module-only release does not hide a core update and a module several releases behind can still find its next package. Unauthenticated GitHub API calls are limited to 60 requests per hour.
 - Module package entries may carry an optional `module` field naming the module folder. When it is absent, `custom_update` is assumed. Only `custom_update` is updated for now; entries for other modules are ignored.
 - Package ZIPs may write to the Perfex core paths, to `modules/custom_update`, to the preinstalled Perfex modules and to the folder of any module installed in the current installation.
 
-> **Security notice:** the module applies the same restricted path policy to every package and performs no other check on the content of module files beyond the optional checksum and signature. Only add channels you trust, and prefer `require_checksum` or a public key.
+> **Security notice:** the module applies the same restricted path policy to every package and performs no other check on the content of module files beyond the optional checksum and signature. Only add channels and download hosts you trust, and prefer `require_checksum` or a public key.
 
 ## Private Server Channels
 
@@ -40,6 +41,7 @@ Server contract (base URL such as `https://updates.example.com/perfex`):
 
 - `GET <base>/update-manifest.json` returns the same manifest used for GitHub releases.
 - A manifest package entry is resolved either from `asset_name` (downloaded from `<base>/<asset_name>`) or from an absolute `url`/`download_url`, which must be an `https` URL on the same host and port as the base URL.
+- Redirects must remain on the configured host and port.
 - Respond with HTTP `401`/`403` when the purchase code is not valid.
 - Older core manifests can be listed by filename in `core_history`; publish them
   and their packages in the same channel folder.

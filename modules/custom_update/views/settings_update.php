@@ -125,6 +125,11 @@
                     </select>
                     <p class="text-muted mtop5"><?= _l('custom_update_channel_scope_help'); ?></p>
                 </div>
+                <div class="form-group custom-update-fields custom-update-fields-github">
+                    <label for="custom_update_channel_form_allowed_download_hosts"><?= _l('custom_update_channel_allowed_download_hosts'); ?></label>
+                    <textarea class="form-control" id="custom_update_channel_form_allowed_download_hosts" rows="3" autocomplete="off"></textarea>
+                    <p class="text-muted mtop5"><?= _l('custom_update_channel_allowed_download_hosts_help'); ?></p>
+                </div>
                 <div class="checkbox checkbox-info">
                     <input type="checkbox" id="custom_update_channel_form_checksum">
                     <label for="custom_update_channel_form_checksum"><?= _l('custom_update_channel_require_checksum'); ?></label>
@@ -149,12 +154,9 @@
 
 <script>
     function initCustomUpdateBindings($) {
-        function formatVersion(version) {
-            return String(version).split('').join('.');
-        }
-
         function showMessage(container, type, message) {
-            $(container).html('<div class="alert alert-' + type + '">' + message + '</div>');
+            var $message = $('<div></div>').addClass('alert alert-' + type).text(String(message));
+            $(container).empty().append($message);
         }
 
         function parseError(xhr, fallbackMessage) {
@@ -339,6 +341,7 @@
             $('#custom_update_channel_form_owner').val('');
             $('#custom_update_channel_form_repo').val('');
             $('#custom_update_channel_form_scope').val('');
+            $('#custom_update_channel_form_allowed_download_hosts').val('');
             $('#custom_update_channel_form_url').val('');
             $('#custom_update_channel_form_code').val('');
             $('#custom_update_channel_form_checksum').prop('checked', false);
@@ -359,6 +362,7 @@
             $('#custom_update_channel_form_owner').val($row.attr('data-owner'));
             $('#custom_update_channel_form_repo').val($row.attr('data-repo'));
             $('#custom_update_channel_form_scope').val($row.attr('data-scope') || '');
+            $('#custom_update_channel_form_allowed_download_hosts').val($row.attr('data-allowed-download-hosts') || '');
             $('#custom_update_channel_form_url').val($row.attr('data-url'));
             $('#custom_update_channel_form_code').val('');
             $('#custom_update_channel_form_checksum').prop('checked', String($row.attr('data-require-checksum')) === '1');
@@ -378,6 +382,7 @@
                 owner: $('#custom_update_channel_form_owner').val(),
                 repo: $('#custom_update_channel_form_repo').val(),
                 scope: $('#custom_update_channel_form_scope').val(),
+                allowed_download_hosts: $('#custom_update_channel_form_allowed_download_hosts').val(),
                 url: $('#custom_update_channel_form_url').val(),
                 purchase_code: $('#custom_update_channel_form_code').val(),
                 require_checksum: $('#custom_update_channel_form_checksum').is(':checked') ? 1 : 0,

@@ -102,6 +102,9 @@ foreach (['[]', '{"unexpected":"value"}'] as $body) {
 
 check('download from other host rejected', throwsMessage(fn () => $provider->download('https://evil.example.org/x.zip', sys_get_temp_dir() . '/x.zip')) !== null);
 check('download over http rejected', throwsMessage(fn () => $provider->download('http://u.example.com/x.zip', sys_get_temp_dir() . '/x.zip')) !== null);
+check('same-host HTTPS URL validates during resolution', $provider->validateDownloadUrl('https://u.example.com/p/package.zip') === null);
+check('URL with credentials rejected during resolution', throwsMessage(fn () => $provider->validateDownloadUrl('https://user:pass@u.example.com/p/package.zip')) !== null);
+check('URL on a different explicit port rejected during resolution', throwsMessage(fn () => $provider->validateDownloadUrl('https://u.example.com:444/p/package.zip')) !== null);
 
 echo $failures === 0 ? PHP_EOL . 'All checks passed.' . PHP_EOL : PHP_EOL . $failures . ' failure(s).' . PHP_EOL;
 exit($failures === 0 ? 0 : 1);

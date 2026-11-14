@@ -68,7 +68,13 @@ class Custom_update_channel_factory
 
             Custom_update_github_provider::validateRepositoryInput($owner, $repo);
 
-            $config = ['owner' => $owner, 'repo' => $repo];
+            $config = [
+                'owner' => $owner,
+                'repo'  => $repo,
+                'allowed_download_hosts' => Custom_update_github_provider::normalizeAllowedDownloadHosts(
+                    $input['allowed_download_hosts'] ?? ($existingConfig['allowed_download_hosts'] ?? [])
+                ),
+            ];
             $scope  = trim((string) ($input['scope'] ?? ''));
 
             if ($scope !== '' && $scope !== 'all') {
@@ -149,7 +155,14 @@ class Custom_update_channel_factory
 
             Custom_update_github_provider::validateRepositoryInput($owner, $repo);
 
-            return new Custom_update_github_provider($owner, $repo, $userAgent, null, (string) ($config['scope'] ?? 'all'));
+            return new Custom_update_github_provider(
+                $owner,
+                $repo,
+                $userAgent,
+                null,
+                (string) ($config['scope'] ?? 'all'),
+                $config['allowed_download_hosts'] ?? []
+            );
         }
 
         if ($type === self::TYPE_HTTP || $type === self::TYPE_LICENSE) {

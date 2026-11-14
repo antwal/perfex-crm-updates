@@ -20,6 +20,18 @@ The module reads the **latest release** of the repository and looks for one of t
 The manifest format is described in [manifest.md](manifest.md). All packages referenced by `asset_name`
 must be assets of the **same release** as the manifest.
 
+Each GitHub channel has an **Additional package download hosts** field for
+external package storage. `github.com`, `objects.githubusercontent.com`, and
+`release-assets.githubusercontent.com` are always allowed. Add exact host names
+(one per line or comma-separated); do not include a scheme or path, and use
+`host:port` for an explicit port. Wildcards and credentials are rejected.
+GitHub package URLs and every redirect must use HTTPS and match this list;
+signed URL query strings are allowed. A matching release asset named by
+`asset_name` takes precedence over a direct manifest URL. `depends_on.url`
+follows the same URL policy.
+Allowlisting a host does not verify package contents; prefer SHA-256 checksums
+or signatures for packages served from external storage.
+
 Without a manifest, ZIP assets named `...from-<from>-to-<to>...zip` are matched by name, but such packages
 have no checksum and are refused on channels that require one.
 
@@ -39,7 +51,7 @@ Rules enforced by the module:
 - the URL must be `https://`, without credentials, query string or fragment (max 255 characters);
 - `asset_name` may only contain letters, digits, `.`, `_` and `-` and is resolved as `<base URL>/<asset_name>`;
 - an absolute `url` in a package entry is accepted only if it has the **same host and port** as the channel;
-- redirects to a different host are refused;
+- redirects must remain on the configured host and port;
 - the manifest must be valid JSON and at most 1 MiB;
 - Earlier core steps are listed in same-folder manifests named by `core_history`;
   see [manifest.md](manifest.md).

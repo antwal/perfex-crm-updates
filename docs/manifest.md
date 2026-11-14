@@ -73,7 +73,19 @@ the server as well as the latest manifest. Missing history or a missing compatib
 step results in a warning, not a jump to an incompatible package.
 
 `asset_name` is resolved against the relevant GitHub release or the server channel
-folder. Direct server URLs must use HTTPS on the configured host and port.
+folder. For GitHub channels, a matching release asset takes precedence over a
+direct package URL; the direct `url`/`download_url` is used only when the named
+asset is not present. Direct GitHub package URLs and `depends_on.url` must use
+HTTPS and an exact host allowed by that channel. `github.com`,
+`objects.githubusercontent.com`, and `release-assets.githubusercontent.com`
+are always allowed; add other exact host names in the channel settings to use
+external package storage. Wildcards and URL credentials are not supported, and
+explicit ports must be listed as `host:port`.
+Query strings are allowed for signed URLs. Redirects are limited to five HTTPS
+hops, and each destination must also match the channel allowlist.
+
+For HTTPS server channels, direct URLs must use HTTPS on the configured host and
+port, and redirects must remain on that host and port.
 Checksums and signatures are described in [integrity.md](integrity.md).
 
 ## Package contents

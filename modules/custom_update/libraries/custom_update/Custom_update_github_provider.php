@@ -14,23 +14,30 @@ class Custom_update_github_provider implements Custom_update_provider_interface
     private const MAX_HISTORY_PAGES        = 5;
 
     public const SCOPES = ['core', 'modules'];
+    public const DEFAULT_DOWNLOAD_HOSTS = [
+        'github.com',
+        'objects.githubusercontent.com',
+        'release-assets.githubusercontent.com',
+    ];
 
     private $owner;
     private $repo;
     private $userAgent;
     private $scope;
+    private $allowedDownloadHosts;
     private $manifestCache = [];
 
     /** @var callable|null function ($url): array{body: string, status_code: int} */
     private $httpGet;
 
-    public function __construct($owner, $repo, $userAgent = 'Perfex-Custom-Update', $httpGet = null, $scope = 'all')
+    public function __construct($owner, $repo, $userAgent = 'Perfex-Custom-Update', $httpGet = null, $scope = 'all', $allowedDownloadHosts = [])
     {
-        $this->scope     = in_array($scope, self::SCOPES, true) ? (string) $scope : 'all';
-        $this->owner     = (string) $owner;
-        $this->repo      = (string) $repo;
-        $this->userAgent = (string) $userAgent;
-        $this->httpGet   = $httpGet;
+        $this->scope                = in_array($scope, self::SCOPES, true) ? (string) $scope : 'all';
+        $this->owner                = (string) $owner;
+        $this->repo                 = (string) $repo;
+        $this->userAgent            = (string) $userAgent;
+        $this->httpGet              = $httpGet;
+        $this->allowedDownloadHosts = self::normalizeAllowedDownloadHosts($allowedDownloadHosts);
     }
 
     public static function validateRepositoryInput($owner, $repo)
@@ -46,6 +53,45 @@ class Custom_update_github_provider implements Custom_update_provider_interface
         if (!preg_match('/^[A-Za-z0-9_.-]+$/', $repo)) {
             throw new Exception('GitHub repository contains invalid characters.');
         }
+    }
+
+    public static function normalizeAllowedDownloadHosts($hosts)
+    {
+        $values = is_array($hosts) ? $hosts : preg_split('/[,\r\n]+/', (string) $hosts);
+        $normalized = self::DEFAULT_DOWNLOAD_HOSTS;
+
+        foreach ($values as $value) {
+            if (!is_string($value) && !is_numeric($value)) {
+                throw new Exception('Allowed download hosts must be host names, optionally followed by a port.');
+            }
+
+            $value = strtolower(trim((string) $value));
+            if ($value === '') {
+                continue;
+            }
+
+            $host = $value;
+            $port = null;
+            if (preg_match('/^(.+):([0-9]+)$/', $value, $matches)) {
+                $host = $matches[1];
+                $port = (int) $matches[2];
+                if ($port < 1 || $port > 65535) {
+                    throw new Exception('Allowed download host port is invalid.');
+                }
+            }
+
+            $label = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?';
+            if (strlen($host) > 253 || !preg_match('/^' . $label . '(?:\.' . $label . ')*$/', $host)) {
+                throw new Exception('Allowed download host is invalid: use exact host names without wildcards.');
+            }
+
+            $entry = $host . ($port === null ? '' : ':' . $port);
+            if (!in_array($entry, $normalized, true)) {
+                $normalized[] = $entry;
+            }
+        }
+
+        return $normalized;
     }
 
     public function fetchContext()
@@ -128,6 +174,59 @@ class Custom_update_github_provider implements Custom_update_provider_interface
     public function findAssetUrlByName(array $context, $assetName)
     {
         return $this->findAssetDownloadUrlByName($context['latest_release'] ?? null, $assetName);
+    }
+
+    public function resolveManifestDownloadUrl(array $context, $assetName, $downloadUrl)
+    {
+        $assetName = trim((string) $assetName);
+        $downloadUrl = trim((string) $downloadUrl);
+
+        if ($assetName !== '') {
+            $assetUrl = $this->findAssetUrlByName($context, $assetName);
+            if ($assetUrl !== '') {
+                $this->validateDownloadUrl($assetUrl);
+
+                return $assetUrl;
+            }
+        }
+
+        if ($downloadUrl !== '') {
+            $this->validateDownloadUrl($downloadUrl);
+
+            return $downloadUrl;
+        }
+
+        return '';
+    }
+
+    public function validateDownloadUrl($url)
+    {
+        $url = (string) $url;
+        $parts = parse_url($url);
+
+        if (
+            $parts === false
+            || filter_var($url, FILTER_VALIDATE_URL) === false
+            || strtolower($parts['scheme'] ?? '') !== 'https'
+            || empty($parts['host'])
+            || isset($parts['user'])
+            || isset($parts['pass'])
+        ) {
+            throw new Exception('Package download URL must be an https URL without credentials.');
+        }
+
+        $host = strtolower($parts['host']);
+        if (isset($parts['port'])) {
+            $port = (int) $parts['port'];
+            if ($port < 1 || $port > 65535) {
+                throw new Exception('Package download URL port is invalid.');
+            }
+            $host .= ':' . $port;
+        }
+
+        if (!in_array($host, $this->allowedDownloadHosts, true)) {
+            throw new Exception('Package download host is not allowed for this channel.');
+        }
     }
 
     public function findCorePackageInLatest(array $context, $currentVersion, $latestVersion)
@@ -236,8 +335,6 @@ class Custom_update_github_provider implements Custom_update_provider_interface
 
     public function describe(array $context, array $resolution, $currentVersion, $currentModuleVersion)
     {
-        $owner       = $this->owner;
-        $repo        = $this->repo;
         $html = '';
 
         $html .= Custom_update_resolver::renderUpdateBlocks($resolution, $currentVersion, $currentModuleVersion);
@@ -247,13 +344,17 @@ class Custom_update_github_provider implements Custom_update_provider_interface
 
     public function download($url, $zipFile)
     {
-        if (!filter_var($url, FILTER_VALIDATE_URL)) {
-            throw new Exception('Package download URL is invalid.');
-        }
+        $this->validateDownloadUrl($url);
 
         $client = new Client([
             'verify'          => true,
-            'allow_redirects' => true,
+            'allow_redirects' => [
+                'max'       => 5,
+                'protocols' => ['https'],
+                'on_redirect' => function ($request, $response, $uri) {
+                    $this->validateDownloadUrl((string) $uri);
+                },
+            ],
             'sink'            => $zipFile,
             'timeout'         => 300,
             'headers'         => [
@@ -349,8 +450,12 @@ class Custom_update_github_provider implements Custom_update_provider_interface
         }
 
         $curl = curl_init();
+        if (!defined('CURLOPT_REDIR_PROTOCOLS') || !defined('CURLPROTO_HTTPS')) {
+            curl_close($curl);
+            throw new Exception('cURL does not support HTTPS-only GitHub redirects.');
+        }
 
-        curl_setopt_array($curl, [
+        $configured = curl_setopt_array($curl, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_USERAGENT      => $this->userAgent,
             CURLOPT_TIMEOUT        => 30,
@@ -360,7 +465,14 @@ class Custom_update_github_provider implements Custom_update_provider_interface
                 'X-GitHub-Api-Version: 2022-11-28',
             ],
             CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
         ]);
+
+        if (!$configured) {
+            $message = curl_error($curl);
+            curl_close($curl);
+            throw new Exception('Unable to configure HTTPS-only GitHub redirects: ' . $message);
+        }
 
         $body = curl_exec($curl);
         $code = (int) curl_getinfo($curl, CURLINFO_HTTP_CODE);
@@ -434,37 +546,6 @@ class Custom_update_github_provider implements Custom_update_provider_interface
         }
 
         return $this->manifestCache[$manifestAssetUrl] = $manifest;
-    }
-
-    private function findModulePackageFromReleaseList($releaseList, $currentModuleVersion)
-    {
-        if (!is_array($releaseList)) {
-            return [];
-        }
-
-        $candidates = [];
-
-        foreach ($releaseList as $release) {
-            if (!is_array($release)) {
-                continue;
-            }
-
-            $candidate = $this->findModulePackageFromReleaseAssets($release, $currentModuleVersion);
-
-            if (!empty($candidate)) {
-                $candidates[] = $candidate;
-            }
-        }
-
-        if (empty($candidates)) {
-            return [];
-        }
-
-        usort($candidates, function ($a, $b) {
-            return $a['to_version'] <=> $b['to_version'];
-        });
-
-        return $candidates[0];
     }
 
     private function findModulePackageFromReleaseAssets($release, $currentModuleVersion)

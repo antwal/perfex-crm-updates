@@ -128,6 +128,12 @@ class Custom_update_resolver
             }
         }
 
+        foreach ([$corePackage, $modulePackage] as $resolvedPackage) {
+            if (!empty($resolvedPackage['download_url'])) {
+                $this->provider->validateDownloadUrl($resolvedPackage['download_url']);
+            }
+        }
+
         $requiredModule = null;
         if ($scope === 'all' && !empty($coreManifest['core_packages']) && !empty($coreManifest['module_packages'])) {
             $requiredModule = self::normalizeVersion($coreManifest['module_latest_version'] ?? null);
@@ -280,9 +286,7 @@ class Custom_update_resolver
                 continue;
             }
 
-            if ($downloadUrl === '' && $assetName !== '') {
-                $downloadUrl = $this->provider->findAssetUrlByName($context, $assetName);
-            }
+            $downloadUrl = $this->provider->resolveManifestDownloadUrl($context, $assetName, $downloadUrl);
 
             if ($downloadUrl === '') {
                 continue;
@@ -345,9 +349,7 @@ class Custom_update_resolver
                 continue;
             }
 
-            if ($downloadUrl === '' && $assetName !== '') {
-                $downloadUrl = $this->provider->findAssetUrlByName($context, $assetName);
-            }
+            $downloadUrl = $this->provider->resolveManifestDownloadUrl($context, $assetName, $downloadUrl);
 
             if ($downloadUrl === '') {
                 continue;
@@ -592,6 +594,8 @@ class Custom_update_resolver
         }
 
         if ($packageUrl !== '') {
+            $this->provider->validateDownloadUrl($packageUrl);
+
             return [[
                 'download_url' => $packageUrl,
                 'name'         => basename(parse_url($packageUrl, PHP_URL_PATH)),

@@ -25,6 +25,16 @@ interface Custom_update_provider_interface
      */
     public function findAssetUrlByName(array $context, $assetName);
 
+    /**
+     * Resolve a manifest asset name or direct URL according to the provider's source policy.
+     */
+    public function resolveManifestDownloadUrl(array $context, $assetName, $downloadUrl);
+
+    /**
+     * Validate a package URL for this provider. Throws Exception when it violates the channel policy.
+     */
+    public function validateDownloadUrl($url);
+
     public function findCorePackageInLatest(array $context, $currentVersion, $latestVersion);
 
     public function findCorePackageInHistory(array $context, $currentVersion, $latestVersion);

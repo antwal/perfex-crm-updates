@@ -110,6 +110,24 @@ class Custom_update_http_provider implements Custom_update_provider_interface
         return $this->baseUrl . '/' . $assetName;
     }
 
+    public function resolveManifestDownloadUrl(array $context, $assetName, $downloadUrl)
+    {
+        $downloadUrl = trim((string) $downloadUrl);
+
+        if ($downloadUrl !== '') {
+            $this->validateDownloadUrl($downloadUrl);
+
+            return $downloadUrl;
+        }
+
+        $assetUrl = $this->findAssetUrlByName($context, $assetName);
+        if ($assetUrl !== '') {
+            $this->validateDownloadUrl($assetUrl);
+        }
+
+        return $assetUrl;
+    }
+
     public function findCorePackageInLatest(array $context, $currentVersion, $latestVersion)
     {
         return [];
@@ -170,7 +188,7 @@ class Custom_update_http_provider implements Custom_update_provider_interface
 
     public function download($url, $zipFile)
     {
-        $this->assertSameHost($url);
+        $this->validateDownloadUrl($url);
 
         $headers = ['Accept' => 'application/octet-stream', 'User-Agent' => $this->userAgent];
 
@@ -180,7 +198,13 @@ class Custom_update_http_provider implements Custom_update_provider_interface
 
         $client = new Client([
             'verify'          => true,
-            'allow_redirects' => ['max' => 5, 'protocols' => ['https']],
+            'allow_redirects' => [
+                'max'       => 5,
+                'protocols' => ['https'],
+                'on_redirect' => function ($request, $response, $uri) {
+                    $this->validateDownloadUrl((string) $uri);
+                },
+            ],
             'sink'            => $zipFile,
             'timeout'         => 300,
             'headers'         => $headers,
@@ -224,16 +248,19 @@ class Custom_update_http_provider implements Custom_update_provider_interface
         return $headers;
     }
 
-    private function assertSameHost($url)
+    public function validateDownloadUrl($url)
     {
         $target = parse_url((string) $url);
         $base   = parse_url($this->baseUrl);
 
         if (
             $target === false
+            || filter_var((string) $url, FILTER_VALIDATE_URL) === false
             || strtolower($target['scheme'] ?? '') !== 'https'
             || strtolower($target['host'] ?? '') !== strtolower($base['host'])
             || (int) ($target['port'] ?? 443) !== (int) ($base['port'] ?? 443)
+            || isset($target['user'])
+            || isset($target['pass'])
         ) {
             throw new Exception('Package download URL must be an https URL on the configured server.');
         }

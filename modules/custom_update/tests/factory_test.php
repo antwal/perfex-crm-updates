@@ -32,7 +32,15 @@ function throws(callable $fn)
 
 $ok = Custom_update_channel_factory::normalizeInput(['name' => ' Main ', 'type' => 'github', 'owner' => 'antwal', 'repo' => 'perfex-crm-updates', 'enabled' => '1']);
 check('normalize trims name', $ok['name'] === 'Main');
-check('normalize config', $ok['config'] === ['owner' => 'antwal', 'repo' => 'perfex-crm-updates']);
+check('normalize config', $ok['config'] === [
+    'owner' => 'antwal',
+    'repo'  => 'perfex-crm-updates',
+    'allowed_download_hosts' => [
+        'github.com',
+        'objects.githubusercontent.com',
+        'release-assets.githubusercontent.com',
+    ],
+]);
 check('normalize enabled', $ok['enabled'] === 1);
 
 $off = Custom_update_channel_factory::normalizeInput(['name' => 'X', 'owner' => 'a', 'repo' => 'b', 'enabled' => '0']);

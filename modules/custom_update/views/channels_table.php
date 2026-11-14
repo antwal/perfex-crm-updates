@@ -27,6 +27,9 @@ $total = count($custom_update_channels);
         <tbody>
         <?php foreach ($custom_update_channels as $index => $channel) {
             $config  = Custom_update_channel_factory::decodeConfig($channel['config']);
+            $allowedDownloadHosts = is_array($config['allowed_download_hosts'] ?? null)
+                ? array_diff($config['allowed_download_hosts'], Custom_update_github_provider::DEFAULT_DOWNLOAD_HOSTS)
+                : [];
             $enabled = (int) $channel['enabled'] === 1;
             $status  = $channel['last_status'];
             $result  = $channel['last_result'] ? json_decode($channel['last_result'], true) : null;
@@ -39,6 +42,7 @@ $total = count($custom_update_channels);
                 data-owner="<?= html_escape($config['owner'] ?? ''); ?>"
                 data-repo="<?= html_escape($config['repo'] ?? ''); ?>"
                 data-scope="<?= html_escape($config['scope'] ?? ''); ?>"
+                data-allowed-download-hosts="<?= html_escape(implode("\n", $allowedDownloadHosts)); ?>"
                 data-require-checksum="<?= !empty($config['require_checksum']) ? 1 : 0; ?>"
                 data-public-key="<?= html_escape($config['public_key'] ?? ''); ?>"
                 data-url="<?= html_escape($config['url'] ?? ''); ?>"

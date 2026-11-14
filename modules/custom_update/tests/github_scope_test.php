@@ -77,7 +77,7 @@ function makeProvider(array $releases, array $manifests, $scope = 'all', &$reque
         }
 
         return ['body' => json_encode($routes[$url]), 'status_code' => 200];
-    }, $scope);
+    }, $scope, ['github.test']);
 }
 
 function run(array $releases, array $manifests, $scope, $core, $module, &$requests = null)

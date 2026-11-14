@@ -49,6 +49,7 @@ class Custom_update extends AdminController
                 'public_key'       => $this->input->post('public_key', false),
                 'repo'          => $this->input->post('repo', false),
                 'scope'         => $this->input->post('scope', false),
+                'allowed_download_hosts' => $this->input->post('allowed_download_hosts', false),
                 'url'           => $this->input->post('url', false),
                 'purchase_code' => $this->input->post('purchase_code', false),
                 'enabled'       => $this->input->post('enabled', false),

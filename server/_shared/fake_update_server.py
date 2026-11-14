@@ -274,6 +274,18 @@ def build_github_scenarios(core_current, module_current):
              github_release("v%s" % dotted(core_to), {core_name: fake_core}, {
                 "core_latest_version": core_to,
                 "core_packages": [dict(core_entry(), from_version=core_from - 100)]})]),
+        "foreign-url": GitHubScenario(
+            "A manifest package URL on an unlisted host must be rejected.",
+            [github_release("v%s" % dotted(core_to), {}, {
+                "core_latest_version": core_to,
+                "core_packages": [{"from_version": core_from, "to_version": core_to,
+                                   "url": "https://evil.example.org/" + core_name}]})]),
+        "http-url": GitHubScenario(
+            "A manifest package URL using plain HTTP must be rejected.",
+            [github_release("v%s" % dotted(core_to), {}, {
+                "core_latest_version": core_to,
+                "core_packages": [{"from_version": core_from, "to_version": core_to,
+                                   "url": "http://127.0.0.1/" + core_name}]})]),
         "rate-limited": GitHubScenario(
             "Every API call answers HTTP 403 (rate limit exceeded).", api_status=403,
             api_message="API rate limit exceeded"),
@@ -374,7 +386,10 @@ class FakeServer:
                 return self._send(404, b"Package not found", "text/plain")
 
             def _release_json(self, scenario_name, release):
-                base = "%s/download/%s/%s/" % (outer.public_base, scenario_name, release["tag"])
+                download_base = outer.public_base
+                if not outer.real_packages:
+                    download_base = download_base.replace("http://", "https://", 1)
+                base = "%s/download/%s/%s/" % (download_base, scenario_name, release["tag"])
                 return {
                     "tag_name": release["tag"], "name": "Release " + release["tag"], "draft": False, "prerelease": False,
                     "html_url": "%s/releases/%s" % (outer.public_base, release["tag"]),
