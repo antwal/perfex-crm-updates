@@ -92,3 +92,5 @@ $lang['custom_update_msg_move_failed'] = 'Não foi possível mover o ficheiro ZI
 $lang['custom_update_msg_package_extracted'] = 'Pacote de atualização personalizado de %1$s "%2$s" extraído com sucesso.';
 $lang['custom_update_target_core'] = 'core';
 $lang['custom_update_target_module'] = 'módulo';
+$lang['custom_update_channel_allowed_download_hosts'] = 'Hosts adicionais para transferência de pacotes';
+$lang['custom_update_channel_allowed_download_hosts_help'] = 'Introduza os nomes exatos dos hosts, um por linha ou separados por vírgulas. Os hosts das versões do GitHub são sempre permitidos. Para portas não predefinidas, indique host:port. Não são suportados caracteres curinga.';

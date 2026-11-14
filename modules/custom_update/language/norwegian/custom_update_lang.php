@@ -92,3 +92,5 @@ $lang['custom_update_msg_move_failed'] = 'Kunne ikke flytte den opplastede ZIP-f
 $lang['custom_update_msg_package_extracted'] = 'Egendefinert %1$s-oppdateringspakke "%2$s" ble pakket ut.';
 $lang['custom_update_target_core'] = 'core';
 $lang['custom_update_target_module'] = 'modul';
+$lang['custom_update_channel_allowed_download_hosts'] = 'Ekstra verter for nedlasting av pakker';
+$lang['custom_update_channel_allowed_download_hosts_help'] = 'Angi nøyaktige vertsnavn, ett per linje eller atskilt med komma. Vertsnavnene for GitHub-utgivelser er alltid tillatt. For porter som ikke er standard, oppgi formatet host:port. Jokertegn støttes ikke.';

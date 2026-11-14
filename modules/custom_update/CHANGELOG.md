@@ -2,6 +2,15 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.8.5] - 2026-11-14
+
+### Changed
+- Add translations for the additional package download host settings to every shipped language.
+
+### Added
+- Add a regression test that checks language-key parity against English.
+- Add migration file `085` to match module version `0.8.5`.
+
 ## [0.8.4] - 2026-11-14
 
 ### Security

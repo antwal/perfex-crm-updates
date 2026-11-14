@@ -92,3 +92,5 @@ $lang['custom_update_msg_move_failed'] = 'Không thể di chuyển tệp ZIP đ�
 $lang['custom_update_msg_package_extracted'] = 'Đã giải nén thành công gói cập nhật tùy chỉnh %1$s "%2$s".';
 $lang['custom_update_target_core'] = 'lõi';
 $lang['custom_update_target_module'] = 'mô-đun';
+$lang['custom_update_channel_allowed_download_hosts'] = 'Máy chủ bổ sung để tải gói';
+$lang['custom_update_channel_allowed_download_hosts_help'] = 'Nhập chính xác tên máy chủ, mỗi tên trên một dòng hoặc phân tách bằng dấu phẩy. Máy chủ phát hành của GitHub luôn được cho phép. Với cổng không mặc định, hãy ghi host:port. Không hỗ trợ ký tự đại diện.';

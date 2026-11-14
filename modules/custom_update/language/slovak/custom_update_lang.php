@@ -92,3 +92,5 @@ $lang['custom_update_msg_move_failed'] = 'Nahraný súbor ZIP sa nepodarilo pres
 $lang['custom_update_msg_package_extracted'] = 'Vlastný aktualizačný balík (%1$s) "%2$s" bol úspešne rozbalený.';
 $lang['custom_update_target_core'] = 'jadra';
 $lang['custom_update_target_module'] = 'modulu';
+$lang['custom_update_channel_allowed_download_hosts'] = 'Ďalší hostitelia na sťahovanie balíkov';
+$lang['custom_update_channel_allowed_download_hosts_help'] = 'Zadajte presné názvy hostiteľov, jeden na riadok alebo oddelené čiarkami. Hostitelia vydaní GitHubu sú vždy povolení. Pri neštandardných portoch uveďte formát host:port. Zástupné znaky nie sú podporované.';

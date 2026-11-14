@@ -92,3 +92,5 @@ $lang['custom_update_msg_move_failed'] = 'Не вдалося перемісти
 $lang['custom_update_msg_package_extracted'] = 'Користувацький пакет оновлення (%1$s) «%2$s» успішно розпаковано.';
 $lang['custom_update_target_core'] = 'ядра';
 $lang['custom_update_target_module'] = 'модуля';
+$lang['custom_update_channel_allowed_download_hosts'] = 'Додаткові хости для завантаження пакетів';
+$lang['custom_update_channel_allowed_download_hosts_help'] = 'Вкажіть точні імена хостів — по одному в рядку або через кому. Хости релізів GitHub завжди дозволені. Для нестандартних портів зазначайте host:port. Шаблони з підстановними символами не підтримуються.';

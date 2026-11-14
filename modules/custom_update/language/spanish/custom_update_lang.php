@@ -92,3 +92,5 @@ $lang['custom_update_msg_move_failed'] = 'No se pudo mover el archivo ZIP subido
 $lang['custom_update_msg_package_extracted'] = 'Paquete de actualización personalizado de %1$s «%2$s» extraído correctamente.';
 $lang['custom_update_target_core'] = 'core';
 $lang['custom_update_target_module'] = 'módulo';
+$lang['custom_update_channel_allowed_download_hosts'] = 'Hosts adicionales para la descarga de paquetes';
+$lang['custom_update_channel_allowed_download_hosts_help'] = 'Introduce los nombres exactos de los hosts, uno por línea o separados por comas. Los hosts de las publicaciones de GitHub siempre están permitidos. Para puertos no predeterminados, incluye host:port. No se admiten comodines.';

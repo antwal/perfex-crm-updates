@@ -92,3 +92,5 @@ $lang['custom_update_msg_move_failed'] = 'Αποτυχία μετακίνηση�
 $lang['custom_update_msg_package_extracted'] = 'Το προσαρμοσμένο πακέτο ενημέρωσης %1$s «%2$s» αποσυμπιέστηκε με επιτυχία.';
 $lang['custom_update_target_core'] = 'core';
 $lang['custom_update_target_module'] = 'module';
+$lang['custom_update_channel_allowed_download_hosts'] = 'Πρόσθετοι host για λήψη πακέτων';
+$lang['custom_update_channel_allowed_download_hosts_help'] = 'Εισαγάγετε τα ακριβή ονόματα host, ένα ανά γραμμή ή διαχωρισμένα με κόμμα. Οι host των κυκλοφοριών GitHub επιτρέπονται πάντα. Για μη προεπιλεγμένες θύρες, συμπεριλάβετε host:port. Δεν υποστηρίζονται χαρακτήρες wildcard.';

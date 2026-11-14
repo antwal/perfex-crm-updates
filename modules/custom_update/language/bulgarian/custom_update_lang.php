@@ -92,3 +92,5 @@ $lang['custom_update_msg_move_failed'] = 'Неуспешно премества�
 $lang['custom_update_msg_package_extracted'] = 'Персонализираният пакет за актуализация (%1$s) „%2$s“ е извлечен успешно.';
 $lang['custom_update_target_core'] = 'ядро';
 $lang['custom_update_target_module'] = 'модул';
+$lang['custom_update_channel_allowed_download_hosts'] = 'Допълнителни хостове за изтегляне на пакети';
+$lang['custom_update_channel_allowed_download_hosts_help'] = 'Въведете точните имена на хостове, по едно на ред или разделени със запетая. Хостовете за изданията в GitHub винаги са разрешени. За нестандартни портове добавете host:port. Заместващи символи не се поддържат.';

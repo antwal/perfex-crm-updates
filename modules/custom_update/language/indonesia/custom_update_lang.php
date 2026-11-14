@@ -92,3 +92,5 @@ $lang['custom_update_msg_move_failed'] = 'Gagal memindahkan file ZIP yang diungg
 $lang['custom_update_msg_package_extracted'] = 'Paket pembaruan kustom %1$s "%2$s" berhasil diekstrak.';
 $lang['custom_update_target_core'] = 'core';
 $lang['custom_update_target_module'] = 'modul';
+$lang['custom_update_channel_allowed_download_hosts'] = 'Host tambahan untuk unduhan paket';
+$lang['custom_update_channel_allowed_download_hosts_help'] = 'Masukkan nama host yang tepat, satu per baris atau dipisahkan dengan koma. Host rilis GitHub selalu diizinkan. Untuk port non-default, sertakan host:port. Wildcard tidak didukung.';

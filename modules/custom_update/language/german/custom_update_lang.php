@@ -92,3 +92,5 @@ $lang['custom_update_msg_move_failed'] = 'Die hochgeladene ZIP-Datei konnte nich
 $lang['custom_update_msg_package_extracted'] = 'Benutzerdefiniertes %1$s-Update-Paket „%2$s“ erfolgreich extrahiert.';
 $lang['custom_update_target_core'] = 'Core';
 $lang['custom_update_target_module'] = 'Modul';
+$lang['custom_update_channel_allowed_download_hosts'] = 'Zusätzliche Hosts für Paketdownloads';
+$lang['custom_update_channel_allowed_download_hosts_help'] = 'Geben Sie exakte Hostnamen ein, einen pro Zeile oder durch Kommas getrennt. GitHub-Release-Hosts sind immer zugelassen. Geben Sie bei nicht standardmäßigen Ports host:port an. Platzhalter werden nicht unterstützt.';

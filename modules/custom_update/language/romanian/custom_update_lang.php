@@ -92,3 +92,5 @@ $lang['custom_update_msg_move_failed'] = 'Nu s-a putut muta fișierul ZIP încă
 $lang['custom_update_msg_package_extracted'] = 'Pachetul de actualizare personalizat %1$s „%2$s” a fost extras cu succes.';
 $lang['custom_update_target_core'] = 'core';
 $lang['custom_update_target_module'] = 'modul';
+$lang['custom_update_channel_allowed_download_hosts'] = 'Gazde suplimentare pentru descărcarea pachetelor';
+$lang['custom_update_channel_allowed_download_hosts_help'] = 'Introduceți numele exacte ale gazdelor, câte unul pe linie sau separate prin virgulă. Gazdele versiunilor GitHub sunt întotdeauna permise. Pentru porturi non-standard, includeți host:port. Caracterele wildcard nu sunt acceptate.';

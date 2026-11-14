@@ -92,3 +92,5 @@ $lang['custom_update_msg_move_failed'] = 'Ladatun ZIP-tiedoston siirto epäonnis
 $lang['custom_update_msg_package_extracted'] = 'Mukautettu %1$s-päivityspaketti "%2$s" purettiin onnistuneesti.';
 $lang['custom_update_target_core'] = 'core';
 $lang['custom_update_target_module'] = 'moduuli';
+$lang['custom_update_channel_allowed_download_hosts'] = 'Pakettien lataamisen lisäpalvelimet';
+$lang['custom_update_channel_allowed_download_hosts_help'] = 'Anna palvelimien tarkat nimet, yksi riville tai pilkuilla eroteltuina. GitHub-julkaisujen palvelimet ovat aina sallittuja. Muille kuin oletusporteille ilmoita muodossa host:port. Jokerimerkkejä ei tueta.';

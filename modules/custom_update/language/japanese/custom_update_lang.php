@@ -92,3 +92,5 @@ $lang['custom_update_msg_move_failed'] = 'アップロードされた ZIP ファ
 $lang['custom_update_msg_package_extracted'] = 'カスタム%1$s更新パッケージ「%2$s」を展開しました。';
 $lang['custom_update_target_core'] = 'コア';
 $lang['custom_update_target_module'] = 'モジュール';
+$lang['custom_update_channel_allowed_download_hosts'] = 'パッケージダウンロード用の追加ホスト';
+$lang['custom_update_channel_allowed_download_hosts_help'] = '正確なホスト名を1行に1つずつ入力するか、カンマで区切って入力してください。GitHubリリースのホストは常に許可されます。標準以外のポートを使う場合は、host:portを指定してください。ワイルドカードは使用できません。';

@@ -92,3 +92,5 @@ $lang['custom_update_msg_move_failed'] = 'Yüklenen ZIP dosyası taşınamadı.'
 $lang['custom_update_msg_package_extracted'] = 'Özel %1$s güncelleme paketi "%2$s" başarıyla çıkarıldı.';
 $lang['custom_update_target_core'] = 'çekirdek';
 $lang['custom_update_target_module'] = 'modül';
+$lang['custom_update_channel_allowed_download_hosts'] = 'Paket indirme için ek ana bilgisayarlar';
+$lang['custom_update_channel_allowed_download_hosts_help'] = 'Tam ana bilgisayar adlarını her satıra bir tane gelecek şekilde girin veya adları virgülle ayırın. GitHub sürüm dosyalarının sunucularına her zaman izin verilir. Varsayılan olmayan bağlantı noktaları için host:port biçimini kullanın. Joker karakterler desteklenmez.';

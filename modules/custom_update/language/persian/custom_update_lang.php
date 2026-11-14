@@ -92,3 +92,5 @@ $lang['custom_update_msg_move_failed'] = 'انتقال فایل ZIP بارگذا
 $lang['custom_update_msg_package_extracted'] = 'بسته به‌روزرسانی سفارشی %1$s «%2$s» با موفقیت استخراج شد.';
 $lang['custom_update_target_core'] = 'هسته';
 $lang['custom_update_target_module'] = 'ماژول';
+$lang['custom_update_channel_allowed_download_hosts'] = 'میزبان‌های اضافی برای دانلود بسته‌ها';
+$lang['custom_update_channel_allowed_download_hosts_help'] = 'نام دقیق میزبان‌ها را هر کدام در یک خط یا با کاما جدا کنید. میزبان‌های انتشار GitHub همیشه مجاز هستند. برای درگاه‌های غیراستاندارد، host:port را وارد کنید. استفاده از wildcard پشتیبانی نمی‌شود.';

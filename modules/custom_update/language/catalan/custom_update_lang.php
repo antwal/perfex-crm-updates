@@ -92,3 +92,5 @@ $lang['custom_update_msg_move_failed'] = 'No s\'ha pogut moure el fitxer ZIP puj
 $lang['custom_update_msg_package_extracted'] = 'Paquet d\'actualització personalitzat de %1$s "%2$s" extret correctament.';
 $lang['custom_update_target_core'] = 'core';
 $lang['custom_update_target_module'] = 'mòdul';
+$lang['custom_update_channel_allowed_download_hosts'] = 'Hosts addicionals per a la baixada de paquets';
+$lang['custom_update_channel_allowed_download_hosts_help'] = 'Introduïu els noms exactes dels hosts, un per línia o separats per comes. Els hosts de les versions de GitHub sempre estan permesos. Per als ports no predeterminats, incloeu host:port. No s’admeten comodins.';

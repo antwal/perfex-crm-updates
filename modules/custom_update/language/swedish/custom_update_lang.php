@@ -92,3 +92,5 @@ $lang['custom_update_msg_move_failed'] = 'Det gick inte att flytta den uppladdad
 $lang['custom_update_msg_package_extracted'] = 'Anpassat %1$s-uppdateringspaket "%2$s" har extraherats.';
 $lang['custom_update_target_core'] = 'core';
 $lang['custom_update_target_module'] = 'modul';
+$lang['custom_update_channel_allowed_download_hosts'] = 'Ytterligare värdar för paketnedladdning';
+$lang['custom_update_channel_allowed_download_hosts_help'] = 'Ange exakta värdnamn, ett per rad eller separerade med kommatecken. Värdnamnen för GitHub-releaser är alltid tillåtna. För portar som inte är standard anger du formatet host:port. Jokertecken stöds inte.';

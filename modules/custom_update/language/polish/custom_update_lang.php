@@ -92,3 +92,5 @@ $lang['custom_update_msg_move_failed'] = 'Nie udało się przenieść przesłane
 $lang['custom_update_msg_package_extracted'] = 'Niestandardowy pakiet aktualizacji (%1$s) "%2$s" został pomyślnie wypakowany.';
 $lang['custom_update_target_core'] = 'rdzenia';
 $lang['custom_update_target_module'] = 'modułu';
+$lang['custom_update_channel_allowed_download_hosts'] = 'Dodatkowe hosty pobierania pakietów';
+$lang['custom_update_channel_allowed_download_hosts_help'] = 'Wprowadź dokładne nazwy hostów, po jednej w wierszu lub oddzielone przecinkami. Hosty wydań GitHub są zawsze dozwolone. Dla niestandardowych portów podaj host:port. Symbole wieloznaczne nie są obsługiwane.';

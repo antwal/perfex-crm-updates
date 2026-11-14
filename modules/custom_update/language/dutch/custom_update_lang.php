@@ -92,3 +92,5 @@ $lang['custom_update_msg_move_failed'] = 'Het geüploade ZIP-bestand kon niet wo
 $lang['custom_update_msg_package_extracted'] = 'Aangepast %1$s-updatepakket "%2$s" succesvol uitgepakt.';
 $lang['custom_update_target_core'] = 'core';
 $lang['custom_update_target_module'] = 'module';
+$lang['custom_update_channel_allowed_download_hosts'] = 'Extra hosts voor het downloaden van pakketten';
+$lang['custom_update_channel_allowed_download_hosts_help'] = 'Voer exacte hostnamen in, één per regel of gescheiden door komma’s. Hosts voor GitHub-releases zijn altijd toegestaan. Vermeld bij niet-standaardpoorten host:port. Wildcards worden niet ondersteund.';

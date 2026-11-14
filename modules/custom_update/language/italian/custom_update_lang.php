@@ -92,3 +92,5 @@ $lang['custom_update_msg_move_failed'] = 'Impossibile spostare il file ZIP caric
 $lang['custom_update_msg_package_extracted'] = 'Pacchetto di aggiornamento custom %1$s "%2$s" estratto con successo.';
 $lang['custom_update_target_core'] = 'core';
 $lang['custom_update_target_module'] = 'modulo';
+$lang['custom_update_channel_allowed_download_hosts'] = 'Host aggiuntivi per il download dei pacchetti';
+$lang['custom_update_channel_allowed_download_hosts_help'] = 'Inserisci i nomi host esatti, uno per riga o separati da virgole. Gli host delle release GitHub sono sempre consentiti. Per le porte non predefinite, specifica host:port. I caratteri jolly non sono supportati.';

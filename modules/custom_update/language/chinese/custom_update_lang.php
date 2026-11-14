@@ -92,3 +92,5 @@ $lang['custom_update_msg_move_failed'] = '移动已上传的 ZIP 文件失败。
 $lang['custom_update_msg_package_extracted'] = '自定义%1$s更新包“%2$s”已成功解压。';
 $lang['custom_update_target_core'] = '核心';
 $lang['custom_update_target_module'] = '模块';
+$lang['custom_update_channel_allowed_download_hosts'] = '额外的软件包下载主机';
+$lang['custom_update_channel_allowed_download_hosts_help'] = '请按行输入精确的主机名，或以逗号分隔。GitHub 发布资源的主机始终允许。对于非默认端口，请填写 host:port。不支持通配符。';
