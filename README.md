@@ -76,7 +76,7 @@ The repository includes a module at `modules/custom_update` that extends `admin/
 - PHP with the `curl` and `zip` extensions enabled.
 - The PHP `sodium` extension is optional; it is needed only when verifying Ed25519 package signatures.
 - The web server user must be able to write to the Perfex installation files; the module checks write permissions before applying an update.
-- Use a Perfex staff account with permission to edit Settings to manage and apply updates.
+- Only Perfex administrators can access the module and manage or apply updates.
 
 ### Install the module
 
