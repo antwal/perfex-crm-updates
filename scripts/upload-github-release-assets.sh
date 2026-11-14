@@ -98,7 +98,8 @@ if ! gh release view "${TAG}" --repo "${REPO}" >/dev/null 2>&1; then
   gh release create "${TAG}" \
     --repo "${REPO}" \
     --title "Perfex CRM ${TAG}" \
-    --notes "Automated release assets upload."
+    --notes "Automated release assets upload." \
+    --latest
 fi
 
 gh release upload "${TAG}" \

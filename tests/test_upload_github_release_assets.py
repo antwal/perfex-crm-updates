@@ -28,7 +28,11 @@ class UploadTests(unittest.TestCase):
             bin_dir = root / "bin"
             bin_dir.mkdir()
             gh = bin_dir / "gh"
-            gh.write_text('#!/bin/sh\nprintf "%s\\n" "$*" >> "$CALLS"\n')
+            gh.write_text(
+                '#!/bin/sh\n'
+                'printf "%s\\n" "$*" >> "$CALLS"\n'
+                'if [ "$1" = "release" ] && [ "$2" = "view" ]; then exit 1; fi\n'
+            )
             gh.chmod(0o755)
             calls = root / "calls"
             env = dict(os.environ, PATH=str(bin_dir) + os.pathsep + os.environ["PATH"], CALLS=str(calls))
@@ -39,6 +43,7 @@ class UploadTests(unittest.TestCase):
             self.assertIn("custom_update-0.6.8-update.zip", upload)
             self.assertIn("custom_update-0.6.8.zip", upload)
             self.assertNotIn("core.zip", upload)
+            self.assertRegex(upload, r"release create v1 .* --latest")
             calls.unlink()
             manifest.write_text("{bad")
             result = subprocess.run([script, "o/r", "v1"], env=env, capture_output=True, text=True)
