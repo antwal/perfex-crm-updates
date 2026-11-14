@@ -48,7 +48,7 @@ Choose one mode:
 | ngrok, random URL (default) | `./server/public-access.sh` | ngrok (trusted) | Recommended. The URL changes at every start. |
 | ngrok, fixed domain | `--ngrok-domain my-domain.ngrok-free.dev` | ngrok (trusted) | The domain must belong to your ngrok account. |
 | Existing external tunnel | `--public-url https://your-tunnel.example` | tunnel (trusted) | Only the server starts; point the tunnel at the local port. |
-| Local HTTPS, own certificate | `--no-ngrok --tls-cert cert.pem --tls-key key.pem` | yours | For example created with [mkcert](https://github.com/FiloSottile/mkcert); PHP must trust its CA (`curl.cainfo` / `openssl.cafile`). |
+| Local HTTPS, own certificate | `--no-ngrok --tls-cert cert.pem --tls-key key.pem` | yours | For example created with [mkcert](https://github.com/FiloSottile/mkcert); the CRM's PHP/cURL runtime must trust its CA. Preserve system roots when configuring a CA bundle. |
 | Local HTTPS, self-signed | `--no-ngrok --generate-cert` | self-signed | See the limits below. |
 | Local HTTP | `--no-ngrok` | none | Inspection with `curl` only. The module rejects `http://` channel URLs. |
 

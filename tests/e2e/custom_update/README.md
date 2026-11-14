@@ -39,18 +39,66 @@ remain **Not executed**.
 
 Run one server phase at a time; the UI has a 25-channel limit.
 
+### Optional local HTTPS from a Docker CRM
+
+The current Python/PHP GitHub-emulation test injects an HTTP callback and does
+not exercise real TLS transport. The proposed real-cURL test would run on the
+host, where `127.0.0.1` is appropriate. For this UI test, the PHP request
+originates inside the CRM container: `127.0.0.1` points to the container, not
+the host running the fake server.
+
+Use the default trusted HTTPS tunnel unless local HTTPS is specifically needed.
+For local HTTPS, first confirm a host name/address reachable from the CRM
+container. On Docker Desktop, try `host.docker.internal`; if it is unavailable,
+use a reachable host LAN or Docker-network address. Bind the server to the
+required host interface and use the same reachable host in `--public-url`,
+`CUSTOM_UPDATE_GITHUB_API_BASE`, and the certificate SAN. Add the exact asset
+host, including its port, to **Additional package download hosts**. The CRM
+container must trust the certificate's issuing CA.
+
+For example, only after confirming that `host.docker.internal` resolves and is
+reachable from the CRM container:
+
+```bash
+./server/github-release.sh --no-ngrok --host 0.0.0.0 --port 8082 \
+  --public-url https://host.docker.internal:8082 \
+  --tls-cert cert.pem --tls-key key.pem
+```
+
+The certificate must include `DNS:host.docker.internal` in its SAN. Binding to
+`0.0.0.0` exposes the server on all host interfaces; use a narrower interface
+when possible, restrict access with the host firewall, and stop the server
+after testing.
+
+Direct local HTTPS may require user-managed environment changes: add
+`define('CUSTOM_UPDATE_GITHUB_API_BASE', 'https://<reachable-host>:8082');` to
+`application/config/app-config.php` and configure the CRM container's PHP/cURL
+runtime to trust the issuing CA. Do not replace the existing system CA bundle
+with only the development CA or trust only the server's leaf certificate.
+phpinfo for the designated CRM reports PHP 8.4.14, cURL 8.14.1 and OpenSSL
+3.5.1, with `curl.cainfo` and `openssl.cafile` unset. If PHP's CA configuration
+is changed, preserve the existing system roots, restart the relevant PHP/web
+server process, and verify the effective setting. If `openssl.cafile` is set,
+account for its precedence over `curl.cainfo` in the PHP cURL configuration.
+
+Do not edit `app-config.php`, PHP configuration, the container, or firewall
+settings yourself. Provide the required values to the user and wait for them to
+make and confirm any changes before proceeding. The tunnel route avoids the
+PHP CA configuration change and remains recommended.
+
 1. **GitHub Releases emulation:** start `./server/github-release.sh` with the
    versions found on the test CRM, using its default ngrok tunnel or another
-   CRM-reachable trusted HTTPS tunnel. Do not use `--no-ngrok` for a module check;
-   local HTTP is only suitable for inspecting the emulator with `curl`. Provide
+   CRM-reachable trusted HTTPS tunnel. Local HTTPS is permitted only with the
+   network reachability, certificate SAN, and PHP trust requirements above;
+   never use local HTTP for a module check. Provide
    the HTTPS base URL printed by the launcher and wait while the user adds
    `define('CUSTOM_UPDATE_GITHUB_API_BASE', '<https-base-url>');` to
    `application/config/app-config.php`. Do not proceed until they confirm. Then
    delete the existing channels and add the GitHub fake channels. For each channel
-   that resolves a package, add the exact hostname from the tunnel's package URL
+   that resolves a package, add the exact hostname from the server's package URL
    to **Additional package download hosts** (no scheme or path; include an
    explicit port if the URL contains one) before checking.
-   For `additional-download-host`, keep the tunnel host configured and check
+   For `additional-download-host`, keep the server's asset host configured and check
    without `downloads.example.com`; the external URL should be rejected. Add
    exactly `downloads.example.com` to that channel and repeat **Check all
    channels**; the module update should then be offered. This is a check-only

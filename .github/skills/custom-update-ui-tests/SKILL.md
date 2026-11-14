@@ -49,27 +49,31 @@ download/install status.
 ### GitHub emulation configuration
 
 1. Start `./server/github-release.sh` using the installed core and module versions.
-   Use its default ngrok tunnel or another CRM-reachable trusted HTTPS tunnel; do
-   not use `--no-ngrok` for a module check. Local HTTP is only suitable for
-   inspecting the emulator with `curl`.
+   Prefer its default ngrok tunnel or another CRM-reachable trusted HTTPS tunnel.
+   Local HTTPS is also allowed only when the CRM can reach the server, the
+   certificate SAN matches the URL host, and the CRM's PHP/cURL runtime trusts
+   its issuing CA. For a CRM in Docker, `127.0.0.1` refers to the container;
+   use a reachable host name/address such as `host.docker.internal` when
+   available, bind the server to the required interface, and allowlist the exact
+   asset host and port. Never use local HTTP for a module check.
 2. Report the exact HTTPS `CUSTOM_UPDATE_GITHUB_API_BASE` definition needed in
    `application/config/app-config.php`, using the public base URL printed by the
    launcher.
 3. Stop and wait for the user to confirm they added the setting. Do not change
    channels or run checks before that confirmation.
 4. Run only the GitHub Releases emulation phase. For each channel that resolves a
-   package, add the exact host from the tunnel's package URL to **Additional
+   package, add the exact host from the server's package URL to **Additional
    package download hosts**. Enter a hostname (no scheme or path) and include an
    explicit port if the package URL contains one. This is required because the
-   emulator's package assets use the tunnel host, which is not in the module's
+   emulator's package assets use its public host, which is not in the module's
    default GitHub-host allowlist.
-5. For `additional-download-host`, keep the tunnel host configured, check once
-   without `downloads.example.com` and expect the external package URL to be
-   rejected. Add exactly `downloads.example.com` to that channel and repeat
-   **Check all channels**; the module update should then be offered. This checks
-   URL resolution only; never request the package itself.
+5. For `additional-download-host`, keep the server's asset host configured,
+   check once without `downloads.example.com` and expect the external package
+   URL to be rejected. Add exactly `downloads.example.com` to that channel and
+   repeat **Check all channels**; the module update should then be offered. This
+   checks URL resolution only; never request the package itself.
 6. Afterward stop the server and ask the user to remove the setting. Stop and wait
-   for confirmation before proceeding to either HTTP fake server.
+   for confirmation before proceeding to another fake-server phase.
 
 ### Server phases
 
@@ -78,6 +82,17 @@ Before the first phase, the user has authorized replacing all existing channels;
 delete them through the UI without making a backup. Add only channels for the
 current server, run checks, record evidence, then delete those fake channels before
 the next phase. The module permits at most 25 channels.
+
+If local HTTPS requires changing PHP's CA configuration, installing a CA in the
+CRM container, or changing host firewall/network settings, explain the exact
+change and wait for the user to make and confirm it. Never edit `app-config.php`,
+PHP/container configuration, or firewall settings yourself. Preserve the
+existing system CA roots; do not trust only a server leaf certificate or
+replace the system bundle with a development-only CA. The designated CRM
+currently reports PHP 8.4.14, cURL 8.14.1 and OpenSSL 3.5.1, with
+`curl.cainfo` and `openssl.cafile` unset. If a CA file is configured, verify
+the effective setting after restarting the relevant PHP/web-server process;
+account for `openssl.cafile` precedence when it is set.
 
 The public-access and purchase-code channel types require HTTPS trusted by the
 CRM's PHP runtime. Use ngrok, a trusted external tunnel, or a trusted TLS
