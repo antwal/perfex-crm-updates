@@ -2,6 +2,12 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.8.6] - 2026-11-14
+
+### Added
+- Allow the integrity regression test to verify signed package artifacts from a specified directory.
+- Add migration file `086` to match module version `0.8.6`.
+
 ## [0.8.5] - 2026-11-14
 
 ### Changed

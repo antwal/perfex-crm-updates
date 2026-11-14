@@ -19,6 +19,22 @@ them up. The installation is treated as disposable test data.
 - Do not change production code, use real purchase codes, or invoke installation
   endpoints.
 
+## Separate local signing test
+
+The signed-package regression test is a command-line test, separate from this UI
+procedure. When explicitly requested, run:
+
+```bash
+./scripts/test-custom-update-signing.sh --signs-dir ./dist/signs
+```
+
+It tests `CUSTOM_UPDATE_SIGNING_KEY_FILE` and package checksum/signature
+verification in a temporary build workspace. It does not start a server, access
+the CRM, download or apply an update. The reusable test keys, signed ZIP, and
+manifest are stored in the Git-ignored `dist/signs/` directory. Report this result
+separately from UI scenarios; the UI test's package downloads and installations
+remain **Not executed**.
+
 ## Test phases and confirmation gates
 
 Run one server phase at a time; the UI has a 25-channel limit.

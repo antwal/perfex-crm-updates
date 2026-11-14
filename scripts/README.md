@@ -7,12 +7,15 @@ entry points; they validate inputs and call the implementation files in `lib/`.
 |---|---|
 | `build-perfex-update-package.sh` | Build a core update ZIP from a versioned Perfex snapshot and a complete core patch. |
 | `build-custom-update-module-package.sh` | Build the install and remote-update ZIPs for `custom_update`, then update the module manifest entry. |
+| `test-custom-update-signing.sh` | Build and verify a signed module update ZIP in an isolated test workspace. |
 | `upload-github-release-assets.sh` | Upload the manifest and its referenced release assets to a GitHub Release. |
 | `custom-update-sign.php` | Generate an Ed25519 key pair or sign a module update ZIP checksum. |
 
 Use `--help` on each shell script for command options. Detailed release steps
 and package contracts are in [../docs/publishing.md](../docs/publishing.md);
 signature setup is in [../docs/integrity.md](../docs/integrity.md).
+The local signing regression test writes its reusable test key pair and signed
+artifacts to the ignored `dist/signs/` directory by default.
 
 ## Implementation files
 

@@ -1,12 +1,23 @@
 <?php
 
 /**
- * Unit tests for Custom_update_integrity and manifest integrity fields. Usage: php tests/integrity_test.php
+ * Unit tests for Custom_update_integrity and manifest integrity fields.
+ * Usage: php tests/integrity_test.php [--signs-dir <path>]
  */
 
 define('BASEPATH', __DIR__);
 
 require_once dirname(__DIR__) . '/libraries/custom_update/bootstrap.php';
+
+$signsDir = null;
+if ($argc > 1) {
+    if ($argc !== 3 || $argv[1] !== '--signs-dir' || $argv[2] === '') {
+        fwrite(STDERR, "Usage: php tests/integrity_test.php [--signs-dir <path>]\n");
+        exit(2);
+    }
+
+    $signsDir = $argv[2];
+}
 
 $failures = 0;
 
@@ -61,6 +72,43 @@ check('options: bad key', throwsMessage(fn () => Custom_update_integrity::normal
 
 $ch = Custom_update_channel_factory::normalizeInput(['name' => 'S', 'type' => 'http', 'url' => 'https://u.example.com', 'public_key' => $pub]);
 check('factory stores integrity options', ($ch['config']['public_key'] ?? '') === $pub && $ch['config']['require_checksum'] === 1);
+
+if ($signsDir !== null) {
+    $manifestPath = rtrim($signsDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'update-manifest.json';
+    $publicKeyPath = rtrim($signsDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'custom_update-test.pub';
+    $manifest = is_file($manifestPath) ? json_decode((string) @file_get_contents($manifestPath), true) : null;
+    $entries = is_array($manifest) && is_array($manifest['module_packages'] ?? null)
+        ? $manifest['module_packages']
+        : [];
+    $signedPackage = null;
+
+    foreach ($entries as $entry) {
+        if (is_array($entry) && ($entry['module'] ?? '') === 'custom_update') {
+            $signedPackage = $entry;
+            break;
+        }
+    }
+
+    $assetName = is_array($signedPackage) ? (string) ($signedPackage['asset_name'] ?? '') : '';
+    $signedZip = rtrim($signsDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . basename($assetName);
+    $testPublicKey = is_file($publicKeyPath) ? trim((string) @file_get_contents($publicKeyPath)) : '';
+    $artifactVerified = false;
+
+    if ($assetName !== '' && $assetName !== '.' && $assetName !== '..'
+        && basename($assetName) === $assetName && is_file($signedZip) && $testPublicKey !== '') {
+        try {
+            $artifactVerified = Custom_update_integrity::verify(
+                $signedZip,
+                $signedPackage,
+                ['public_key' => $testPublicKey]
+            ) === 'signature';
+        } catch (Exception $e) {
+            fwrite(STDERR, 'Signed fixture verification failed: ' . $e->getMessage() . PHP_EOL);
+        }
+    }
+
+    check('signed artifact verified from --signs-dir', $artifactVerified);
+}
 
 $manifest = ['latest_version' => 343, 'packages' => [['from_version' => 342, 'to_version' => 343, 'url' => 'https://u.example.com/c.zip', 'sha256' => $sha, 'signature' => $sig]],
     'module_latest_version' => '0.6.0', 'module_packages' => [['from_version' => '0.5.0', 'to_version' => '0.6.0', 'url' => 'https://u.example.com/m.zip', 'sha256' => $sha]]];

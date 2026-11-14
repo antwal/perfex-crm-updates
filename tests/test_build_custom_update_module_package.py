@@ -39,7 +39,7 @@ class ModulePackageTests(unittest.TestCase):
             self.assertNotIn("from_version", entry)
             self.assertTrue(entry["additional_data"].startswith("### "))
             digits = version.replace(".", "")
-            self.assertIn(f"Added migration file `{digits[:3].zfill(3)}` to match module version `{version}`.", entry["additional_data"])
+            self.assertIn(f"Add migration file `{digits[:3].zfill(3)}` to match module version `{version}`.", entry["additional_data"])
             self.assertEqual(entry["module"], "custom_update")
             self.assertEqual(manifest["core_packages"][0]["additional_data"], "Core note")
             self.assertEqual(manifest["core_latest_version"], 343)

@@ -60,6 +60,21 @@ CUSTOM_UPDATE_SIGNING_KEY_FILE=~/.custom-update-signing.key \
 
 The PHP `sodium` extension is required on the Perfex server for channels that have a public key.
 
+## Local signing regression test
+
+Run the signing integration test without contacting a CRM or modifying the release manifest:
+
+```bash
+./scripts/test-custom-update-signing.sh --signs-dir ./dist/signs
+```
+
+The test builds the current module package in a temporary workspace with
+`CUSTOM_UPDATE_SIGNING_KEY_FILE` set, then verifies the generated package using
+`modules/custom_update/tests/integrity_test.php`. It stores a reusable test key pair,
+the signed update ZIP, and a test manifest in `dist/signs/`; existing matching keys
+are reused, and an incomplete key pair is never overwritten. The repository's
+`.gitignore` excludes all of `dist/`.
+
 ## Recommendations
 
 - Public GitHub repository: a checksum is enough in most cases; use a signature if several people can publish releases.
