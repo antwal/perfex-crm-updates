@@ -2,6 +2,13 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.8.3] - 2026-11-14
+
+### Added
+- Added Apache License 2.0 and NOTICE files to the module distribution.
+- Added SPDX license identifier to the module entry point.
+- Added migration file `083` to match module version `0.8.3`.
+
 ## [0.8.2] - 2026-11-13
 
 ### Fixed
