@@ -2,6 +2,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -73,15 +74,24 @@ class ModulePackageTests(unittest.TestCase):
             shutil.copytree(ROOT / "scripts", root / "scripts")
             shutil.copytree(ROOT / "modules/custom_update", root / "modules/custom_update")
             main_file = root / "modules/custom_update/custom_update.php"
-            main_file.write_text(main_file.read_text().replace("Version: 0.8.1", "Version: 0.8.2"))
-            migration = root / "modules/custom_update/migrations/082_version_082.php"
-            migration.write_text("<?php\n")
+            module_version_match = re.search(r"^Version:\s*(\d+\.\d+\.\d+)", main_file.read_text(), re.MULTILINE)
+            self.assertIsNotNone(module_version_match)
+            module_version = module_version_match.group(1)
+            changelog = root / "modules/custom_update/CHANGELOG.md"
+            changelog_text, removed_sections = re.subn(
+                rf"(?ms)^## \[{re.escape(module_version)}\][^\n]*\n.*?(?=^## \[|\Z)",
+                "",
+                changelog.read_text(),
+                count=1,
+            )
+            self.assertEqual(removed_sections, 1)
+            changelog.write_text(changelog_text)
             result = subprocess.run(
-                [str(root / "scripts/build-custom-update-module-package.sh"), "--from-version", "0.8.1"],
+                [str(root / "scripts/build-custom-update-module-package.sh"), "--from-version", "0.0.0"],
                 capture_output=True, text=True,
             )
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("Missing CHANGELOG.md section for module version 0.8.2", result.stderr)
+            self.assertIn(f"Missing CHANGELOG.md section for module version {module_version}", result.stderr)
             self.assertFalse((root / "dist/modules").exists())
 
 
