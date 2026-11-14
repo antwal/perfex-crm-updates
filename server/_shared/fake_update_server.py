@@ -209,6 +209,12 @@ def build_github_scenarios(core_current, module_current):
                 "sha256": hashlib.sha256(fake_module).hexdigest(),
                 "additional_data": "### Changed\n- Fake module release %s for testing." % to}
 
+    additional_host_package = module_entry(module_current, module_1)
+    additional_host_package.pop("asset_name")
+    additional_host_package["url"] = (
+        "https://downloads.example.com/%s?signature=fake" % module_name(module_1)
+    )
+
     core_release = github_release("v%s" % dotted(core_to), {core_name: fake_core}, {
         "core_latest_version": core_to, "core_packages": [core_entry()]})
     module_release_1 = github_release("v%s" % module_1, {module_name(module_1): fake_module}, {
@@ -274,6 +280,12 @@ def build_github_scenarios(core_current, module_current):
              github_release("v%s" % dotted(core_to), {core_name: fake_core}, {
                 "core_latest_version": core_to,
                 "core_packages": [dict(core_entry(), from_version=core_from - 100)]})]),
+        "additional-download-host": GitHubScenario(
+            "The module package uses downloads.example.com and is accepted only when that exact host "
+            "is configured on the GitHub channel.",
+            [github_release("v%s" % module_1, {}, {
+                "module_latest_version": module_1,
+                "module_packages": [additional_host_package]})]),
         "foreign-url": GitHubScenario(
             "A manifest package URL on an unlisted host must be rejected.",
             [github_release("v%s" % dotted(core_to), {}, {

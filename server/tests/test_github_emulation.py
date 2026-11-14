@@ -19,6 +19,10 @@ define('CUSTOM_UPDATE_GITHUB_API_BASE', $argv[1]);
 require_once $argv[2] . '/libraries/custom_update/bootstrap.php';
 $host = parse_url($argv[1], PHP_URL_HOST);
 $port = parse_url($argv[1], PHP_URL_PORT);
+$allowedHosts = [$host . ($port ? ':' . $port : '')];
+if (isset($argv[7]) && $argv[7] !== '') {
+    $allowedHosts = array_merge($allowedHosts, explode(',', $argv[7]));
+}
 $httpGet = function ($url) use ($host, $port) {
     $parts = parse_url($url);
     if (($parts['scheme'] ?? '') === 'https' && ($parts['host'] ?? '') === $host) {
@@ -37,9 +41,7 @@ $httpGet = function ($url) use ($host, $port) {
 
     return ['body' => $body === false ? '' : $body, 'status_code' => $status];
 };
-$provider = new Custom_update_github_provider('fake', $argv[3], 'test', $httpGet, $argv[6] ?? 'all', [
-    $host . ($port ? ':' . $port : ''),
-]);
+$provider = new Custom_update_github_provider('fake', $argv[3], 'test', $httpGet, $argv[6] ?? 'all', $allowedHosts);
 
 try {
     $r = (new Custom_update_resolver($provider))->resolve($provider->fetchContext(), (int) $argv[4], $argv[5]);
@@ -107,8 +109,11 @@ class GitHubEmulationTests(unittest.TestCase):
         driver.write_text(PHP_DRIVER)
         self.addCleanup(driver.unlink)
 
-        def resolve(repo, core, module, scope="all"):
-            out = subprocess.run(["php", str(driver), self.base, str(MODULE), repo, str(core), module, scope],
+        def resolve(repo, core, module, scope="all", allowed_hosts=None):
+            command = ["php", str(driver), self.base, str(MODULE), repo, str(core), module, scope]
+            if allowed_hosts is not None:
+                command.append(",".join(allowed_hosts))
+            out = subprocess.run(command,
                                  capture_output=True, text=True, timeout=30)
             self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
             return json.loads(out.stdout)
@@ -130,6 +135,17 @@ class GitHubEmulationTests(unittest.TestCase):
         self.assertEqual((incompatible["core"], incompatible["module"], incompatible["target"]), (None, None, "none"))
         self.assertIn("not allowed", resolve("foreign-url", 342, "0.6.7")["error"])
         self.assertIn("https URL", resolve("http-url", 342, "0.6.7")["error"])
+        self.assertIn(
+            "not allowed",
+            resolve("additional-download-host", 342, "0.6.7")["error"])
+        self.assertIn(
+            "not allowed",
+            resolve("additional-download-host", 342, "0.6.7",
+                    allowed_hosts=["example.com"])["error"])
+        self.assertEqual(
+            resolve("additional-download-host", 342, "0.6.7",
+                    allowed_hosts=["downloads.example.com"])["module"],
+            "0.7.0")
 
 
 if __name__ == "__main__":

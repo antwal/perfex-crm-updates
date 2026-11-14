@@ -29,6 +29,11 @@ Run one server phase at a time; the UI has a 25-channel limit.
    `define('CUSTOM_UPDATE_GITHUB_API_BASE', '<base-url>');` to
    `application/config/app-config.php`. Do not proceed until they confirm. Then
    delete the existing channels, add the GitHub fake channels, and run this phase.
+   For `additional-download-host`, first leave **Additional package download
+   hosts** blank and verify that the URL is rejected; then edit the channel to add
+   exactly `downloads.example.com` and repeat the check. The package URL should
+   resolve only after that change. This is a check-only policy test; do not contact
+   the external host or download the package.
    Afterward stop the server and ask the user to remove the constant. Wait for
    confirmation before starting another test server.
 2. **Private server (public access):** after the GitHub setting is confirmed
@@ -96,6 +101,7 @@ result with the documented behavior rather than treating every error as a defect
 | `deep-history` | Module package found within the release search limit |
 | `too-deep-history` | Package outside the search limit is not found |
 | `no-package` | Update announced, no compatible package |
+| `additional-download-host` | Direct URL rejected without the additional host; module update offered when exact `downloads.example.com` is configured; package request is Not executed |
 | `rate-limited` | GitHub API rate-limit error is shown |
 | `no-releases` | No-releases error is shown |
 

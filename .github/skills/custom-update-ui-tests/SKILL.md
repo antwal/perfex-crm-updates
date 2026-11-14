@@ -40,6 +40,11 @@ authorize starting servers or changing the CRM.
 4. Run only the GitHub Releases emulation phase. Afterward stop the server and ask
    the user to remove the setting. Stop and wait for confirmation before proceeding
    to either HTTP fake server.
+5. In that phase, verify the `additional-download-host` scenario twice: first with
+   **Additional package download hosts** blank, then edit the same channel to add
+   the exact host `downloads.example.com` and repeat **Check all channels**. Expect
+   the first check to reject the package URL and the second to offer the module
+   update. This checks URL resolution only; never request the package itself.
 
 ### Server phases
 
@@ -87,6 +92,9 @@ blocker and ask the user how to proceed.
   checking cache reuse.
 - Scenarios whose expected behavior concerns downloading or validating a package
   are check-only. Record package download/install behavior as **Not executed**.
+- The `additional-download-host` success proves only that the configured exact
+  host is accepted during package resolution. It does not prove that the host is
+  reachable, that the package exists, or that its contents are valid.
 - Expected fake-server errors are not failures by themselves. Mark a test failed
   only when actual UI/network/log behavior differs from the documented expectation.
 

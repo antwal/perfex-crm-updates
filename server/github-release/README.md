@@ -60,6 +60,7 @@ Releases are returned newest first. The owner is ignored.
 | `deep-history` | module package about 18 releases back | Found within 5 pages of 4 releases |
 | `too-deep-history` | module package 23 releases back | Not found (search limit) |
 | `no-package` | newer module and core releases whose packages target other versions | Update reported, no compatible package |
+| `additional-download-host` | module package has a direct URL on `downloads.example.com` | Rejected until that exact host is added to the GitHub channel's **Additional package download hosts**; check-only, no package request |
 | `rate-limited` | HTTP 403 | Rate-limit error |
 | `no-releases` | HTTP 404 | "No releases" error |
 
