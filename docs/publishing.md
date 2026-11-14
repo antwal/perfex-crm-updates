@@ -81,7 +81,7 @@ release and `asset_name` is resolved against its assets.
 ./scripts/upload-github-release-assets.sh antwal/perfex-crm-updates v3.4.3
 
 # module only (core already published and unchanged)
-./scripts/upload-github-release-assets.sh --only module antwal/perfex-crm-updates v0.6.2
+./scripts/upload-github-release-assets.sh --only module antwal/perfex-crm-updates v0.8.3
 ```
 
 The upload script also publishes the matching first-install `custom_update-<version>.zip` (not listed in the manifest) so new installations can download the module from the release page and install it with Setup > Modules > Upload module.
