@@ -2,6 +2,16 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.8.7] - 2026-11-16
+
+### Fixed
+- Show the write-permission error as localized plain text with line breaks and identify the first file that is not writable, without suggesting an inferred server user or permission commands.
+- Preserve line breaks in alert messages without interpreting server-provided HTML.
+
+### Added
+- Add regression coverage for controller write-permission errors and evaluated permission-message translations.
+- Add migration file `087` to match module version `0.8.7`.
+
 ## [0.8.6] - 2026-11-14
 
 ### Added

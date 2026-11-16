@@ -23,6 +23,7 @@ $lang['custom_update_msg_remote_applied'] = 'Den anpassade uppdateringen har til
 $lang['custom_update_msg_remote_failed'] = 'Det gick inte att tillämpa den anpassade fjärruppdateringen.';
 $lang['custom_update_msg_select_zip'] = 'Välj först en ZIP-fil.';
 $lang['custom_update_msg_zip_applied'] = 'ZIP-paketet har tillämpats.';
+$lang['custom_update_msg_write_permissions'] = "Uppdateringen kan inte fortsätta eftersom den här filen inte är skrivbar: %1\$s\nBe serveradministratören kontrollera ägarskap, gruppmedlemskap och skrivrättigheter för webbserverprocessen i programkatalogen: %2\$s";
 $lang['custom_update_msg_zip_failed'] = 'Det gick inte att tillämpa ZIP-paketet.';
 $lang['custom_update_channels_none'] = 'Inga uppdateringskanaler har konfigurerats.';
 $lang['custom_update_channel_add'] = 'Lägg till kanal';

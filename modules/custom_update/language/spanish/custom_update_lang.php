@@ -23,6 +23,7 @@ $lang['custom_update_msg_remote_applied'] = 'Actualización personalizada aplica
 $lang['custom_update_msg_remote_failed'] = 'No se pudo aplicar la actualización personalizada remota.';
 $lang['custom_update_msg_select_zip'] = 'Selecciona primero un archivo ZIP.';
 $lang['custom_update_msg_zip_applied'] = 'Paquete ZIP aplicado correctamente.';
+$lang['custom_update_msg_write_permissions'] = "La actualización no puede continuar porque no se puede escribir en este archivo: %1\$s\nPida al administrador del servidor que compruebe la propiedad, la pertenencia a grupos y los permisos de escritura del proceso del servidor web en el directorio de la aplicación: %2\$s";
 $lang['custom_update_msg_zip_failed'] = 'No se pudo aplicar el paquete ZIP.';
 $lang['custom_update_channels_none'] = 'No hay canales de actualización configurados.';
 $lang['custom_update_channel_add'] = 'Añadir canal';

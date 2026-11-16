@@ -23,6 +23,7 @@ $lang['custom_update_msg_remote_applied'] = 'Pembaruan kustom berhasil diterapka
 $lang['custom_update_msg_remote_failed'] = 'Tidak dapat menerapkan pembaruan kustom jarak jauh.';
 $lang['custom_update_msg_select_zip'] = 'Pilih file ZIP terlebih dahulu.';
 $lang['custom_update_msg_zip_applied'] = 'Paket ZIP berhasil diterapkan.';
+$lang['custom_update_msg_write_permissions'] = "Pembaruan tidak dapat dilanjutkan karena file ini tidak dapat ditulisi: %1\$s\nMinta administrator server untuk memeriksa kepemilikan, keanggotaan grup, dan izin tulis untuk proses server web di dalam direktori aplikasi: %2\$s";
 $lang['custom_update_msg_zip_failed'] = 'Tidak dapat menerapkan paket ZIP.';
 $lang['custom_update_channels_none'] = 'Belum ada saluran pembaruan yang dikonfigurasi.';
 $lang['custom_update_channel_add'] = 'Tambah saluran';

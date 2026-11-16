@@ -23,6 +23,7 @@ $lang['custom_update_msg_remote_applied'] = 'به‌روزرسانی سفارش�
 $lang['custom_update_msg_remote_failed'] = 'اعمال به‌روزرسانی سفارشی راه دور ممکن نبود.';
 $lang['custom_update_msg_select_zip'] = 'ابتدا یک فایل ZIP انتخاب کنید.';
 $lang['custom_update_msg_zip_applied'] = 'بسته ZIP با موفقیت اعمال شد.';
+$lang['custom_update_msg_write_permissions'] = "به‌روزرسانی نمی‌تواند ادامه یابد، زیرا این فایل قابل نوشتن نیست: %1\$s\nاز مدیر سرور بخواهید مالکیت، عضویت در گروه‌ها و مجوزهای نوشتن فرایند وب‌سرور را در پوشه برنامه بررسی کند: %2\$s";
 $lang['custom_update_msg_zip_failed'] = 'اعمال بسته ZIP ممکن نبود.';
 $lang['custom_update_channels_none'] = 'هیچ کانال به‌روزرسانی‌ای پیکربندی نشده است.';
 $lang['custom_update_channel_add'] = 'افزودن کانال';

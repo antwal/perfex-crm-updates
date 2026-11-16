@@ -23,6 +23,7 @@ $lang['custom_update_msg_remote_applied'] = '自定义更新已成功应用。';
 $lang['custom_update_msg_remote_failed'] = '无法应用远程自定义更新。';
 $lang['custom_update_msg_select_zip'] = '请先选择一个 ZIP 文件。';
 $lang['custom_update_msg_zip_applied'] = 'ZIP 包已成功应用。';
+$lang['custom_update_msg_write_permissions'] = "无法继续更新，因为此文件不可写：%1\$s\n请联系服务器管理员，检查 Web 服务器进程在应用程序目录中的所有权、组成员身份和写入权限：%2\$s";
 $lang['custom_update_msg_zip_failed'] = '无法应用 ZIP 包。';
 $lang['custom_update_channels_none'] = '尚未配置更新渠道。';
 $lang['custom_update_channel_add'] = '添加渠道';

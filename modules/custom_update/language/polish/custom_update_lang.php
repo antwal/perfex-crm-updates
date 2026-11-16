@@ -23,6 +23,7 @@ $lang['custom_update_msg_remote_applied'] = 'Aktualizacja niestandardowa został
 $lang['custom_update_msg_remote_failed'] = 'Nie można zastosować zdalnej aktualizacji niestandardowej.';
 $lang['custom_update_msg_select_zip'] = 'Najpierw wybierz plik ZIP.';
 $lang['custom_update_msg_zip_applied'] = 'Pakiet ZIP został zastosowany.';
+$lang['custom_update_msg_write_permissions'] = "Aktualizacja nie może być kontynuowana, ponieważ nie można zapisać tego pliku: %1\$s\nPoproś administratora serwera o sprawdzenie własności, członkostwa w grupach i uprawnień do zapisu dla procesu serwera WWW w katalogu aplikacji: %2\$s";
 $lang['custom_update_msg_zip_failed'] = 'Nie można zastosować pakietu ZIP.';
 $lang['custom_update_channels_none'] = 'Nie skonfigurowano kanałów aktualizacji.';
 $lang['custom_update_channel_add'] = 'Dodaj kanał';

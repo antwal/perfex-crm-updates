@@ -23,6 +23,7 @@ $lang['custom_update_msg_remote_applied'] = 'Користувацьке онов
 $lang['custom_update_msg_remote_failed'] = 'Не вдалося застосувати віддалене користувацьке оновлення.';
 $lang['custom_update_msg_select_zip'] = 'Спочатку виберіть ZIP-файл.';
 $lang['custom_update_msg_zip_applied'] = 'ZIP-пакет успішно застосовано.';
+$lang['custom_update_msg_write_permissions'] = "Оновлення не може продовжитися, оскільки цей файл недоступний для запису: %1\$s\nПопросіть адміністратора сервера перевірити власника, членство в групах і права на запис для процесу вебсервера в каталозі застосунку: %2\$s";
 $lang['custom_update_msg_zip_failed'] = 'Не вдалося застосувати ZIP-пакет.';
 $lang['custom_update_channels_none'] = 'Канали оновлень не налаштовано.';
 $lang['custom_update_channel_add'] = 'Додати канал';

@@ -23,6 +23,7 @@ $lang['custom_update_msg_remote_applied'] = 'Vlastní aktualizace byla úspěšn
 $lang['custom_update_msg_remote_failed'] = 'Vzdálenou vlastní aktualizaci se nepodařilo použít.';
 $lang['custom_update_msg_select_zip'] = 'Nejprve vyberte soubor ZIP.';
 $lang['custom_update_msg_zip_applied'] = 'Balíček ZIP byl úspěšně použit.';
+$lang['custom_update_msg_write_permissions'] = "Aktualizace nemůže pokračovat, protože do tohoto souboru nelze zapisovat: %1\$s\nPožádejte správce serveru o kontrolu vlastnictví, členství ve skupinách a oprávnění k zápisu pro proces webového serveru v adresáři aplikace: %2\$s";
 $lang['custom_update_msg_zip_failed'] = 'Balíček ZIP se nepodařilo použít.';
 $lang['custom_update_channels_none'] = 'Nejsou nakonfigurovány žádné kanály aktualizací.';
 $lang['custom_update_channel_add'] = 'Přidat kanál';

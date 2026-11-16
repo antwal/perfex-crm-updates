@@ -23,6 +23,7 @@ $lang['custom_update_msg_remote_applied'] = 'Actualització personalitzada aplic
 $lang['custom_update_msg_remote_failed'] = 'No s\'ha pogut aplicar l\'actualització personalitzada remota.';
 $lang['custom_update_msg_select_zip'] = 'Selecciona primer un fitxer ZIP.';
 $lang['custom_update_msg_zip_applied'] = 'Paquet ZIP aplicat correctament.';
+$lang['custom_update_msg_write_permissions'] = "L'actualització no pot continuar perquè no es pot escriure en aquest fitxer: %1\$s\nDemaneu a l'administrador del servidor que comprovi la propietat, la pertinença als grups i els permisos d'escriptura del procés del servidor web dins del directori de l'aplicació: %2\$s";
 $lang['custom_update_msg_zip_failed'] = 'No s\'ha pogut aplicar el paquet ZIP.';
 $lang['custom_update_channels_none'] = 'No hi ha cap canal d\'actualització configurat.';
 $lang['custom_update_channel_add'] = 'Afegeix un canal';

@@ -23,6 +23,7 @@ $lang['custom_update_msg_remote_applied'] = 'Mukautettu päivitys otettiin käyt
 $lang['custom_update_msg_remote_failed'] = 'Etämukautetun päivityksen käyttöönotto epäonnistui.';
 $lang['custom_update_msg_select_zip'] = 'Valitse ensin ZIP-tiedosto.';
 $lang['custom_update_msg_zip_applied'] = 'ZIP-paketti otettiin käyttöön.';
+$lang['custom_update_msg_write_permissions'] = "Päivitystä ei voida jatkaa, koska tähän tiedostoon ei voi kirjoittaa: %1\$s\nPyydä palvelimen ylläpitäjää tarkistamaan omistajuus, ryhmäjäsenyydet ja verkkopalvelinprosessin kirjoitusoikeudet sovellushakemistossa: %2\$s";
 $lang['custom_update_msg_zip_failed'] = 'ZIP-paketin käyttöönotto epäonnistui.';
 $lang['custom_update_channels_none'] = 'Päivityskanavia ei ole määritetty.';
 $lang['custom_update_channel_add'] = 'Lisää kanava';

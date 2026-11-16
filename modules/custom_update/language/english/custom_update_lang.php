@@ -24,6 +24,7 @@ $lang['custom_update_msg_remote_failed'] = 'Unable to apply remote custom update
 $lang['custom_update_msg_select_zip'] = 'Select a ZIP file first.';
 $lang['custom_update_msg_zip_applied'] = 'ZIP package applied successfully.';
 $lang['custom_update_msg_zip_failed'] = 'Unable to apply ZIP package.';
+$lang['custom_update_msg_write_permissions'] = "The update cannot proceed because this file is not writable: %1\$s\nAsk your server administrator to check ownership, group membership, and write permissions for the web server process within the application directory: %2\$s";
 $lang['custom_update_channels_none'] = 'No update channels configured.';
 $lang['custom_update_channel_add'] = 'Add channel';
 $lang['custom_update_channel_edit'] = 'Edit channel';

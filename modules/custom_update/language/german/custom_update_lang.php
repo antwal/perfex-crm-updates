@@ -23,6 +23,7 @@ $lang['custom_update_msg_remote_applied'] = 'Benutzerdefiniertes Update erfolgre
 $lang['custom_update_msg_remote_failed'] = 'Das Remote-Update konnte nicht angewendet werden.';
 $lang['custom_update_msg_select_zip'] = 'Wählen Sie zuerst eine ZIP-Datei aus.';
 $lang['custom_update_msg_zip_applied'] = 'ZIP-Paket erfolgreich angewendet.';
+$lang['custom_update_msg_write_permissions'] = "Das Update kann nicht fortgesetzt werden, da diese Datei nicht beschreibbar ist: %1\$s\nBitten Sie Ihren Serveradministrator, die Eigentumsverhältnisse, Gruppenzugehörigkeiten und Schreibrechte des Webserver-Prozesses im Anwendungsverzeichnis zu überprüfen: %2\$s";
 $lang['custom_update_msg_zip_failed'] = 'Das ZIP-Paket konnte nicht angewendet werden.';
 $lang['custom_update_channels_none'] = 'Keine Update-Kanäle konfiguriert.';
 $lang['custom_update_channel_add'] = 'Kanal hinzufügen';

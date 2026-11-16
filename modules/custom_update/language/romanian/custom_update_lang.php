@@ -23,6 +23,7 @@ $lang['custom_update_msg_remote_applied'] = 'Actualizarea personalizată a fost 
 $lang['custom_update_msg_remote_failed'] = 'Nu s-a putut aplica actualizarea personalizată la distanță.';
 $lang['custom_update_msg_select_zip'] = 'Selectați mai întâi un fișier ZIP.';
 $lang['custom_update_msg_zip_applied'] = 'Pachetul ZIP a fost aplicat cu succes.';
+$lang['custom_update_msg_write_permissions'] = "Actualizarea nu poate continua deoarece acest fișier nu poate fi scris: %1\$s\nSolicitați administratorului serverului să verifice proprietarul, apartenența la grupuri și permisiunile de scriere pentru procesul serverului web în directorul aplicației: %2\$s";
 $lang['custom_update_msg_zip_failed'] = 'Nu s-a putut aplica pachetul ZIP.';
 $lang['custom_update_channels_none'] = 'Nu este configurat niciun canal de actualizare.';
 $lang['custom_update_channel_add'] = 'Adaugă canal';

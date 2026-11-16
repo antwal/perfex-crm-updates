@@ -23,6 +23,7 @@ $lang['custom_update_msg_remote_applied'] = 'カスタム更新を適用しま�
 $lang['custom_update_msg_remote_failed'] = 'リモートのカスタム更新を適用できませんでした。';
 $lang['custom_update_msg_select_zip'] = '先に ZIP ファイルを選択してください。';
 $lang['custom_update_msg_zip_applied'] = 'ZIP パッケージを適用しました。';
+$lang['custom_update_msg_write_permissions'] = "このファイルに書き込めないため、更新を続行できません：%1\$s\nサーバー管理者に、アプリケーションディレクトリ内での Web サーバープロセスの所有権、グループへの所属、書き込み権限の確認を依頼してください：%2\$s";
 $lang['custom_update_msg_zip_failed'] = 'ZIP パッケージを適用できませんでした。';
 $lang['custom_update_channels_none'] = '更新チャンネルが設定されていません。';
 $lang['custom_update_channel_add'] = 'チャンネルを追加';

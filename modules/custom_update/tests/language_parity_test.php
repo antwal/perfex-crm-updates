@@ -1,5 +1,7 @@
 <?php
 
+define('BASEPATH', __DIR__);
+
 $languageDir = dirname(__DIR__) . '/language';
 $languageFiles = glob($languageDir . '/*/custom_update_lang.php');
 $keyPattern = '~\\$lang\\[\\x27([^\\x27]+)\\x27\\]\\s*=~';
@@ -40,10 +42,30 @@ foreach ($languageFiles as $path) {
             . ' duplicate=' . implode(',', $duplicates) . "\n";
         $failures++;
     }
+
+    $lang = [];
+    require $path;
+    $message = $lang['custom_update_msg_write_permissions'] ?? '';
+    preg_match_all('/%(?:[0-9]+\$)?[a-zA-Z%]/', $message, $placeholders);
+    sort($placeholders[0]);
+    $file = '/srv/CRM & "test"/nested/locked.txt';
+    $root = '/srv/CRM & "test"/';
+    if ($placeholders[0] !== ['%1$s', '%2$s']
+        || substr_count($message, "\n") !== 1
+        || strip_tags($message) !== $message) {
+        echo 'FAIL  ' . basename(dirname($path)) . " invalid write-permission message or placeholders.\n";
+        $failures++;
+    } else {
+        $formatted = sprintf($message, $file, $root);
+        if (strpos($formatted, $file) === false || strpos($formatted, $root) === false) {
+            echo 'FAIL  ' . basename(dirname($path)) . " write-permission paths were not preserved.\n";
+            $failures++;
+        }
+    }
 }
 
 if ($failures > 0) {
-    throw new RuntimeException($failures . ' language file(s) have mismatched keys.');
+    throw new RuntimeException($failures . ' language validation failure(s).');
 }
 
-echo 'Language key parity checks passed (' . count($languageFiles) . " files).\n";
+echo 'Language key parity and permission-message checks passed (' . count($languageFiles) . " files).\n";

@@ -23,6 +23,7 @@ $lang['custom_update_msg_remote_applied'] = 'Özel güncelleme başarıyla uygul
 $lang['custom_update_msg_remote_failed'] = 'Uzak özel güncelleme uygulanamadı.';
 $lang['custom_update_msg_select_zip'] = 'Önce bir ZIP dosyası seçin.';
 $lang['custom_update_msg_zip_applied'] = 'ZIP paketi başarıyla uygulandı.';
+$lang['custom_update_msg_write_permissions'] = "Bu dosya yazılabilir olmadığı için güncelleme devam edemiyor: %1\$s\nSunucu yöneticinizden uygulama dizinindeki web sunucusu işlemi için sahipliği, grup üyeliğini ve yazma izinlerini kontrol etmesini isteyin: %2\$s";
 $lang['custom_update_msg_zip_failed'] = 'ZIP paketi uygulanamadı.';
 $lang['custom_update_channels_none'] = 'Yapılandırılmış güncelleme kanalı yok.';
 $lang['custom_update_channel_add'] = 'Kanal ekle';

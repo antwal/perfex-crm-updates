@@ -155,7 +155,7 @@
 <script>
     function initCustomUpdateBindings($) {
         function showMessage(container, type, message) {
-            var $message = $('<div></div>').addClass('alert alert-' + type).text(String(message));
+            var $message = $('<div></div>').addClass('alert alert-' + type).css('white-space', 'pre-line').text(String(message));
             $(container).empty().append($message);
         }
 

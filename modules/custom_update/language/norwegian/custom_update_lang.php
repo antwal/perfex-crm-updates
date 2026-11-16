@@ -23,6 +23,7 @@ $lang['custom_update_msg_remote_applied'] = 'Den egendefinerte oppdateringen ble
 $lang['custom_update_msg_remote_failed'] = 'Kunne ikke bruke den eksterne egendefinerte oppdateringen.';
 $lang['custom_update_msg_select_zip'] = 'Velg en ZIP-fil først.';
 $lang['custom_update_msg_zip_applied'] = 'ZIP-pakken ble brukt.';
+$lang['custom_update_msg_write_permissions'] = "Oppdateringen kan ikke fortsette fordi denne filen ikke er skrivbar: %1\$s\nBe serveradministratoren kontrollere eierskap, gruppemedlemskap og skrivetillatelser for webserverprosessen i programmappen: %2\$s";
 $lang['custom_update_msg_zip_failed'] = 'Kunne ikke bruke ZIP-pakken.';
 $lang['custom_update_channels_none'] = 'Ingen oppdateringskanaler er konfigurert.';
 $lang['custom_update_channel_add'] = 'Legg til kanal';

@@ -23,6 +23,7 @@ $lang['custom_update_msg_remote_applied'] = 'Đã áp dụng cập nhật tùy c
 $lang['custom_update_msg_remote_failed'] = 'Không thể áp dụng cập nhật tùy chỉnh từ xa.';
 $lang['custom_update_msg_select_zip'] = 'Hãy chọn một tệp ZIP trước.';
 $lang['custom_update_msg_zip_applied'] = 'Đã áp dụng gói ZIP thành công.';
+$lang['custom_update_msg_write_permissions'] = "Không thể tiếp tục cập nhật vì không thể ghi vào tệp này: %1\$s\nHãy yêu cầu quản trị viên máy chủ kiểm tra quyền sở hữu, tư cách thành viên nhóm và quyền ghi của tiến trình máy chủ web trong thư mục ứng dụng: %2\$s";
 $lang['custom_update_msg_zip_failed'] = 'Không thể áp dụng gói ZIP.';
 $lang['custom_update_channels_none'] = 'Chưa cấu hình kênh cập nhật nào.';
 $lang['custom_update_channel_add'] = 'Thêm kênh';

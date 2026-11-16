@@ -23,6 +23,7 @@ $lang['custom_update_msg_remote_applied'] = 'Aangepaste update succesvol toegepa
 $lang['custom_update_msg_remote_failed'] = 'De externe aangepaste update kon niet worden toegepast.';
 $lang['custom_update_msg_select_zip'] = 'Selecteer eerst een ZIP-bestand.';
 $lang['custom_update_msg_zip_applied'] = 'ZIP-pakket succesvol toegepast.';
+$lang['custom_update_msg_write_permissions'] = "De update kan niet doorgaan omdat dit bestand niet schrijfbaar is: %1\$s\nVraag uw serverbeheerder om het eigenaarschap, het groepslidmaatschap en de schrijfrechten voor het webserverproces in de applicatiemap te controleren: %2\$s";
 $lang['custom_update_msg_zip_failed'] = 'Het ZIP-pakket kon niet worden toegepast.';
 $lang['custom_update_channels_none'] = 'Geen updatekanalen geconfigureerd.';
 $lang['custom_update_channel_add'] = 'Kanaal toevoegen';

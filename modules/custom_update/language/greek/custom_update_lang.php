@@ -23,6 +23,7 @@ $lang['custom_update_msg_remote_applied'] = 'Η προσαρμοσμένη εν�
 $lang['custom_update_msg_remote_failed'] = 'Δεν ήταν δυνατή η εφαρμογή της απομακρυσμένης προσαρμοσμένης ενημέρωσης.';
 $lang['custom_update_msg_select_zip'] = 'Επιλέξτε πρώτα ένα αρχείο ZIP.';
 $lang['custom_update_msg_zip_applied'] = 'Το πακέτο ZIP εφαρμόστηκε με επιτυχία.';
+$lang['custom_update_msg_write_permissions'] = "Η ενημέρωση δεν μπορεί να συνεχιστεί επειδή δεν είναι δυνατή η εγγραφή σε αυτό το αρχείο: %1\$s\nΖητήστε από τον διαχειριστή του διακομιστή να ελέγξει την ιδιοκτησία, τη συμμετοχή σε ομάδες και τα δικαιώματα εγγραφής της διεργασίας του διακομιστή ιστού στον κατάλογο της εφαρμογής: %2\$s";
 $lang['custom_update_msg_zip_failed'] = 'Δεν ήταν δυνατή η εφαρμογή του πακέτου ZIP.';
 $lang['custom_update_channels_none'] = 'Δεν έχουν ρυθμιστεί κανάλια ενημερώσεων.';
 $lang['custom_update_channel_add'] = 'Προσθήκη καναλιού';

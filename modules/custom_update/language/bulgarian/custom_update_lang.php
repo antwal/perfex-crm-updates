@@ -23,6 +23,7 @@ $lang['custom_update_msg_remote_applied'] = 'Персонализираната 
 $lang['custom_update_msg_remote_failed'] = 'Неуспешно прилагане на отдалечената персонализирана актуализация.';
 $lang['custom_update_msg_select_zip'] = 'Първо изберете ZIP файл.';
 $lang['custom_update_msg_zip_applied'] = 'ZIP пакетът е приложен успешно.';
+$lang['custom_update_msg_write_permissions'] = "Актуализацията не може да продължи, защото този файл не е достъпен за запис: %1\$s\nПомолете администратора на сървъра да провери собствеността, членството в групи и правата за запис на процеса на уеб сървъра в директорията на приложението: %2\$s";
 $lang['custom_update_msg_zip_failed'] = 'Неуспешно прилагане на ZIP пакета.';
 $lang['custom_update_channels_none'] = 'Няма конфигурирани канали за актуализации.';
 $lang['custom_update_channel_add'] = 'Добавяне на канал';
