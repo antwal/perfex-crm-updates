@@ -13,11 +13,16 @@ described in the [launcher guide](../README.md).
 ## Run
 
 ```bash
-./server/github-release.sh --core-current 342 --module-current 0.7.1
+./server/github-release.sh --artifacts-dir "$RUN_DIR/github-release" \
+  --core-current 342 --module-current 0.7.1
 ```
 
 The default port is 8082. The root page lists the scenarios and prints the line to add to
 the CRM configuration.
+Create `RUN_DIR` using the [canonical guide](../README.md#start-a-server).
+Its phase folder holds server/tunnel logs and any generated TLS pair, not this
+source folder. See the [retention and testing contract](../README.md#logs-and-tests);
+the browser skill keeps its separate `test-artifacts/` run tree.
 
 ## Point the CRM at the server
 

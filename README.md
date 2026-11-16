@@ -156,6 +156,12 @@ module translations were generated using AI and may contain errors.
 Automated testing is performed by AI using the dedicated
 [`custom-update-ui-tests` skill](.github/skills/custom-update-ui-tests/SKILL.md).
 
+The standalone server regression suite uses
+`python3 -m unittest discover -s server/tests` and retains local evidence under
+`tests-server/`. See the [canonical server testing guide](server/README.md#logs-and-tests)
+for prerequisites, metadata and retention. Manually requested browser tests keep
+their separate `test-artifacts/custom-update-e2e/` evidence tree.
+
 ## License
 
 Original project code and documentation, including the `custom_update` module,

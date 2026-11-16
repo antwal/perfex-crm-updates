@@ -21,7 +21,8 @@ Three fake servers are available, one per channel type:
 | `./server/github-release.sh` | GitHub Releases (emulated API) | none | 8082 |
 
 For **real packages** instead of generated scenarios, run
-`./server/real-update.sh --github-release` (port 8083). It serves only the
+`./server/real-update.sh --github-release --artifacts-dir "$RUN_DIR/real-update"`
+(port 8083; create `RUN_DIR` as described below). It serves only the
 `real-update` repository using a snapshot of `dist/update-manifest.json` and
 its referenced ZIPs. The same ngrok, port and TLS launcher options apply.
 Unlike the fake servers above, applying these packages changes the installation;
@@ -48,16 +49,21 @@ Choose one mode:
 | ngrok, random URL (default) | `./server/public-access.sh` | ngrok (trusted) | Recommended. The URL changes at every start. |
 | ngrok, fixed domain | `--ngrok-domain my-domain.ngrok-free.dev` | ngrok (trusted) | The domain must belong to your ngrok account. |
 | Existing external tunnel | `--public-url https://your-tunnel.example` | tunnel (trusted) | Only the server starts; point the tunnel at the local port. |
-| Local HTTPS, own certificate | `--no-ngrok --tls-cert cert.pem --tls-key key.pem` | yours | For example created with [mkcert](https://github.com/FiloSottile/mkcert); the CRM's PHP/cURL runtime must trust its CA. Preserve system roots when configuring a CA bundle. |
+| Local HTTPS, own certificate | `--no-ngrok --tls-cert "$RUN_DIR/tls/cert.pem" --tls-key "$RUN_DIR/tls/key.pem"` | yours | Generate the test pair in the run directory, for example with [mkcert](https://github.com/FiloSottile/mkcert); the CRM's PHP/cURL runtime must trust its CA. Preserve system roots when configuring a CA bundle. |
 | Local HTTPS, self-signed | `--no-ngrok --generate-cert` | self-signed | See the limits below. |
 | Local HTTP | `--no-ngrok` | none | Inspection with `curl` only. The module rejects `http://` channel URLs. |
 
 Limits and warnings:
 
 - A self-signed certificate (`--generate-cert`) is rejected by the module unless PHP's CA
-  bundle trusts it. It works with `curl -k` and is only useful for checks outside the
-  module. `--generate-cert` writes `cert.pem` and `key.pem` in the server folder
-  (reused if present), valid for 365 days and only for `localhost` and `127.0.0.1`.
+  bundle trusts it. Use it for isolated loopback checks with a per-process CA file,
+  not as a substitute for configuring a trusted issuing CA in a CRM.
+  Each invocation generates a fresh `tls-*/cert.pem` and `key.pem` under
+  `--artifacts-dir`, or a new `tests-server/manual/` run directory when omitted.
+  The pair is valid for 365 days and only for `localhost` and `127.0.0.1`.
+  Its directory is private and its key has mode `0600`; previous pairs are retained.
+  OpenSSL output is kept beside the pair. Do not combine `--generate-cert` with
+  `--tls-cert` or `--tls-key`, or disable TLS verification.
 - `localhost` addresses are not reachable from another host or container. When the CRM
   runs elsewhere, use a tunnel or pass `--public-url` with an address that CRM can reach.
 - ngrok forwards plain HTTP to the local server, so TLS options (`--tls-cert`,
@@ -73,14 +79,26 @@ Limits and warnings:
 
 ## Start a server
 
-Run these commands from the repository root. Keep the process running while testing;
-press `Ctrl+C` to stop the server and its tunnel.
+Run from the repository root. Create a private retained run directory first, then
+start only the server needed for the current phase. Keep the process running while
+testing; press `Ctrl+C` to stop the server and its tunnel.
 
 ```bash
-./server/public-access.sh
-./server/purchase-code.sh --codes TEST-VALID-CODE
-./server/github-release.sh
+mkdir -p tests-server
+RUN_DIR="$(mktemp -d "$PWD/tests-server/manual-$(date +%Y%m%d-%H%M%S)-XXXXXX")"
+./server/public-access.sh --artifacts-dir "$RUN_DIR/public-access"
+# Alternative phases:
+./server/purchase-code.sh --artifacts-dir "$RUN_DIR/purchase-code" --codes TEST-VALID-CODE
+./server/github-release.sh --artifacts-dir "$RUN_DIR/github-release"
 ```
+
+For every automatic, manual or skill-driven test, generate local TLS files in that
+test's run directory and pass their paths with `--tls-cert` and `--tls-key`.
+Do not generate or reuse test keys in `server/<server>/`. Existing explicit PEM
+path options remain supported; they do not copy, relocate or change trust in a
+certificate. Generate CA-issued test pairs with the confirmed reachable host in
+the SAN. Never use production keys. HTTPS tunnels need no local certificate.
+The browser skill uses its separate `test-artifacts/` layout described below.
 
 The launcher prints the tunnel URL. For public-access and purchase-code servers, create a channel of the matching type
 with the URL `https://<host>/<scenario>`, for example `https://<tunnel-host>/core-update`.
@@ -108,6 +126,8 @@ Server options (passed to `app.py`, all servers):
 | `--module-current` | `0.5.0` | `custom_update` version installed in the CRM. |
 | `--tls-cert`, `--tls-key` | none | PEM certificate and key to serve HTTPS directly. |
 | `--generate-cert` | off | Generate and use a self-signed `cert.pem`/`key.pem`. |
+| `--artifacts-dir DIR` | none | Retained run directory for server logs and generated TLS; the launcher also puts uniquely named tunnel logs here. |
+| `--log-file PATH` | `<artifacts-dir>/server.log`, otherwise `<server-folder>/server.log` | Explicit server log destination; its parent must exist and be writable. |
 
 Set `--core-current` and `--module-current` to the versions installed in the CRM so the
 "update available" fake scenarios offer a newer version. These options do not alter
@@ -178,18 +198,65 @@ after testing. See [the guide](github-release/README.md).
 
 ## Logs and tests
 
-Requests and responses are printed to the terminal and written to
-`server/<server>/server.log` (`public-access`, `purchase-code`, `github-release` or `real-update`). Tunnel output
-is written to the corresponding `ngrok.log`.
+With `--artifacts-dir`, requests and responses are printed to the terminal and
+appended to `<artifacts-dir>/server.log`, unless `--log-file` overrides it.
+Tunnel output uses a new `<artifacts-dir>/ngrok.log.*` at every start, preserving
+earlier starts. A bad log destination stops startup instead of falling back.
 
-The fake servers append to `server.log` across starts. The shared launcher
-truncates `ngrok.log` when starting a tunnel; copy it elsewhere first if its
-contents must be preserved. Do not clear logs as part of the custom_update UI
-test. The manually requested browser test kit is documented in
+For compatibility, omitting both destination options still appends server logs to
+`server/<server>/server.log` and truncates its `ngrok.log` when a tunnel starts.
+Use the retained mode above for tests; do not clear existing logs.
+The manually requested browser test kit is documented in
 [`tests/e2e/custom_update/README.md`](../tests/e2e/custom_update/README.md).
 
 Server source and documentation are tracked. Logs, virtual environments and caches
-are ignored by Git. Generated TLS material is ignored for the three fake-server
-folders; do not add certificates or private keys from other locations to Git.
+are ignored by Git, as are `tests-server/` and `test-artifacts/`. These are local,
+potentially sensitive evidence, not release assets. Never add keys to Git or
+publish entire run directories. There is no automatic archive cleanup.
 
-Run launcher regression checks with `python3 -m unittest discover -s server/tests`.
+### Automatic server regressions
+
+```bash
+python3 -m unittest discover -s server/tests
+```
+
+The suite creates one lazy shared
+`tests-server/<timestamp-microseconds>-<short-HEAD>-<unique>/` directory per process
+when a test first needs artifacts, not just on import. Repeated cases receive
+distinct subdirectories. Fixtures, PHP drivers, synthetic packages written to
+disk, API response snapshots, stdout/stderr (including failed/timed-out commands),
+server/tunnel logs and ephemeral TLS files are retained. Intentional negative-test
+mutations, such as deleting a missing-package fixture, are not undone.
+The in-process real-update test uses only generated fixtures, never `dist/`;
+its scoped log handler is removed after its server and threads stop.
+
+`metadata.json` records the timezone-aware start/end times, actual command, tool
+versions, full/short commit, dirty state and initial/final input hashes.
+With Git, inputs are tracked and non-ignored source files under `server/` and
+`modules/custom_update/`, plus `.gitignore` and the focused helper test. Without
+Git/HEAD, an explicit filesystem inventory covers those roots using source
+extensions (`.py`, `.sh`, `.php`, `.json`, `.md`, `.js`, `.css`, `.html`, `.txt`).
+Virtualenvs, caches, logs and TLS material are excluded. Missing Git/HEAD is
+reported in the terminal and metadata (`no-git` directory); tests may still run,
+but cannot serve as final verification.
+
+Finalization normally runs at process exit. `status: complete` means metadata
+finalization completed, **not that tests passed**. An interrupted process can
+leave `running` or `incomplete` metadata. Input changes make the run non-conclusive
+even if unittest exits successfully. A final verification requires the expected
+commit, clean tree at both ends, stable inputs and complete metadata; check the
+terminal result and skip count separately. Start/end hashes cannot detect a change
+that was reverted between snapshots or reconstruct a dirty source tree.
+Python import caches may be recreated and remain ignored; they are not test inputs.
+
+Focused infrastructure regressions use
+`python3 -m unittest discover -s tests -p test_server_artifacts.py`; their minimal
+temporary contexts do not recursively run the server suite.
+
+### Browser evidence
+
+The manually requested UI skill retains its own
+`test-artifacts/custom-update-e2e/<timestamp>/` tree, including per-server logs,
+TLS pairs when needed, and screenshots. Pass a phase subdirectory with
+`--artifacts-dir` at every start. Keep this tree distinct from `tests-server/`.
+No server regression authorizes CRM access, package installation, or a browser run.

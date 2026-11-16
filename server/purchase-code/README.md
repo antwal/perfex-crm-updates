@@ -12,11 +12,14 @@ full scenario table are described in the [launcher guide](../README.md).
 From the repository root:
 
 ```bash
-./server/purchase-code.sh --codes TEST-VALID-CODE
+./server/purchase-code.sh --artifacts-dir "$RUN_DIR/purchase-code" --codes TEST-VALID-CODE
 ```
 
 The default port is 8081. Open `http://localhost:8081/` (or `https://` when serving TLS
 directly) to list the scenarios and the accepted codes.
+Create `RUN_DIR` using the [canonical guide](../README.md#start-a-server).
+Generate local TLS pairs under that run directory and pass their paths; do not
+store test keys in this source folder.
 
 ## Server options
 
@@ -56,13 +59,17 @@ Extra checks specific to this server:
 
 ## Log
 
-Written to `server/purchase-code/server.log` (and stdout): every request with
+In retained mode, written to `$RUN_DIR/purchase-code/server.log` (and stdout): every request with
 `Authorization` (masked), `X-Site-Url` and `User-Agent`, plus `AUTH DENIED` lines with the
 reason and every response status.
 
 ```bash
-tail -f server/purchase-code/server.log
+tail -f "$RUN_DIR/purchase-code/server.log"
 ```
+
+`--log-file` overrides the server log destination. Follow the
+[canonical log and artifact rules](../README.md#logs-and-tests) for restarts,
+legacy defaults and retention. Use only fake purchase codes.
 
 ## Quick check without the module
 

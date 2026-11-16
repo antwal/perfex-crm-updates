@@ -2,7 +2,6 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
-import tempfile
 import threading
 from http.server import ThreadingHTTPServer
 from types import SimpleNamespace
@@ -16,6 +15,7 @@ spec = importlib.util.spec_from_file_location("real_update", APP)
 app = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(app)
 from fake_update_server import FakeServer
+from run_artifacts import get_run, scoped_log
 
 
 class RealUpdateTests(unittest.TestCase):
@@ -34,23 +34,22 @@ class RealUpdateTests(unittest.TestCase):
         return manifest, data
 
     def test_snapshot_preserves_manifest_and_packages(self):
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
-            manifest, data = self.fixture(root)
-            raw = json.dumps(manifest, indent=2).encode()
-            (root / "update-manifest.json").write_bytes(raw)
-            scenario = app.load_release(root)["real-update"]
-            release = scenario.releases[0]
-            self.assertEqual(release["tag"], "v0.8.0")
-            self.assertEqual(release["files"]["update-manifest.json"], raw)
-            self.assertEqual(release["files"]["custom_update-0.8.0-update.zip"], data)
-            (root / "modules/custom_update-0.8.0-update.zip").write_bytes(b"changed")
-            self.assertEqual(release["files"]["custom_update-0.8.0-update.zip"], data)
+        root = get_run().directory("real-update", "snapshot")
+        manifest, data = self.fixture(root)
+        raw = json.dumps(manifest, indent=2).encode()
+        (root / "update-manifest.json").write_bytes(raw)
+        scenario = app.load_release(root)["real-update"]
+        release = scenario.releases[0]
+        self.assertEqual(release["tag"], "v0.8.0")
+        self.assertEqual(release["files"]["update-manifest.json"], raw)
+        self.assertEqual(release["files"]["custom_update-0.8.0-update.zip"], data)
+        (root / "modules/custom_update-0.8.0-update.zip").write_bytes(b"changed")
+        self.assertEqual(release["files"]["custom_update-0.8.0-update.zip"], data)
 
     def test_invalid_assets_are_rejected(self):
         for case in ("missing", "checksum", "traversal", "url", "symlink"):
-            with self.subTest(case=case), tempfile.TemporaryDirectory() as folder:
-                root = Path(folder)
+            with self.subTest(case=case):
+                root = get_run().directory("real-update", case)
                 manifest, _ = self.fixture(root)
                 entry = manifest["module_packages"][0]
                 package = root / "modules" / entry["asset_name"]
@@ -70,8 +69,8 @@ class RealUpdateTests(unittest.TestCase):
                     app.load_release(root)
 
     def test_api_serves_only_the_snapshot_repository(self):
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
+        root = get_run().directory("real-update", "api")
+        with scoped_log(root / "server.log"):
             manifest, data = self.fixture(root)
             raw = json.dumps(manifest).encode()
             (root / "update-manifest.json").write_bytes(raw)

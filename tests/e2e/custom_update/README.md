@@ -38,8 +38,21 @@ remain **Not executed**.
 ## Test phases and confirmation gates
 
 Run one server phase at a time; the UI has a 25-channel limit.
+Before the first start, create a private run directory from the repository root:
 
-1. **GitHub Releases emulation:** start `./server/github-release.sh` with the
+```bash
+mkdir -p test-artifacts/custom-update-e2e
+RUN_DIR="$(mktemp -d "$PWD/test-artifacts/custom-update-e2e/$(date +%Y%m%d-%H%M%S)-XXXXXX")"
+```
+
+Keep that path for the whole run. Pass a phase subdirectory with
+`--artifacts-dir` at every start/restart so all logs and any generated TLS files
+stay under this run, not the server source directories. See
+[the canonical artifact contract](../../../server/README.md#logs-and-tests).
+The automatic suite's `tests-server/` tree is separate.
+
+1. **GitHub Releases emulation:** start
+   `./server/github-release.sh --artifacts-dir "$RUN_DIR/github-release"` with the
    versions found on the test CRM, using its default ngrok tunnel or another
    CRM-reachable trusted HTTPS tunnel. Local HTTPS is permitted only with the
    network reachability, certificate SAN, and PHP trust requirements below;
@@ -60,11 +73,12 @@ Run one server phase at a time; the UI has a 25-channel limit.
    Afterward stop the server and ask the user to remove the constant. Wait for
    confirmation before starting another test server.
 2. **Private server (public access):** after the GitHub setting is confirmed
-   removed, start `./server/public-access.sh`. Replace the previous phase's test
+   removed, start `./server/public-access.sh --artifacts-dir "$RUN_DIR/public-access"`.
+   Replace the previous phase's test
    channels with the public-access scenarios, run the checks, and remove those
    channels before the next phase.
 3. **Private server (purchase code):** start
-   `./server/purchase-code.sh --codes TEST-VALID-CODE --require-site <crm-base-url>`
+   `./server/purchase-code.sh --artifacts-dir "$RUN_DIR/purchase-code" --codes TEST-VALID-CODE --require-site <crm-base-url>`
    with the confirmed CRM base URL. Ask the user for it if it is not already
    known; do not infer it. Add the purchase-code scenarios and run the checks.
    Reuse a channel to simulate the invalid, expired, and rate-limited codes. To
@@ -96,13 +110,20 @@ in the server's `--public-url`, the CRM's `CUSTOM_UPDATE_GITHUB_API_BASE`, and
 the certificate SAN. Add that exact asset host and port to **Additional package
 download hosts**.
 
-Use this command template only after confirming the values. Replace every
-placeholder before sharing or running it:
+Generate the test certificate/key directly in `"$RUN_DIR/tls"` with the confirmed
+SAN, a private directory and key mode `0600`; never use production keys or
+generate/reuse the pair in a server source directory. Use an appropriate
+CA-issued pair and reuse it within this run when needed. The automatic
+`--generate-cert` localhost pair does not establish CRM trust.
+
+Use this command template only after confirming the values and generating the
+run-local pair. Replace every placeholder before sharing or running it:
 
 ```bash
 ./server/github-release.sh --no-ngrok --host <bind-address> --port <port> \
+  --artifacts-dir "$RUN_DIR/github-release" \
   --public-url https://<crm-reachable-host>:<port> \
-  --tls-cert <certificate-path> --tls-key <private-key-path>
+  --tls-cert "$RUN_DIR/tls/cert.pem" --tls-key "$RUN_DIR/tls/key.pem"
 ```
 
 The certificate must include the reachable DNS name or IP in its SAN, and the
@@ -208,16 +229,18 @@ channels after the cache check.
 
 ## Logs and evidence
 
-Fake server requests and responses are recorded in each server's
-`server.log`. These logs append across server starts. The launcher truncates
-`ngrok.log` on startup, so copy it into the current run's evidence directory
-before restarting if it contains relevant evidence. Do not clear either log.
+Fake server requests and responses are recorded in
+`"$RUN_DIR/<server>/server.log"`. These logs append across phase restarts.
+With `--artifacts-dir`, each tunnel start writes a distinct `ngrok.log.*` beside
+the server log, rather than truncating an earlier tunnel log. Do not clear logs.
 
 Store run-specific screenshots and copied excerpts, if needed, in
 `test-artifacts/custom-update-e2e/<timestamp>/`. This is ignored by Git; the
 tracked runbook and skill are the reusable kit. Correlate evidence using the
 scenario, request path, timestamp, and response status. Inspect browser console
 and network activity; inspect CRM PHP/web-server logs only if available.
+The same private run tree holds any TLS pair. Do not publish private keys or
+entire artifact directories with a report.
 
 ## Final report
 

@@ -10,15 +10,20 @@ It does not publish anything to GitHub or modify `dist`.
 From the repository root:
 
 ```bash
-./server/real-update.sh --github-release
+./server/real-update.sh --github-release --artifacts-dir "$RUN_DIR/real-update"
 ```
 
 The default port is 8083. The existing launcher options for ngrok, an external
 tunnel, local TLS, bind address and port apply; see [the launcher guide](../README.md).
+Create `RUN_DIR` as described there. Keep logs and any generated TLS pair in its
+phase subdirectory; see the [canonical retention rules](../README.md#logs-and-tests).
+The automatic server tests use only synthetic fixtures for this server, not the
+real launch commands below; the browser skill still excludes real-update.
 For local endpoint inspection with `curl` (not for module package checks):
 
 ```bash
-./server/real-update.sh --github-release --no-ngrok --host 127.0.0.1
+./server/real-update.sh --github-release --no-ngrok --host 127.0.0.1 \
+  --artifacts-dir "$RUN_DIR/real-update"
 ```
 
 1. Add `CUSTOM_UPDATE_GITHUB_API_BASE` in the test CRM's `application/config/app-config.php`,

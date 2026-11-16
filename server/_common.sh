@@ -11,7 +11,7 @@ start_server() {
   local name="$1" port="$2"
   shift 2
 
-  local root dir py="" candidate path_entry domain="" public_url="" help=0
+  local root dir py="" candidate path_entry domain="" public_url="" artifacts_dir="" help=0
   local use_ngrok=1 explicit_ngrok=0 no_ngrok=0 args=() candidates=() path_entries=()
   root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   dir="$root/$name"
@@ -20,7 +20,7 @@ start_server() {
     case "$1" in
       --ngrok) use_ngrok=1; explicit_ngrok=1 ;;
       --no-ngrok) use_ngrok=0; no_ngrok=1 ;;
-      --ngrok-domain|--port|--public-url)
+      --ngrok-domain|--port|--public-url|--artifacts-dir)
         if [ $# -lt 2 ] || [ -z "$2" ] || [[ "$2" == --* ]]; then
           echo "Missing value for $1." >&2
           return 2
@@ -29,8 +29,13 @@ start_server() {
           --ngrok-domain) domain="$2"; explicit_ngrok=1 ;;
           --port) port="$2" ;;
           --public-url) public_url="$2" ;;
+          --artifacts-dir) artifacts_dir="$2" ;;
         esac
         shift
+        ;;
+      --artifacts-dir=*)
+        artifacts_dir="${1#*=}"
+        [ -n "$artifacts_dir" ] || { echo "Missing value for --artifacts-dir." >&2; return 2; }
         ;;
       -h|--help) help=1 ;;
       *) args+=("$1") ;;
@@ -92,6 +97,11 @@ start_server() {
     return $?
   fi
 
+  if [ -n "$artifacts_dir" ]; then
+    mkdir -m 700 -p "$artifacts_dir" || return 1
+    args+=(--artifacts-dir "$artifacts_dir")
+  fi
+
   if [ "$use_ngrok" -eq 0 ]; then
     echo "Serving $name on port $port without an ngrok tunnel."
     exec "$py" "$dir/app.py" --port "$port" "${args[@]}"
@@ -101,7 +111,11 @@ start_server() {
 
   local ngrok_log app_pid="" ngrok_pid url="" i
   ngrok_log="$dir/ngrok.log"
-  : > "$ngrok_log"
+  if [ -n "$artifacts_dir" ]; then
+    ngrok_log="$(mktemp "$artifacts_dir/ngrok.log.XXXXXX")" || return 1
+  else
+    : > "$ngrok_log" || return 1
+  fi
 
   if [ -n "$domain" ]; then
     ngrok http "$port" --url "https://$domain" --log=stdout --log-format=json > "$ngrok_log" 2>&1 &

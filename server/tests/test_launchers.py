@@ -2,9 +2,9 @@ import os
 from pathlib import Path
 import shutil
 import socket
+import ssl
 import subprocess
 import sys
-import tempfile
 import time
 import unittest
 import urllib.error
@@ -12,13 +12,13 @@ import urllib.request
 
 
 SERVER = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(SERVER / "_shared"))
+from run_artifacts import capture_process, get_run, start_process
 
 
 class LauncherTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temp.cleanup)
-        self.root = Path(self.temp.name)
+        self.root = get_run().directory("launchers", self._testMethodName)
         for name in ("_common.sh", "public-access.sh", "purchase-code.sh", "github-release.sh"):
             shutil.copy2(SERVER / name, self.root / name)
         for name in ("public-access", "purchase-code", "github-release"):
@@ -46,8 +46,14 @@ class LauncherTests(unittest.TestCase):
         self.env["NGROK_DOMAIN"] = "ignored.example.test"
 
     def run_launcher(self, name, *args):
-        return subprocess.run([str(self.root / (name + ".sh")), *args],
-                              env=self.env, text=True, capture_output=True, timeout=10)
+        artifacts = get_run().directory("processes", name)
+        result = capture_process(
+            [str(self.root / (name + ".sh")), "--artifacts-dir", str(artifacts), *args],
+            artifacts, env=self.env, text=True, timeout=10)
+        for path in (self.args_file, self.root / "ngrok-pid"):
+            if path.exists():
+                shutil.copy2(path, artifacts / path.name)
+        return result
 
     def test_help_handles_broken_venv_without_starting_ngrok(self):
         for name in ("public-access", "purchase-code", "github-release"):
@@ -149,15 +155,15 @@ class LauncherTests(unittest.TestCase):
                 with socket.socket() as sock:
                     sock.bind(("127.0.0.1", 0))
                     port = sock.getsockname()[1]
+                artifacts = get_run().directory("processes", name + "-local")
                 command = [str(self.root / (name + ".sh")), "--no-ngrok", "--host", "127.0.0.1",
-                           "--port", str(port)]
-                with subprocess.Popen(command, env=self.env, stdout=subprocess.DEVNULL,
-                                      stderr=subprocess.PIPE, text=True) as process:
+                           "--port", str(port), "--artifacts-dir", str(artifacts)]
+                with start_process(command, artifacts, env=self.env, text=True) as process:
                     try:
                         url = f"http://127.0.0.1:{port}/core-history/update-manifest.json"
                         for _ in range(50):
                             if process.poll() is not None:
-                                self.fail("Server exited: " + process.stderr.read())
+                                self.fail("Server exited: " + (artifacts / "stderr.log").read_text())
                             try:
                                 request = urllib.request.Request(url, headers={"Authorization": "Bearer TEST-VALID-CODE"})
                                 with urllib.request.urlopen(request, timeout=1) as response:
@@ -174,6 +180,46 @@ class LauncherTests(unittest.TestCase):
                     finally:
                         process.terminate()
                         process.wait(timeout=5)
+
+    @unittest.skipUnless(shutil.which("openssl"), "openssl is required for generated TLS")
+    def test_generated_tls_and_explicit_log_stay_in_the_run_directory(self):
+        artifacts = get_run().directory("manual-tls", "restarts")
+        for attempt in range(2):
+            with socket.socket() as sock:
+                sock.bind(("127.0.0.1", 0))
+                port = sock.getsockname()[1]
+            command = [str(self.root / "public-access.sh"), "--no-ngrok", "--host", "127.0.0.1",
+                       "--port", str(port), "--generate-cert", "--artifacts-dir", str(artifacts),
+                       "--log-file", str(artifacts / "requests.log")]
+            output = get_run().directory("processes", "generated-tls")
+            with start_process(command, output, env=self.env) as process:
+                try:
+                    for _ in range(100):
+                        if process.poll() is not None:
+                            self.fail("TLS server exited: " + (output / "stderr.log").read_text())
+                        certs = sorted(artifacts.glob("tls-*/cert.pem"))
+                        if len(certs) == attempt + 1:
+                            try:
+                                newest = max(certs, key=lambda path: path.stat().st_mtime_ns)
+                                context = ssl.create_default_context(cafile=str(newest))
+                                with urllib.request.urlopen(f"https://127.0.0.1:{port}/",
+                                                            context=context, timeout=1) as response:
+                                    self.assertEqual(response.status, 200)
+                                break
+                            except (OSError, urllib.error.URLError):
+                                pass
+                        time.sleep(0.1)
+                    else:
+                        self.fail("Generated TLS server did not become ready")
+                finally:
+                    process.terminate()
+                    process.wait(timeout=5)
+        keys = list(artifacts.glob("tls-*/key.pem"))
+        self.assertEqual(len(keys), 2)
+        self.assertTrue(all(path.stat().st_mode & 0o777 == 0o600 for path in keys))
+        self.assertEqual((artifacts / "requests.log").read_text().count("public-access server listening"), 2)
+        self.assertFalse((self.root / "public-access/server.log").exists())
+        self.assertFalse((self.root / "public-access/cert.pem").exists())
 
 
 if __name__ == "__main__":

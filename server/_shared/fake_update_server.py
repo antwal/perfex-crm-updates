@@ -15,14 +15,18 @@ import hashlib
 import json
 import logging
 import os
+from pathlib import Path
 import re
 import ssl
 import subprocess
 import sys
 import time
+import tempfile
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
+
+from run_artifacts import ROOT, new_run_directory
 
 MANIFEST_NAME = "update-manifest.json"
 
@@ -488,24 +492,39 @@ def add_common_arguments(parser, default_port):
     parser.add_argument("--public-url", default="", help="Public base URL advertised in absolute package URLs (e.g. the https tunnel URL)")
     parser.add_argument("--tls-cert", default="", help="PEM certificate to serve HTTPS directly")
     parser.add_argument("--tls-key", default="", help="PEM private key for --tls-cert")
-    parser.add_argument("--generate-cert", action="store_true", help="Generate a self-signed cert.pem/key.pem in the server folder with openssl and serve HTTPS")
+    parser.add_argument("--artifacts-dir", default="", help="Retained run directory for logs and generated TLS material")
+    parser.add_argument("--log-file", default="", help="Server log path (default: artifacts directory/server.log, otherwise server folder/server.log)")
+    parser.add_argument("--generate-cert", action="store_true", help="Generate a fresh self-signed certificate in a retained run directory and serve HTTPS")
 
 
 def maybe_generate_cert(args, folder):
     if not args.generate_cert:
         return
-    cert, key = os.path.join(folder, "cert.pem"), os.path.join(folder, "key.pem")
-    if not (os.path.exists(cert) and os.path.exists(key)):
+    if args.tls_cert or args.tls_key:
+        raise ValueError("--generate-cert cannot be combined with --tls-cert or --tls-key")
+    base = Path(args.artifacts_dir) if args.artifacts_dir else new_run_directory(
+        ROOT / "tests-server/manual", "tls")
+    base.mkdir(mode=0o700, parents=True, exist_ok=True)
+    tls = Path(tempfile.mkdtemp(prefix="tls-", dir=str(base)))
+    cert, key = str(tls / "cert.pem"), str(tls / "key.pem")
+    with (tls / "openssl.stdout.log").open("xb") as stdout, (
+            tls / "openssl.stderr.log").open("xb") as stderr:
         subprocess.check_call([
             "openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "365",
             "-keyout", key, "-out", cert, "-subj", "/CN=localhost",
             "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1",
-        ], stderr=subprocess.DEVNULL)
+        ], stdout=stdout, stderr=stderr)
+    Path(key).chmod(0o600)
     args.tls_cert, args.tls_key = cert, key
+    print("Generated TLS certificate: %s (key: %s)" % (cert, key), flush=True)
 
 
 def run(args, folder, name, auth=None, extra_help="", github=False, scenarios=None):
-    log_file = os.path.join(folder, "server.log")
+    if args.tls_key and not (args.tls_cert or args.generate_cert):
+        raise ValueError("--tls-key requires --tls-cert")
+    if args.artifacts_dir:
+        Path(args.artifacts_dir).mkdir(mode=0o700, parents=True, exist_ok=True)
+    log_file = args.log_file or os.path.join(args.artifacts_dir or folder, "server.log")
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(message)s",

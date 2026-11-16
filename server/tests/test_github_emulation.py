@@ -5,7 +5,6 @@ import ssl
 import socket
 import subprocess
 import sys
-import tempfile
 import time
 import unittest
 import urllib.error
@@ -14,6 +13,8 @@ import urllib.request
 
 SERVER = Path(__file__).resolve().parents[1]
 MODULE = SERVER.parent / "modules" / "custom_update"
+sys.path.insert(0, str(SERVER / "_shared"))
+from run_artifacts import capture_process, get_run, start_process
 
 PHP_DRIVER = r"""<?php
 define('BASEPATH', __DIR__);
@@ -42,20 +43,22 @@ class GitHubEmulationTests(unittest.TestCase):
         if openssl is None:
             raise unittest.SkipTest("openssl is required for the local HTTPS emulation test")
 
-        cls.temp_dir = tempfile.TemporaryDirectory(prefix="custom-update-github-")
-        cls.cert_path = Path(cls.temp_dir.name) / "cert.pem"
-        cls.key_path = Path(cls.temp_dir.name) / "key.pem"
+        cls.artifacts = get_run().directory("github-emulation", "https")
+        cls.cert_path = cls.artifacts / "cert.pem"
+        cls.key_path = cls.artifacts / "key.pem"
         cls.process = None
 
         try:
-            subprocess.run(
+            capture_process(
                 [
                     openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2",
                     "-keyout", str(cls.key_path), "-out", str(cls.cert_path), "-subj", "/CN=localhost",
                     "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1",
                 ],
-                check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                get_run().directory("processes", "openssl"),
+                check=True,
             )
+            cls.key_path.chmod(0o600)
 
             with socket.socket() as sock:
                 sock.bind(("127.0.0.1", 0))
@@ -64,13 +67,14 @@ class GitHubEmulationTests(unittest.TestCase):
             cls.host = f"127.0.0.1:{cls.port}"
             cls.base = f"https://{cls.host}"
             cls.ssl_context = ssl.create_default_context(cafile=str(cls.cert_path))
-            cls.process = subprocess.Popen(
+            cls.process = start_process(
                 [
                     sys.executable, str(SERVER / "github-release/app.py"), "--host", "127.0.0.1",
                     "--port", str(cls.port), "--public-url", cls.base, "--tls-cert", str(cls.cert_path),
                     "--tls-key", str(cls.key_path), "--core-current", "342", "--module-current", "0.6.7",
+                    "--log-file", str(cls.artifacts / "server.log"),
                 ],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                cls.artifacts,
             )
 
             for _ in range(50):
@@ -86,13 +90,11 @@ class GitHubEmulationTests(unittest.TestCase):
                 raise RuntimeError("Fake GitHub HTTPS server did not start")
         except Exception:
             cls._stop_server()
-            cls.temp_dir.cleanup()
             raise
 
     @classmethod
     def tearDownClass(cls):
         cls._stop_server()
-        cls.temp_dir.cleanup()
 
     @classmethod
     def _stop_server(cls):
@@ -108,7 +110,10 @@ class GitHubEmulationTests(unittest.TestCase):
 
     def get(self, path):
         with urllib.request.urlopen(self.base + path, context=self.ssl_context, timeout=5) as response:
-            return json.loads(response.read())
+            body = response.read()
+        evidence = get_run().directory("responses", path)
+        (evidence / "response.json").write_bytes(body)
+        return json.loads(body)
 
     def test_api_shape_and_pagination(self):
         latest = self.get("/repos/fake/mixed-history/releases/latest")
@@ -124,13 +129,15 @@ class GitHubEmulationTests(unittest.TestCase):
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
         base = f"http://127.0.0.1:{port}"
-        process = subprocess.Popen(
+        artifacts = get_run().directory("github-emulation", "http")
+        process = start_process(
             [
                 sys.executable, str(SERVER / "github-release/app.py"), "--host", "127.0.0.1",
                 "--port", str(port), "--public-url", base, "--core-current", "342",
                 "--module-current", "0.6.7",
+                "--log-file", str(artifacts / "server.log"),
             ],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            artifacts,
         )
 
         try:
@@ -169,17 +176,16 @@ class GitHubEmulationTests(unittest.TestCase):
 
     @unittest.skipUnless(shutil.which("php"), "php is required")
     def test_module_resolves_against_the_emulation(self):
-        php_curl = subprocess.run(
+        php_curl = capture_process(
             ["php", "-r", "echo extension_loaded('curl') ? 'enabled' : 'missing';"],
-            capture_output=True, text=True, timeout=10,
+            get_run().directory("processes", "php-curl"), text=True, timeout=10,
         )
         self.assertEqual(php_curl.returncode, 0, php_curl.stderr)
         if php_curl.stdout != "enabled":
             self.skipTest("PHP cURL extension is required for the transport test")
 
-        driver = Path(self.temp_dir.name) / "driver.php"
+        driver = self.artifacts / "driver.php"
         driver.write_text(PHP_DRIVER)
-        self.addCleanup(driver.unlink)
 
         def resolve(repo, core, module, scope="all", allowed_hosts=None, trust_certificate=True):
             command = ["php"]
@@ -190,8 +196,8 @@ class GitHubEmulationTests(unittest.TestCase):
                 ])
             command.extend([str(driver), self.base, str(MODULE), repo, str(core), module, scope])
             command.append(",".join([self.host] if allowed_hosts is None else allowed_hosts))
-            out = subprocess.run(command,
-                                 capture_output=True, text=True, timeout=30)
+            out = capture_process(command, get_run().directory("processes", repo + "-" + scope),
+                                  text=True, timeout=30)
             self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
             return json.loads(out.stdout)
 
