@@ -17,11 +17,28 @@ update and/or an update of the `custom_update` module itself.
 2. **Check all channels** downloads the manifest of every enabled channel, compares it with the installed
    core and module versions and shows which channel offers an applicable update. The first channel (by priority)
    with an applicable update is selected automatically. Results are cached for 15 minutes.
-3. **Update** downloads the package from the selected channel, verifies it (see [integrity.md](integrity.md)),
+3. **Download and Install** downloads the package from the selected channel, verifies it (see [integrity.md](integrity.md)),
    validates the ZIP paths and extracts it over the Perfex installation.
 
-Only these paths can be written by a package: `application/`, `assets/`, `system/`, `pipe.php`, the default
-Perfex modules and `modules/custom_update/`. Anything else makes the whole package be rejected.
+The row's download icon selects an applicable result already shown on the page, or performs a
+non-forced check that may use the cache. **Select** on a result card selects that channel.
+Neither control installs anything; **Download and Install** is a separate action.
+
+### ZIP path policy
+
+Remote packages may write to `application/`, `assets/`, `system/`, `pipe.php`,
+`modules/custom_update/`, the preinstalled module names allowlisted by Perfex
+(even if their folders are absent), and other module folders recognized by Perfex
+and already present in the installation, whether active or inactive.
+
+Manual uploads from **Core only (Manual)** are stricter: **Upload and Install**
+allows only core paths and allowlisted preinstalled module folders, not
+`modules/custom_update/` or other module folders. Other paths cause the entire
+package to be rejected.
+
+These are ZIP path checks, not guarantees of module installation, activation or
+migration. Update resolution supports only `custom_update` module entries; entries
+for other modules are ignored.
 
 ## Version numbers
 

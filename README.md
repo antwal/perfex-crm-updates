@@ -51,17 +51,17 @@ snapshot.
 
 Documentation for channel and manifest authors is in `docs/` (start with `docs/README.md`).
 
-The full release contract and selection logic are documented in:
-
-- `GITHUB-RELEASE-UPDATER-SPEC.md`
+[`GITHUB-RELEASE-UPDATER-SPEC.md`](GITHUB-RELEASE-UPDATER-SPEC.md) provides an overview.
+For the current contracts and behavior, see the [manifest reference](docs/manifest.md),
+[channel guide](docs/channels.md) and [module README](modules/custom_update/README.md).
 
 ## custom_update Module
 
 The repository includes a module at `modules/custom_update` that extends `admin/settings?group=update` with:
 
-- GitHub-based remote update checks (`owner/repository`)
+- remote update checks from GitHub Releases (`owner/repository`) or a private HTTPS server (public access or purchase code)
 - package compatibility resolution from release assets and manifest
-- restricted ZIP extraction policy (core paths + `modules/custom_update`)
+- restricted ZIP extraction policy (core paths, `modules/custom_update/`, allowlisted preinstalled module folders and other module folders recognized by Perfex and already present)
 - support for both:
   - core update packages
   - `custom_update` module self-update packages
@@ -76,7 +76,7 @@ The repository includes a module at `modules/custom_update` that extends `admin/
 - PHP with the `curl` and `zip` extensions enabled.
 - The PHP `sodium` extension is optional; it is needed only when verifying Ed25519 package signatures.
 - The web server user must be able to write to the Perfex installation files; the module checks write permissions before applying an update.
-- Only Perfex administrators can access the module and manage or apply updates.
+- Only Perfex administrators can access the module; managing or applying updates also requires permission to edit settings.
 
 ### Install the module
 
@@ -144,7 +144,9 @@ The module build produces two ZIP files with different folder layouts. They are 
 | `custom_update-<version>.zip` | `custom_update/` | **First installation** on a new Perfex CRM: Setup > Modules > Upload module |
 | `custom_update-<version>-update.zip` | `modules/custom_update/` | **Remote self-update**: referenced by `module_packages` in the manifest |
 
-The remote updater extracts packages into the Perfex root and only accepts allowed paths (`application/`, `assets/`, `system/`, `modules/custom_update/`, ...). A ZIP rooted at `custom_update/` is rejected with "Disallowed path", so the manifest must always reference the `-update.zip` file.
+The remote updater extracts packages into the Perfex root and enforces the
+[ZIP path policy](docs/README.md#zip-path-policy). A ZIP rooted at `custom_update/`
+is rejected with "Disallowed path", so the manifest must always reference the `-update.zip` file.
 
 The upload script publishes both files for the module: the `-update.zip` referenced by the manifest and the matching first-install `custom_update-<version>.zip`, so new installations can download the module from the release page.
 
@@ -153,7 +155,27 @@ The upload script publishes both files for the module: the `-update.zip` referen
 The module's English and Italian translations were written manually. All other
 module translations were generated using AI and may contain errors.
 
-Automated testing is performed by AI using the dedicated
+Run the standalone regressions from the repository root. Each `*_test.php` must run
+in its own PHP process because the tests use isolated bootstrap stubs:
+
+```bash
+(
+    set -e
+    php modules/custom_update/tests/run.php
+    for test_file in modules/custom_update/tests/*_test.php; do
+        php "$test_file"
+    done
+    python3 -m unittest discover -s tests
+    python3 -m unittest discover -s server/tests
+)
+```
+
+Some Python core-package tests are skipped when the ignored local Perfex snapshots
+`perfex-crm-3.4.1/` and `perfex-crm-3.4.2/` are unavailable; skipped tests do not verify
+those builds. See the [server testing guide](server/README.md#logs-and-tests) for
+the additional server prerequisites and evidence requirements.
+
+Manually requested end-to-end testing uses the dedicated
 [`custom-update-ui-tests` skill](.github/skills/custom-update-ui-tests/SKILL.md).
 
 The standalone server regression suite uses

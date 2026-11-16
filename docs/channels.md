@@ -4,14 +4,14 @@ A channel is configured in **Setup > Settings > Update > Update channels**. Thre
 
 | Type | Source | Authentication |
 |------|--------|----------------|
-| GitHub repository | Releases of `owner/repository` through the GitHub API | none (public repositories) |
-| Server (public) | `https://host/path/update-manifest.json` | none |
-| Server (purchase code) | same as above | purchase code sent as a Bearer token |
+| GitHub Releases | Releases of `owner/repository` through the GitHub API | none (public repositories) |
+| Private server (public access) | `https://host/path/update-manifest.json` | none |
+| Private server (purchase code) | same as above | purchase code sent as a Bearer token |
 
 Every channel can additionally require a SHA-256 checksum and/or a signing public key, see
 [integrity.md](integrity.md).
 
-## GitHub repository
+## GitHub Releases
 
 Enter the owner and the repository name (for example `antwal` / `perfex-crm-updates`).
 
@@ -37,7 +37,7 @@ have no checksum and are refused on channels that require one.
 
 Publishing steps: see [publishing.md](publishing.md).
 
-## Public server
+## Private server (public access)
 
 Any HTTPS web server that can serve static files works. The channel URL is the base folder; the module requests:
 
@@ -68,7 +68,7 @@ Example layout on the server:
 
 No server-side code is required.
 
-## Purchase-code server
+## Private server (purchase code)
 
 Same layout as the public server, but the server decides whether to serve the files. For every request
 (manifest and packages) the module sends:
@@ -119,3 +119,8 @@ default; with Apache add `SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1`.
 Channels are ordered with the arrows in the table; the number in the **#** column is the priority (1 = highest).
 After **Check all channels** the highest-priority channel that offers an applicable update is selected.
 Disabled channels are skipped.
+
+The download icon in a channel row selects its applicable result if one is already
+available on the page; otherwise it performs a non-forced check, which may reuse
+the cache. **Select** on a result card selects that channel without installing.
+Use **Download and Install** separately to apply the selected update.

@@ -3,6 +3,9 @@
 The `scripts/` folder contains everything needed to build the packages and the manifest. The output goes to
 `dist/` (not tracked by git).
 
+Before publishing, run the [standalone regression commands](../README.md#translations-and-automated-testing).
+The linked section also explains snapshot-dependent skips and links to the server evidence requirements.
+
 ## Core update package
 
 Core patches live in `security/` as plain `git apply` patches written relative to the Perfex root.
