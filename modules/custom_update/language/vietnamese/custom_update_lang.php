@@ -2,6 +2,9 @@
 
 defined('BASEPATH') or exit('No direct script access allowed');
 
+$lang['custom_update_msg_user_agent_version_unavailable'] = 'Không thể xác định phiên bản mô-đun. Các yêu cầu của thao tác này sử dụng Custom-Update-Channel không có phiên bản.';
+$lang['custom_update_msg_user_agent_version_unavailable_previous'] = 'Trong bản cập nhật vừa hoàn tất, không thể xác định phiên bản mô-đun. Các yêu cầu của thao tác đó đã sử dụng Custom-Update-Channel không có phiên bản.';
+
 $lang['custom_update_channel_title'] = 'Kênh cập nhật tùy chỉnh';
 $lang['custom_update_channel_description'] = 'Quản lý danh sách các kênh cập nhật. Kiểm tra từng kênh để xem kênh đó cung cấp các bản cập nhật lõi hoặc mô-đun nào.';
 $lang['custom_update_tab_remote'] = 'Từ xa';

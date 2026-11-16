@@ -51,6 +51,7 @@ $sig  = base64_encode(sodium_crypto_sign_detached($sha, sodium_crypto_sign_secre
 
 check('no checksum, not required', Custom_update_integrity::verify($file, [], []) === 'none');
 check('checksum ok', Custom_update_integrity::verify($file, ['sha256' => strtoupper($sha)], []) === 'checksum');
+check('required checksum without signature or public key', Custom_update_integrity::verify($file, ['sha256' => $sha], ['require_checksum' => 1]) === 'checksum');
 check('checksum mismatch', throwsMessage(fn () => Custom_update_integrity::verify($file, ['sha256' => str_repeat('a', 64)], [])) !== null);
 check('malformed checksum', throwsMessage(fn () => Custom_update_integrity::verify($file, ['sha256' => 'xyz'], [])) !== null);
 check('required but missing', throwsMessage(fn () => Custom_update_integrity::verify($file, [], ['require_checksum' => 1])) !== null);

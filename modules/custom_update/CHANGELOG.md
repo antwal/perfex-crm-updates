@@ -2,6 +2,23 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.8.8] - 2026-11-16
+
+### Changed
+- Identify channel checks and downloads as `Custom-Update-Channel/<module-version>`, without the core version or CRM URL in the User-Agent.
+- Clarify channel labels, selection versus installation, allowed package paths and the separate GitHub history search limits in the documentation.
+
+### Fixed
+- Send the configured User-Agent explicitly when downloading GitHub packages.
+- Use a channel-neutral error when update data does not provide a usable latest version.
+- Correct the recorded date of version 0.3.0 to 2026-11-05.
+
+### Added
+- Show a localized, non-blocking warning when neither module version source is usable, alongside cached results, errors and multi-channel summaries.
+- Preserve that warning once on the dashboard after a successful update, without replacing other session messages.
+- Add isolated regressions for User-Agent construction, warning responses and dashboard rendering, plus checksum-only integrity coverage.
+- Add migration file `088` to match module version `0.8.8`.
+
 ## [0.8.7] - 2026-11-16
 
 ### Fixed
@@ -232,7 +249,7 @@ All notable changes to this module are documented in this file.
 - Unit tests for the HTTP provider and the extended channel factory.
 - Added no-op migration file `040` to match module version `0.4.0`.
 
-## [0.3.0] - 2026-11-12
+## [0.3.0] - 2026-11-05
 
 ### Added
 - Update channels: a user-managed list (table `custom_update_channels`) of update sources, each checked and applied independently from the update settings page.

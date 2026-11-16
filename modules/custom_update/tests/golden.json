@@ -369,7 +369,7 @@
             "html": "<div class=\"alert alert-info\"><p class=\"bold mbot10\">GitHub repository: o/r</p><p class=\"mbot5\"><strong>Current core version:</strong> 3.4.0</p><p class=\"mbot5\"><strong>Current custom_update version:</strong> 0.2.8</p><p class=\"mbot5\"><strong>Latest custom_update version:</strong> 0.2.8</p><ul class=\"mbot0\"><li><a href=\"https://github.com/o/r/releases/tag/v3.4.2\" target=\"_blank\" rel=\"noopener noreferrer\">Release v3.4.2 (v3.4.2)</a></li></ul></div><div class=\"alert alert-warning mtop10\">A newer release exists, but no compatible package was found for your current version. </div>"
         },
         "unparsable_version": {
-            "error": "Unable to determine latest version from GitHub release data."
+            "error": "Unable to determine the latest version from the update channel data."
         },
         "invalid_manifest_json": {
             "error": "Release manifest exists but is not valid JSON."

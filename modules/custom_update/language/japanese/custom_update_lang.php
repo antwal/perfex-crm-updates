@@ -2,6 +2,9 @@
 
 defined('BASEPATH') or exit('No direct script access allowed');
 
+$lang['custom_update_msg_user_agent_version_unavailable'] = 'モジュールのバージョンを特定できませんでした。この操作のリクエストは、バージョンなしの Custom-Update-Channel を使用します。';
+$lang['custom_update_msg_user_agent_version_unavailable_previous'] = '完了した更新中にモジュールのバージョンを特定できませんでした。その操作のリクエストは、バージョンなしの Custom-Update-Channel を使用しました。';
+
 $lang['custom_update_channel_title'] = 'カスタム更新チャンネル';
 $lang['custom_update_channel_description'] = '更新チャンネルの一覧を管理します。各チャンネルを確認して、提供されるコアまたはモジュールの更新を表示します。';
 $lang['custom_update_tab_remote'] = 'リモート';

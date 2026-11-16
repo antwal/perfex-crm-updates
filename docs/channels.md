@@ -76,7 +76,7 @@ Same layout as the public server, but the server decides whether to serve the fi
 ```
 Authorization: Bearer <purchase code>
 X-Site-Url: https://crm.customer.example
-User-Agent: Perfex-Custom-Update
+User-Agent: Custom-Update-Channel/0.8.8
 ```
 
 The purchase code is stored encrypted in the database, is sent only to the channel host, and is never shown again
@@ -113,6 +113,30 @@ readfile($path);
 if you want, bind it to the `X-Site-Url` value. You can serve different manifests per code, for example to offer
 a customer only the packages they paid for. Some web servers do not pass the `Authorization` header to PHP by
 default; with Apache add `SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1`.
+
+## Request identity and compatibility
+
+Starting with module 0.8.8, checks and package downloads for all three channel types
+use `User-Agent: Custom-Update-Channel/<module-version>`. The version is read
+dynamically from Perfex module metadata, then from `custom_update.php` if the
+metadata is missing or not in `X.Y.Z` form. It identifies the requesting module,
+not the package being downloaded. No core version or CRM URL is included.
+
+If neither source provides a valid version, requests continue with the bare
+`Custom-Update-Channel` name and a localized, non-blocking warning. Check/apply
+JSON responses include the optional `user_agent_warning` text separately from
+their normal outcome; it is calculated for the current request, not cached.
+The page preserves it alongside errors, successes and the multi-channel summary.
+After a successful update with an automatic redirect, the dashboard displays a
+separate one-time warning about that completed operation. If the dashboard is not
+reached, it remains pending in the same session until displayed.
+Continuing the request does not guarantee that a compatible package can be resolved.
+
+Servers that interpreted `Perfex-Custom-Update/<core-version> (<site-url>)` must
+adapt to the new format, including the versionless fallback. An existing 0.8.7
+client still uses its legacy header while downloading 0.8.8; allow for both
+formats during the transition. `X-Site-Url` remains a separate header sent only
+by purchase-code channels, so the CRM URL is still transmitted in that flow.
 
 ## Priority and automatic selection
 

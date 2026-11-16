@@ -26,7 +26,7 @@ class Custom_update_http_provider implements Custom_update_provider_interface
     /** @var callable|null function ($url, array $headers): array{body: string, status_code: int} */
     private $httpGet;
 
-    public function __construct($baseUrl, $purchaseCode = null, $userAgent = 'Perfex-Custom-Update', $httpGet = null, $siteUrl = '')
+    public function __construct($baseUrl, $purchaseCode = null, $userAgent = Custom_update_provider_interface::USER_AGENT_NAME, $httpGet = null, $siteUrl = '')
     {
         $this->baseUrl      = self::validateBaseUrl($baseUrl);
         $this->purchaseCode = $purchaseCode !== null && trim((string) $purchaseCode) !== '' ? trim((string) $purchaseCode) : null;

@@ -2,6 +2,9 @@
 
 defined('BASEPATH') or exit('No direct script access allowed');
 
+$lang['custom_update_msg_user_agent_version_unavailable'] = 'Не вдалося визначити версію модуля. Запити цієї операції використовують Custom-Update-Channel без версії.';
+$lang['custom_update_msg_user_agent_version_unavailable_previous'] = 'Під час завершеного оновлення не вдалося визначити версію модуля. Запити тієї операції використовували Custom-Update-Channel без версії.';
+
 $lang['custom_update_channel_title'] = 'Користувацький канал оновлень';
 $lang['custom_update_channel_description'] = 'Керуйте списком каналів оновлень. Перевірте кожен канал, щоб побачити, які оновлення ядра або модулів він надає.';
 $lang['custom_update_tab_remote'] = 'Віддалений';

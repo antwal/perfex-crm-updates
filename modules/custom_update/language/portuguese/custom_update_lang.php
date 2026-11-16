@@ -2,6 +2,9 @@
 
 defined('BASEPATH') or exit('No direct script access allowed');
 
+$lang['custom_update_msg_user_agent_version_unavailable'] = 'Não foi possível determinar a versão do módulo. Os pedidos desta operação utilizam Custom-Update-Channel sem versão.';
+$lang['custom_update_msg_user_agent_version_unavailable_previous'] = 'Durante a atualização concluída, não foi possível determinar a versão do módulo. Os pedidos dessa operação utilizaram Custom-Update-Channel sem versão.';
+
 $lang['custom_update_channel_title'] = 'Canal de atualização personalizado';
 $lang['custom_update_channel_description'] = 'Gira a lista de canais de atualização. Verifique cada canal para ver que atualizações do core ou de módulos fornece.';
 $lang['custom_update_tab_remote'] = 'Remoto';

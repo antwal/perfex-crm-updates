@@ -2,6 +2,9 @@
 
 defined('BASEPATH') or exit('No direct script access allowed');
 
+$lang['custom_update_msg_user_agent_version_unavailable'] = 'Versiunea modulului nu a putut fi determinată. Cererile pentru această operație folosesc Custom-Update-Channel fără versiune.';
+$lang['custom_update_msg_user_agent_version_unavailable_previous'] = 'În timpul actualizării încheiate, versiunea modulului nu a putut fi determinată. Cererile pentru acea operație au folosit Custom-Update-Channel fără versiune.';
+
 $lang['custom_update_channel_title'] = 'Canal de actualizare personalizat';
 $lang['custom_update_channel_description'] = 'Gestionați lista canalelor de actualizare. Verificați fiecare canal pentru a vedea ce actualizări de core sau de module oferă.';
 $lang['custom_update_tab_remote'] = 'La distanță';

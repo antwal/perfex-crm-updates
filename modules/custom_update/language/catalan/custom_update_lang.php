@@ -2,6 +2,9 @@
 
 defined('BASEPATH') or exit('No direct script access allowed');
 
+$lang['custom_update_msg_user_agent_version_unavailable'] = 'No es pot determinar la versió del mòdul. Les peticions d\'aquesta operació utilitzen Custom-Update-Channel sense versió.';
+$lang['custom_update_msg_user_agent_version_unavailable_previous'] = 'Durant l\'actualització completada no es va poder determinar la versió del mòdul. Les peticions d\'aquella operació van utilitzar Custom-Update-Channel sense versió.';
+
 $lang['custom_update_channel_title'] = 'Canal d\'actualització personalitzat';
 $lang['custom_update_channel_description'] = 'Gestiona la llista de canals d\'actualització. Comprova cada canal per veure quines actualitzacions del core o de mòduls ofereix.';
 $lang['custom_update_tab_remote'] = 'Remot';

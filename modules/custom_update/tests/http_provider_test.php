@@ -63,9 +63,10 @@ check('core package resolved', ($resolution['package']['download_url'] ?? '') ==
 $resolution = (new Custom_update_resolver($provider))->resolve($context, 343, '0.3.0');
 check('module package resolved via url', ($resolution['package']['download_url'] ?? '') === 'https://u.example.com/p/custom_update-0.4.0.zip');
 
-$public = new Custom_update_http_provider('https://u.example.com', null, 'UA', $get);
+$public = new Custom_update_http_provider('https://u.example.com', null, 'UA', $get, 'https://private-crm.example/');
 $public->fetchContext();
 check('no auth header for public', !isset(end($seen)[1]['Authorization']));
+check('no site header for public even when configured', !isset(end($seen)[1]['X-Site-Url']));
 
 check('asset name with slash rejected', $provider->findAssetUrlByName($context, '../x.zip') === '');
 
@@ -97,7 +98,7 @@ foreach (['[]', '{"unexpected":"value"}'] as $body) {
     $badManifest = new Custom_update_http_provider('https://u.example.com', null, 'UA', fn ($u, $h) => ['body' => $body, 'status_code' => 200]);
     check("manifest $body without version remains an error", throwsMessage(
         fn () => (new Custom_update_resolver($badManifest))->resolve($badManifest->fetchContext(), 342, '0.8.1')
-    ) !== null);
+    ) === 'Unable to determine the latest version from the update channel data.');
 }
 
 check('download from other host rejected', throwsMessage(fn () => $provider->download('https://evil.example.org/x.zip', sys_get_temp_dir() . '/x.zip')) !== null);

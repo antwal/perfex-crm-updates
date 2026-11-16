@@ -13,6 +13,8 @@ class Custom_update extends AdminController
     // Seconds a successful check stays valid for non-forced requests.
     private const CHECK_CACHE_TTL = 900;
 
+    private $userAgentWarning = '';
+
     public function __construct()
     {
         parent::__construct();
@@ -248,6 +250,12 @@ class Custom_update extends AdminController
 
             $targetLabel = $resolution['target'] === 'module' ? _l('custom_update_target_module') : _l('custom_update_target_core');
 
+            if ($this->userAgentWarning !== '') {
+                $this->session->set_userdata('custom_update_user_agent_warning', true);
+            } else {
+                $this->session->unset_userdata('custom_update_user_agent_warning');
+            }
+
             return $this->jsonSuccess([
                 'message'      => sprintf(_l('custom_update_msg_package_extracted'), $targetLabel, html_escape($packageName)) . $databaseNote,
                 'reload'       => true,
@@ -340,7 +348,7 @@ class Custom_update extends AdminController
 
         $provider = Custom_update_channel_factory::createProvider(
             $this->custom_update_channels_model->reveal($channel),
-            'Perfex-Custom-Update/' . $this->current_db_version . ' (' . site_url() . ')',
+            $this->getChannelUserAgent(),
             site_url()
         );
 
@@ -392,6 +400,27 @@ class Custom_update extends AdminController
             }
         }
 
+        return $this->getModuleFileVersion();
+    }
+
+    private function getChannelUserAgent()
+    {
+        $this->userAgentWarning = '';
+        $version = $this->getCurrentModuleVersion();
+        if ($version !== null && !preg_match('/^[0-9]+\.[0-9]+\.[0-9]+$/D', $version)) {
+            $version = $this->getModuleFileVersion();
+        }
+
+        if ($version === null) {
+            $this->userAgentWarning = _l('custom_update_msg_user_agent_version_unavailable');
+            return Custom_update_provider_interface::USER_AGENT_NAME;
+        }
+
+        return Custom_update_provider_interface::USER_AGENT_NAME . '/' . $version;
+    }
+
+    private function getModuleFileVersion()
+    {
         $moduleInitFile = dirname(__DIR__) . '/custom_update.php';
         if (!file_exists($moduleInitFile)) {
             return null;
@@ -494,6 +523,10 @@ class Custom_update extends AdminController
 
     private function jsonSuccess($payload = [])
     {
+        if ($this->userAgentWarning !== '') {
+            $payload['user_agent_warning'] = $this->userAgentWarning;
+        }
+
         $this->output
             ->set_content_type('application/json')
             ->set_output(json_encode(array_merge(['success' => true], $payload)));
@@ -501,6 +534,10 @@ class Custom_update extends AdminController
 
     private function jsonError($message, $status = 400, array $extra = [])
     {
+        if ($this->userAgentWarning !== '') {
+            $extra['user_agent_warning'] = $this->userAgentWarning;
+        }
+
         $this->output
             ->set_status_header($status)
             ->set_content_type('application/json')

@@ -2,6 +2,9 @@
 
 defined('BASEPATH') or exit('No direct script access allowed');
 
+$lang['custom_update_msg_user_agent_version_unavailable'] = '无法确定模块版本。本次操作的请求使用不带版本号的 Custom-Update-Channel。';
+$lang['custom_update_msg_user_agent_version_unavailable_previous'] = '在刚完成的更新中无法确定模块版本。该操作的请求使用了不带版本号的 Custom-Update-Channel。';
+
 $lang['custom_update_channel_title'] = '自定义更新渠道';
 $lang['custom_update_channel_description'] = '管理更新渠道列表。检查每个渠道，查看其提供哪些核心或模块更新。';
 $lang['custom_update_tab_remote'] = '远程';

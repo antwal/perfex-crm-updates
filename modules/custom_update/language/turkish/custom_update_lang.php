@@ -2,6 +2,9 @@
 
 defined('BASEPATH') or exit('No direct script access allowed');
 
+$lang['custom_update_msg_user_agent_version_unavailable'] = 'Modül sürümü belirlenemedi. Bu işlemin istekleri sürüm olmadan Custom-Update-Channel kullanır.';
+$lang['custom_update_msg_user_agent_version_unavailable_previous'] = 'Tamamlanan güncelleme sırasında modül sürümü belirlenemedi. O işlemin istekleri sürüm olmadan Custom-Update-Channel kullandı.';
+
 $lang['custom_update_channel_title'] = 'Özel Güncelleme Kanalı';
 $lang['custom_update_channel_description'] = 'Güncelleme kanallarının listesini yönetin. Her kanalın sağladığı çekirdek veya modül güncellemelerini görmek için kanalı kontrol edin.';
 $lang['custom_update_tab_remote'] = 'Uzak';

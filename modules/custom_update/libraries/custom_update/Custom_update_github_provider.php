@@ -30,7 +30,7 @@ class Custom_update_github_provider implements Custom_update_provider_interface
     /** @var callable|null function ($url): array{body: string, status_code: int} */
     private $httpGet;
 
-    public function __construct($owner, $repo, $userAgent = 'Perfex-Custom-Update', $httpGet = null, $scope = 'all', $allowedDownloadHosts = [])
+    public function __construct($owner, $repo, $userAgent = Custom_update_provider_interface::USER_AGENT_NAME, $httpGet = null, $scope = 'all', $allowedDownloadHosts = [])
     {
         $this->scope                = in_array($scope, self::SCOPES, true) ? (string) $scope : 'all';
         $this->owner                = (string) $owner;
@@ -359,6 +359,7 @@ class Custom_update_github_provider implements Custom_update_provider_interface
             'timeout'         => 300,
             'headers'         => [
                 'Accept' => 'application/octet-stream',
+                'User-Agent' => $this->userAgent,
             ],
         ]);
 

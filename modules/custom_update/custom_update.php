@@ -10,13 +10,14 @@ defined('BASEPATH') or exit('No direct script access allowed');
 /*
 Module Name: Custom Update Channel
 Description: Adds a custom update channel and ZIP upload to the core system update page.
-Version: 0.8.7
+Version: 0.8.8
 Requires at least: 3.4.*
 */
 
 define('CUSTOM_UPDATE_MODULE_NAME', 'custom_update');
 
 hooks()->add_action('after_settings_group_view', 'custom_update_render_update_section');
+hooks()->add_action('before_start_render_dashboard_content', 'custom_update_render_user_agent_warning');
 hooks()->add_filter('module_custom_update_action_links', 'module_custom_update_action_links');
 
 register_activation_hook(CUSTOM_UPDATE_MODULE_NAME, 'custom_update_activation_hook');
@@ -74,4 +75,20 @@ function custom_update_render_update_section($group)
     $CI->load->view('custom_update/settings_update', [
         'custom_update_channels' => $CI->custom_update_channels_model->get_all(),
     ]);
+}
+
+function custom_update_render_user_agent_warning()
+{
+    if (!is_admin()) {
+        return;
+    }
+
+    $CI = &get_instance();
+    if (!$CI->session->userdata('custom_update_user_agent_warning')) {
+        return;
+    }
+
+    custom_update_load_language_fallbacks();
+    $CI->load->view('custom_update/user_agent_warning');
+    $CI->session->unset_userdata('custom_update_user_agent_warning');
 }

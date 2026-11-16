@@ -1,10 +1,10 @@
 # Custom Update Channel Module
 
 This module extends the Perfex system update page (`admin/settings?group=update`) with:
-- a list of update channels (currently GitHub Releases owner/repository sources), managed from the settings page; each channel is checked and applied individually,
+- a list of update channels of three types: **GitHub Releases** (`owner/repository`), **Private server (public access)** and **Private server (purchase code)**, managed from the settings page; each channel is checked and applied individually,
 - a **Core only (Manual)** ZIP upload flow: only Perfex core files and the preinstalled Perfex modules can be written; `modules/custom_update` and other installed modules are refused (update them from a channel).
 
-After **Check all**, a card per channel shows its details (notes, priority, dependencies); the **New version** of an available update links to the GitHub release that carries its package. The first channel by priority with an applicable update is selected; use **Select** on another card to apply that one instead.
+After **Check all channels**, a card per channel shows its details (notes, priority, dependencies); the **New version** of an available update links to the GitHub release that carries its package. The first channel by priority with an applicable update is selected; **Select** on another card changes the selection without installing. Use **Download and Install** separately to apply the selected update.
 
 ## GitHub Remote Channel Contract
 
@@ -24,9 +24,9 @@ After **Check all**, a card per channel shows its details (notes, priority, depe
   prerequisite for the core update; update the module first if required.
 - **Updates to show** (optional): limits a GitHub channel to *Core only* or *Modules only*. The default shows both. Private server channels have no such option because the server URL already decides what is offered.
 - **Additional package download hosts** (optional): permits GitHub package URLs from exact HTTPS hosts outside GitHub. `github.com`, `objects.githubusercontent.com`, and `release-assets.githubusercontent.com` are always allowed. Enter host names only, one per line or comma-separated; use `host:port` for explicit ports. Wildcards and URL credentials are rejected, query strings are allowed, and every redirect is checked against the same allowlist. Matching `asset_name` release assets take precedence over a manifest URL; `depends_on.url` follows the same policy. Allowlisting a host does not verify package contents, so prefer a SHA-256 checksum or signature for external packages.
-- A release may carry only core packages or only module packages. The module searches older releases (up to 5 pages of 4 releases, manifests fetched once per check) for the missing kind, so a newer module-only release does not hide a core update and a module several releases behind can still find its next package. Unauthenticated GitHub API calls are limited to 60 requests per hour.
+- A release may carry only core packages or only module packages. Looking for the missing kind of release context and looking for a compatible module package each scan at most 5 pages of 4 releases. The compatible core-step search has no page cap: it stops at a match, a short or empty page, or an error. Manifests are fetched once per check. Timeouts, API errors and rate limits may interrupt any search; unauthenticated GitHub API calls are limited to 60 requests per hour.
 - Module package entries may carry an optional `module` field naming the module folder. When it is absent, `custom_update` is assumed. Only `custom_update` is updated for now; entries for other modules are ignored.
-- Package ZIPs may write to the Perfex core paths, to `modules/custom_update`, to the preinstalled Perfex modules and to the folder of any module installed in the current installation.
+- Remote package ZIPs may write to the Perfex core paths, `modules/custom_update/`, preinstalled module names allowlisted by Perfex (even if their folders are absent), and other module folders recognized by Perfex and already present, whether active or inactive. These path checks do not guarantee module installation, activation or migration. See the [complete ZIP path policy](../../docs/README.md#zip-path-policy), including the stricter manual upload flow.
 
 > **Security notice:** the module applies the same restricted path policy to every package and performs no other check on the content of module files beyond the optional checksum and signature. Only add channels and download hosts you trust, and prefer `require_checksum` or a public key.
 
@@ -48,7 +48,7 @@ Server contract (base URL such as `https://updates.example.com/perfex`):
 
 ## Aggregated Check and Cache
 
-- **Check all channels** queries every enabled channel sequentially and shows which ones offer an update; use the download button on a row to select its update, then apply it.
+- **Check all channels** queries every enabled channel sequentially and shows which ones offer an update. The download icon on a row selects an applicable result already on the page, or performs a non-forced check that may use the cache. Neither it nor **Select** on a card installs anything; use **Download and Install** separately.
 - Successful results are cached per channel for 15 minutes. The cache is skipped when the installed core/module version changed, and the per-row check button always bypasses it. Applying an update always re-resolves the package from the channel.
 
 ## Package Integrity and Signatures
@@ -64,7 +64,7 @@ Generate keys and signatures with `php scripts/custom-update-sign.php keygen <se
 
 ## Priority
 
-Channels are ordered with the up/down buttons. "Check all" auto-selects the first channel in that order that offers an applicable update.
+Channels are ordered with the up/down buttons. **Check all channels** auto-selects the first channel in that order that offers an applicable update.
 
 ## Release Notes
 

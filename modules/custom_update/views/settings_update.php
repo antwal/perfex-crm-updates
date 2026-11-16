@@ -47,6 +47,7 @@
             </div>
 
             <div id="custom_update_remote_messages" class="mtop15"></div>
+            <div id="custom_update_user_agent_warning" class="mtop15" aria-live="polite" aria-atomic="true"></div>
             <div id="custom_update_remote_additional_data" class="mtop15"></div>
         </div>
 
@@ -157,6 +158,12 @@
         function showMessage(container, type, message) {
             var $message = $('<div></div>').addClass('alert alert-' + type).css('white-space', 'pre-line').text(String(message));
             $(container).empty().append($message);
+        }
+
+        function showUserAgentWarning(response) {
+            if (response && typeof response.user_agent_warning === 'string' && response.user_agent_warning !== '') {
+                showMessage('#custom_update_user_agent_warning', 'warning', response.user_agent_warning);
+            }
         }
 
         function parseError(xhr, fallbackMessage) {
@@ -443,11 +450,13 @@
             selectedChannelId = channelId;
             resetApplyState();
             $('#custom_update_remote_messages').empty();
+            $('#custom_update_user_agent_warning').empty();
 
             return $.post(admin_url + 'custom_update/check_update_info', {
                 channel_id: channelId,
                 force: force ? 1 : 0
             }).done(function(response) {
+                showUserAgentWarning(response);
                 replaceTable(response.channels_html);
 
                 if (!response.success) {
@@ -468,6 +477,7 @@
                     renderCards();
                 }
             }).fail(function(xhr) {
+                showUserAgentWarning(xhr.responseJSON);
                 if (xhr.responseJSON && xhr.responseJSON.channels_html) {
                     replaceTable(xhr.responseJSON.channels_html);
                 }
@@ -538,6 +548,7 @@
             selectedChannelId = '';
 
             $('#custom_update_remote_messages').empty();
+            $('#custom_update_user_agent_warning').empty();
             var found = [];
             var failed = 0;
             var chain = $.Deferred().resolve();
@@ -547,12 +558,14 @@
                 chain = chain.then(function() {
                     var d = $.Deferred();
                     $.post(admin_url + 'custom_update/check_update_info', {channel_id: id, force: 0}).done(function(response) {
+                        showUserAgentWarning(response);
                         replaceTable(response.channels_html);
                         storeResult(id, response, '');
                         if (isApplicable(response)) {
                             found.push(id);
                         }
                     }).fail(function(xhr) {
+                        showUserAgentWarning(xhr.responseJSON);
                         failed++;
                         if (xhr.responseJSON && xhr.responseJSON.channels_html) {
                             replaceTable(xhr.responseJSON.channels_html);
@@ -610,15 +623,18 @@
 
             $btn.addClass('disabled');
 
+            $('#custom_update_user_agent_warning').empty();
             $.post(admin_url + 'custom_update/apply_remote_update', {
                 latest_version: latestVersion,
                 channel_id: channelId
             }).done(function(response) {
+                showUserAgentWarning(response);
                 showMessage('#custom_update_remote_messages', 'success', response.message || '<?= e(_l('custom_update_msg_remote_applied')); ?>');
                 if (response.reload) {
                     navigateAfterApply(response);
                 }
             }).fail(function(xhr) {
+                showUserAgentWarning(xhr.responseJSON);
                 showMessage('#custom_update_remote_messages', 'danger', parseError(xhr, '<?= e(_l('custom_update_msg_remote_failed')); ?>'));
             }).always(function() {
                 $btn.removeClass('disabled');

@@ -2,6 +2,9 @@
 
 defined('BASEPATH') or exit('No direct script access allowed');
 
+$lang['custom_update_msg_user_agent_version_unavailable'] = 'Moduulin versiota ei voitu määrittää. Tämän toiminnon pyynnöt käyttävät tunnistetta Custom-Update-Channel ilman versiota.';
+$lang['custom_update_msg_user_agent_version_unavailable_previous'] = 'Valmistuneen päivityksen aikana moduulin versiota ei voitu määrittää. Kyseisen toiminnon pyynnöt käyttivät tunnistetta Custom-Update-Channel ilman versiota.';
+
 $lang['custom_update_channel_title'] = 'Mukautettu päivityskanava';
 $lang['custom_update_channel_description'] = 'Hallitse päivityskanavien luetteloa. Tarkista kukin kanava nähdäksesi, mitä core- tai moduulipäivityksiä se tarjoaa.';
 $lang['custom_update_tab_remote'] = 'Etä';

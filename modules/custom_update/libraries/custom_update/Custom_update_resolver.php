@@ -213,7 +213,7 @@ class Custom_update_resolver
             }
         }
 
-        throw new Exception('Unable to determine latest version from GitHub release data.');
+        throw new Exception('Unable to determine the latest version from the update channel data.');
     }
 
     private function resolveModuleLatestVersion($manifest, $currentModuleVersion)

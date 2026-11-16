@@ -144,7 +144,7 @@ class Custom_update_channel_factory
      *
      * @return Custom_update_provider_interface
      */
-    public static function createProvider(array $channel, $userAgent = 'Perfex-Custom-Update', $siteUrl = '')
+    public static function createProvider(array $channel, $userAgent = Custom_update_provider_interface::USER_AGENT_NAME, $siteUrl = '')
     {
         $type   = (string) ($channel['type'] ?? '');
         $config = self::decodeConfig($channel['config'] ?? []);

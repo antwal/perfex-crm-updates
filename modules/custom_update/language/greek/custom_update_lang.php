@@ -2,6 +2,9 @@
 
 defined('BASEPATH') or exit('No direct script access allowed');
 
+$lang['custom_update_msg_user_agent_version_unavailable'] = 'Δεν ήταν δυνατός ο προσδιορισμός της έκδοσης του πρόσθετου. Τα αιτήματα αυτής της λειτουργίας χρησιμοποιούν Custom-Update-Channel χωρίς έκδοση.';
+$lang['custom_update_msg_user_agent_version_unavailable_previous'] = 'Κατά την ολοκληρωμένη ενημέρωση δεν ήταν δυνατός ο προσδιορισμός της έκδοσης του πρόσθετου. Τα αιτήματα εκείνης της λειτουργίας χρησιμοποίησαν Custom-Update-Channel χωρίς έκδοση.';
+
 $lang['custom_update_channel_title'] = 'Προσαρμοσμένο κανάλι ενημερώσεων';
 $lang['custom_update_channel_description'] = 'Διαχειριστείτε τη λίστα των καναλιών ενημερώσεων. Ελέγξτε κάθε κανάλι για να δείτε ποιες ενημερώσεις core ή modules παρέχει.';
 $lang['custom_update_tab_remote'] = 'Απομακρυσμένο';

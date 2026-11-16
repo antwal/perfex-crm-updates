@@ -10,6 +10,8 @@ defined('BASEPATH') or exit('No direct script access allowed');
  */
 interface Custom_update_provider_interface
 {
+    public const USER_AGENT_NAME = 'Custom-Update-Channel';
+
     /**
      * Fetch everything needed to resolve packages. Must return at least ['manifest' => array].
      */

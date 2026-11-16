@@ -2,6 +2,9 @@
 
 defined('BASEPATH') or exit('No direct script access allowed');
 
+$lang['custom_update_msg_user_agent_version_unavailable'] = 'نسخه ماژول قابل تشخیص نیست. درخواست‌های این عملیات از Custom-Update-Channel بدون نسخه استفاده می‌کنند.';
+$lang['custom_update_msg_user_agent_version_unavailable_previous'] = 'در به‌روزرسانی انجام‌شده، نسخه ماژول قابل تشخیص نبود. درخواست‌های آن عملیات از Custom-Update-Channel بدون نسخه استفاده کردند.';
+
 $lang['custom_update_channel_title'] = 'کانال به‌روزرسانی سفارشی';
 $lang['custom_update_channel_description'] = 'فهرست کانال‌های به‌روزرسانی را مدیریت کنید. هر کانال را بررسی کنید تا ببینید چه به‌روزرسانی‌های هسته یا ماژول ارائه می‌دهد.';
 $lang['custom_update_tab_remote'] = 'راه دور';

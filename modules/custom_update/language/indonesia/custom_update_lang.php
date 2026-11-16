@@ -2,6 +2,9 @@
 
 defined('BASEPATH') or exit('No direct script access allowed');
 
+$lang['custom_update_msg_user_agent_version_unavailable'] = 'Versi modul tidak dapat ditentukan. Permintaan untuk operasi ini menggunakan Custom-Update-Channel tanpa versi.';
+$lang['custom_update_msg_user_agent_version_unavailable_previous'] = 'Selama pembaruan yang telah selesai, versi modul tidak dapat ditentukan. Permintaan untuk operasi tersebut menggunakan Custom-Update-Channel tanpa versi.';
+
 $lang['custom_update_channel_title'] = 'Saluran Pembaruan Kustom';
 $lang['custom_update_channel_description'] = 'Kelola daftar saluran pembaruan. Periksa setiap saluran untuk melihat pembaruan core atau modul yang disediakannya.';
 $lang['custom_update_tab_remote'] = 'Jarak jauh';

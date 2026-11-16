@@ -69,6 +69,10 @@ namespace {
         'GitHub downloads must limit redirects to five HTTPS hops.'
     );
     unlink($allowed['file']);
+    check_redirect_policy(
+        (\GuzzleHttp\Client::$options['headers']['User-Agent'] ?? '') === 'test',
+        'GitHub downloads must preserve the explicitly configured User-Agent.'
+    );
 
     $blocked = download_with_redirect(
         $provider,
@@ -94,7 +98,7 @@ namespace {
         unlink($httpSchemeRedirect['file']);
     }
 
-    $httpProvider = new \Custom_update_http_provider('https://updates.example.com', null, 'test');
+    $httpProvider = new \Custom_update_http_provider('https://updates.example.com', null, 'test', null, 'https://private-crm.example/');
     $httpRedirect = download_with_redirect(
         $httpProvider,
         'https://updates.example.com/package.zip',
@@ -109,8 +113,51 @@ namespace {
             && \GuzzleHttp\Client::$options['allow_redirects']['protocols'] === ['https'],
         'HTTPS server downloads must also limit redirects to five HTTPS hops.'
     );
+    check_redirect_policy(
+        (\GuzzleHttp\Client::$options['headers']['User-Agent'] ?? '') === 'test'
+            && !isset(\GuzzleHttp\Client::$options['headers']['Authorization'])
+            && !isset(\GuzzleHttp\Client::$options['headers']['X-Site-Url']),
+        'Public downloads must preserve User-Agent without forwarding credentials or site URL.'
+    );
     if (file_exists($httpRedirect['file'])) {
         unlink($httpRedirect['file']);
+    }
+
+    $defaults = [
+        new \Custom_update_github_provider('owner', 'repo'),
+        new \Custom_update_http_provider('https://github.com'),
+        \Custom_update_channel_factory::createProvider(['type' => 'github', 'config' => ['owner' => 'owner', 'repo' => 'repo']]),
+        \Custom_update_channel_factory::createProvider(['type' => 'http', 'config' => ['url' => 'https://github.com']]),
+    ];
+    foreach ($defaults as $defaultProvider) {
+        $download = download_with_redirect($defaultProvider, 'https://github.com/package.zip', 'https://github.com/object.zip');
+        try {
+            check_redirect_policy($download['error'] === null, 'A default provider must download without changing its optional parameters.');
+            check_redirect_policy(
+                (\GuzzleHttp\Client::$options['headers']['User-Agent'] ?? '') === 'Custom-Update-Channel',
+                'Factory and provider defaults must send the shared User-Agent name without a static version.'
+            );
+        } finally {
+            if (file_exists($download['file'])) {
+                unlink($download['file']);
+            }
+        }
+    }
+
+    $licenseProvider = new \Custom_update_http_provider('https://github.com', 'synthetic-code', 'explicit-agent', null, 'https://private-crm.example/');
+    $licenseDownload = download_with_redirect($licenseProvider, 'https://github.com/package.zip', 'https://github.com/object.zip');
+    try {
+        check_redirect_policy($licenseDownload['error'] === null, 'Synthetic purchase-code download should succeed.');
+        check_redirect_policy(
+            \GuzzleHttp\Client::$options['headers']['User-Agent'] === 'explicit-agent'
+                && \GuzzleHttp\Client::$options['headers']['Authorization'] === 'Bearer synthetic-code'
+                && \GuzzleHttp\Client::$options['headers']['X-Site-Url'] === 'https://private-crm.example/',
+            'Purchase-code downloads must preserve the separate site and authorization headers.'
+        );
+    } finally {
+        if (file_exists($licenseDownload['file'])) {
+            unlink($licenseDownload['file']);
+        }
     }
 
     echo "Download redirect policy checks passed.\n";
