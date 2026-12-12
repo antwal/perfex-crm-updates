@@ -143,7 +143,7 @@ start_server() {
   [ -n "$url" ] || { echo "Could not read the ngrok URL (see $ngrok_log)." >&2; return 1; }
 
   echo "ngrok tunnel: $url"
-  echo "Channel URL:  $url/<scenario>   (e.g. $url/core-update)"
+  echo "Channel URL:  $url/<scenario>   (e.g. $url/module-update)"
 
   "$py" "$dir/app.py" --port "$port" --public-url "$url" "${args[@]}" &
   app_pid=$!
