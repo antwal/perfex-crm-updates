@@ -44,6 +44,7 @@ class LauncherTests(unittest.TestCase):
         self.env.pop("NGROK_DOMAIN", None)
         self.env.pop("VIRTUAL_ENV", None)
         self.env["NGROK_DOMAIN"] = "ignored.example.test"
+        self.env["CUSTOM_UPDATE_MODULE_SOURCE"] = str(SERVER.parent / "modules" / "custom_update")
 
     def run_launcher(self, name, *args):
         artifacts = get_run().directory("processes", name)

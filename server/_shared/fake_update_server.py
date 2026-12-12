@@ -56,6 +56,40 @@ def build_zip(entries):
     return buffer.getvalue()
 
 
+MODULE_SOURCE = Path(os.environ.get("CUSTOM_UPDATE_MODULE_SOURCE") or ROOT / "modules" / "custom_update")
+_module_packages = {}
+
+
+def module_files(version):
+    """Files of a module update package built from the repository module with its Version header set to version.
+
+    Since custom_update 0.8.9 a package must stay inside modules/custom_update/ and its main file must carry
+    the announced version; a no-op migration for that version keeps the Perfex migration sequence valid.
+    """
+    files = {}
+    for path in sorted(MODULE_SOURCE.rglob("*")):
+        relative = path.relative_to(MODULE_SOURCE)
+        if not path.is_file() or relative.parts[0] == "tests" or path.name == ".DS_Store":
+            continue
+        files["modules/custom_update/" + relative.as_posix()] = path.read_bytes()
+
+    main = "modules/custom_update/custom_update.php"
+    files[main] = re.sub(rb"(?m)^Version:[ \t]*[0-9.]+[ \t]*$", b"Version: " + version.encode(), files[main], count=1)
+    number = re.sub(r"\D", "", version).zfill(3)
+    migration = "modules/custom_update/migrations/%s_version_%s.php" % (number, number)
+    files.setdefault(migration, (
+        "<?php\n\ndefined('BASEPATH') or exit('No direct script access allowed');\n\n"
+        "class Migration_Version_%s\n{\n    public function up()\n    {\n    }\n\n"
+        "    public function down()\n    {\n    }\n}\n" % number).encode())
+    return files
+
+
+def module_package(version):
+    if version not in _module_packages:
+        _module_packages[version] = build_zip(module_files(version))
+    return _module_packages[version]
+
+
 class Scenario:
     def __init__(self, description, manifest=None, raw_manifest=None, manifest_status=200,
                  manifest_delay=0, files=None, redirect_to=None):
@@ -76,16 +110,23 @@ def build_scenarios(core_current, module_current, public_base):
     core_name = core_zip_name(core_from, core_to)
     module_name = "custom_update-%s.zip" % module_to
 
-    # Fake packages only contain harmless marker files inside allowed roots.
+    # Core packages are never installed since custom_update 0.8.9; they only exercise the ignored-core-data note.
     fake_core = build_zip({"application/custom_update_test_marker.txt": "Fake core update from the test server.\n"})
-    fake_module = build_zip({"modules/custom_update/TEST_MARKER.txt": "Fake module update from the test server.\n"})
-    traversal = build_zip({"application/ok.txt": "ok", "../evil.txt": "path traversal"})
-    disallowed = build_zip({"config/app-config.php": "<?php // not an allowed root"})
+    fake_module = module_package(module_to)
+    traversal = build_zip(dict(module_files(module_to), **{"../evil.txt": "path traversal"}))
+    disallowed = build_zip(dict(module_files(module_to), **{"application/custom_update_test_marker.txt": "core path"}))
+    other_module = build_zip(dict(module_files(module_to), **{"modules/sysinfo/TEST_MARKER.txt": "other module"}))
+    version_mismatch = module_package(str(module_current))
 
     core_entry = {"from_version": core_from, "to_version": core_to, "asset_name": core_name,
                   "additional_data": "Fake core release for testing."}
     module_entry = {"from_version": module_current, "to_version": module_to, "asset_name": module_name,
                     "additional_data": "Fake module release for testing."}
+
+    def module_manifest(**entry):
+        package = {key: value for key, value in dict(module_entry, **entry).items() if value is not None}
+        return {"module_latest_version": module_to, "module_packages": [package]}
+
     historic_core_name = core_zip_name(core_from, core_to)
     next_core_name = core_zip_name(core_to, core_to + 1)
     history_name = "core-history-%s.json" % core_to
@@ -96,77 +137,79 @@ def build_scenarios(core_current, module_current, public_base):
 
     return {
         "core-update": Scenario(
-            "Core update available (asset_name resolved against the base URL).",
+            "Core-only manifest: no module update, core data is ignored with a note.",
             manifest={"core_latest_version": core_to, "core_packages": [core_entry]},
             files={core_name: fake_core}),
         "core-history": Scenario(
-            "Older core update found in a historical manifest, then the latest update.",
+            "Core manifest with core_history: no module update, core data is ignored with a note.",
             manifest={"core_latest_version": core_to + 1, "core_packages": [{
                 "from_version": core_to, "to_version": core_to + 1, "asset_name": next_core_name,
                 "sha256": hashlib.sha256(fake_core).hexdigest(), "additional_data": "Latest core release.",
             }], "core_history": [history_name]},
             files={history_name: json.dumps(historical_manifest).encode(), historic_core_name: fake_core, next_core_name: fake_core}),
         "module-update": Scenario(
-            "custom_update module update available.",
-            manifest={"core_latest_version": core_from, "core_packages": [],
-                      "module_latest_version": module_to, "module_packages": [module_entry]},
+            "custom_update module update available (module-only manifest).",
+            manifest=module_manifest(),
             files={module_name: fake_module}),
         "core-and-module": Scenario(
-            "Core and module updates available together (module is required first).",
+            "Combined manifest: the module update is offered and the core data is ignored with a note.",
             manifest={"core_latest_version": core_to, "core_packages": [core_entry],
                       "module_latest_version": module_to, "module_packages": [module_entry]},
             files={core_name: fake_core, module_name: fake_module}),
         "absolute-url": Scenario(
-            "Package referenced by an absolute 'url' on the same host (uses --public-url).",
-            manifest={"core_latest_version": core_to, "core_packages": [
-                {"from_version": core_from, "to_version": core_to, "url": public_base + "/absolute-url/" + core_name}]},
-            files={core_name: fake_core}),
+            "Module package referenced by an absolute 'url' on the same host (uses --public-url).",
+            manifest=module_manifest(asset_name=None, url=public_base + "/absolute-url/" + module_name),
+            files={module_name: fake_module}),
         "up-to-date": Scenario(
-            "Manifest equals the installed versions: nothing to update.",
-            manifest={"core_latest_version": core_from, "core_packages": [],
-                      "module_latest_version": str(module_current), "module_packages": []}),
+            "Manifest equals the installed module version: nothing to update.",
+            manifest={"module_latest_version": str(module_current), "module_packages": []}),
         "no-package": Scenario(
-            "Newer version announced but no compatible package listed.",
-            manifest={"core_latest_version": core_to, "core_packages": [
-                {"from_version": core_from - 5, "to_version": core_to, "asset_name": "unrelated.zip"}]}),
+            "Newer module version announced but no package for the installed version.",
+            manifest=module_manifest(from_version="0.0.1", asset_name="unrelated.zip")),
         "foreign-url": Scenario(
-            "Package URL on another host: the module must refuse to download it.",
-            manifest={"core_latest_version": core_to, "core_packages": [
-                {"from_version": core_from, "to_version": core_to, "url": "https://evil.example.org/" + core_name}]}),
+            "Module package URL on another host: the module must refuse to download it.",
+            manifest=module_manifest(asset_name=None, url="https://evil.example.org/" + module_name)),
         "http-url": Scenario(
-            "Package URL using plain http://: must be refused.",
-            manifest={"core_latest_version": core_to, "core_packages": [
-                {"from_version": core_from, "to_version": core_to, "url": "http://127.0.0.1/" + core_name}]}),
+            "Module package URL using plain http://: must be refused.",
+            manifest=module_manifest(asset_name=None, url="http://127.0.0.1/" + module_name)),
         "missing-asset": Scenario(
-            "Package listed in the manifest but the file answers 404.",
-            manifest={"core_latest_version": core_to, "core_packages": [core_entry]}),
+            "Module package listed in the manifest but the file answers 404.",
+            manifest=module_manifest()),
         "empty-zip": Scenario(
-            "Package download returns an empty body.",
-            manifest={"core_latest_version": core_to, "core_packages": [core_entry]},
-            files={core_name: b""}),
+            "Module package download returns an empty body.",
+            manifest=module_manifest(),
+            files={module_name: b""}),
         "corrupt-zip": Scenario(
-            "Package download is not a valid ZIP.",
-            manifest={"core_latest_version": core_to, "core_packages": [core_entry]},
-            files={core_name: b"this is definitely not a zip file"}),
+            "Module package download is not a valid ZIP.",
+            manifest=module_manifest(),
+            files={module_name: b"this is definitely not a zip file"}),
         "traversal-zip": Scenario(
-            "ZIP containing a '../' entry: must be rejected by the installer.",
-            manifest={"core_latest_version": core_to, "core_packages": [core_entry]},
-            files={core_name: traversal}),
+            "Module ZIP containing a '../' entry: must be rejected by the installer.",
+            manifest=module_manifest(),
+            files={module_name: traversal}),
         "disallowed-zip": Scenario(
-            "ZIP containing paths outside the allowed roots: must be rejected.",
-            manifest={"core_latest_version": core_to, "core_packages": [core_entry]},
-            files={core_name: disallowed}),
+            "Module ZIP that also writes a core path: must be rejected.",
+            manifest=module_manifest(),
+            files={module_name: disallowed}),
+        "other-module-zip": Scenario(
+            "Module ZIP that also writes another module folder: must be rejected.",
+            manifest=module_manifest(),
+            files={module_name: other_module}),
+        "version-mismatch": Scenario(
+            "Module ZIP whose Version header differs from the manifest to_version: must be rejected.",
+            manifest=module_manifest(),
+            files={module_name: version_mismatch}),
         "invalid-json": Scenario("Manifest body is not valid JSON.", raw_manifest=b"{ this is not json"),
         "empty-manifest": Scenario("Manifest is an empty JSON object.", manifest={}),
         "server-error": Scenario("Manifest request answers HTTP 500.", raw_manifest=b"Internal Server Error", manifest_status=500),
         "not-found": Scenario("Manifest request answers HTTP 404.", raw_manifest=b"Not Found", manifest_status=404),
         "slow": Scenario(
             "Manifest answers after 40s (the module timeout is 30s).",
-            manifest={"core_latest_version": core_to, "core_packages": [core_entry]}, manifest_delay=40,
-            files={core_name: fake_core}),
+            manifest=module_manifest(), manifest_delay=40,
+            files={module_name: fake_module}),
         "oversized": Scenario(
             "Manifest larger than 1 MiB: must be rejected.",
-            manifest={"core_latest_version": core_to, "core_packages": [core_entry], "additional_data": "x" * 1_200_000}),
+            manifest=dict(module_manifest(), module_additional_data="x" * 1_200_000)),
         "redirect": Scenario(
             "Manifest answers 302 to another host: the module must not follow it.",
             raw_manifest=b"", manifest_status=302, redirect_to="https://evil.example.org/" + MANIFEST_NAME),
@@ -197,7 +240,6 @@ def build_github_scenarios(core_current, module_current):
     module_2 = bump_module(module_1)
 
     fake_core = build_zip({"application/custom_update_test_marker.txt": "Fake core update from the test server.\n"})
-    fake_module = build_zip({"modules/custom_update/TEST_MARKER.txt": "Fake module update from the test server.\n"})
 
     core_name = core_zip_name(core_from, core_to)
 
@@ -210,7 +252,7 @@ def build_github_scenarios(core_current, module_current):
 
     def module_entry(frm, to):
         return {"from_version": frm, "to_version": to, "asset_name": module_name(to),
-                "sha256": hashlib.sha256(fake_module).hexdigest(),
+                "sha256": hashlib.sha256(module_package(to)).hexdigest(),
                 "additional_data": "### Changed\n- Fake module release %s for testing." % to}
 
     additional_host_package = module_entry(module_current, module_1)
@@ -221,9 +263,9 @@ def build_github_scenarios(core_current, module_current):
 
     core_release = github_release("v%s" % dotted(core_to), {core_name: fake_core}, {
         "core_latest_version": core_to, "core_packages": [core_entry()]})
-    module_release_1 = github_release("v%s" % module_1, {module_name(module_1): fake_module}, {
+    module_release_1 = github_release("v%s" % module_1, {module_name(module_1): module_package(module_1)}, {
         "module_latest_version": module_1, "module_packages": [module_entry(module_current, module_1)]})
-    module_release_2 = github_release("v%s" % module_2, {module_name(module_2): fake_module}, {
+    module_release_2 = github_release("v%s" % module_2, {module_name(module_2): module_package(module_2)}, {
         "module_latest_version": module_2, "module_packages": [module_entry(module_1, module_2)]})
 
     def filler(count):
@@ -234,19 +276,19 @@ def build_github_scenarios(core_current, module_current):
             "Newest release is module-only, then a core-only release, then the first module release: "
             "the core and a lagging module are found in older releases.",
             [module_release_2, core_release, module_release_1]),
-        "core-only": GitHubScenario("One release with a core package.", [core_release]),
+        "core-only": GitHubScenario("One release with a core package only: no module update, core data note.", [core_release]),
         "module-only": GitHubScenario("One release with a module package.", [module_release_1]),
         "core-and-module": GitHubScenario(
-            "One release with both packages (the module is the minimum required version).",
-            [github_release("v%s" % dotted(core_to), {core_name: fake_core, module_name(module_1): fake_module}, {
+            "One release with both packages: the module is offered and the core data is ignored with a note.",
+            [github_release("v%s" % dotted(core_to), {core_name: fake_core, module_name(module_1): module_package(module_1)}, {
                 "core_latest_version": core_to, "core_packages": [core_entry()],
                 "module_latest_version": module_1,
                 "module_packages": [module_entry(module_current, module_1)]})]),
         "other-module": GitHubScenario(
             "A newer custom_update is announced but the manifest only lists packages for other modules and for "
             "other custom_update versions: no compatible package.",
-            [github_release("v%s" % module_2, {"other-1.zip": fake_module, "other-2.zip": fake_module,
-                                                module_name("0.0.2"): fake_module}, {
+            [github_release("v%s" % module_2, {"other-1.zip": module_package("9.1.0"), "other-2.zip": module_package("9.2.0"),
+                                                module_name("0.0.2"): module_package("0.0.2")}, {
                 "module_latest_version": module_2,
                 "module_packages": [
                     dict(module_entry("9.0.0", "9.1.0"), module="other_module", asset_name="other-1.zip"),
@@ -254,8 +296,9 @@ def build_github_scenarios(core_current, module_current):
                     dict(module_entry("0.0.1", "0.0.2"), module="custom_update")]})]),
         "module-chain": GitHubScenario(
             "Module upgrades chained over two releases (installed -> next -> next), plus an ignored other module.",
-            [github_release("v%s" % module_2, {module_name(module_1): fake_module, module_name(module_2): fake_module,
-                                                "other-1.zip": fake_module}, {
+            [github_release("v%s" % module_2, {module_name(module_1): module_package(module_1),
+                                                module_name(module_2): module_package(module_2),
+                                                "other-1.zip": module_package("9.1.0")}, {
                 "module_latest_version": module_2,
                 "module_packages": [
                     dict(module_entry("9.0.0", "9.1.0"), module="other_module", asset_name="other-1.zip"),
@@ -267,7 +310,7 @@ def build_github_scenarios(core_current, module_current):
                 "core_latest_version": core_from, "core_packages": [],
                 "module_latest_version": str(module_current), "module_packages": []})]),
         "legacy-assets": GitHubScenario(
-            "No manifest: core package found from the from-X-to-Y asset name.",
+            "No manifest and only a core asset: no module update.",
             [github_release("v%s" % dotted(core_to), {core_name: fake_core})]),
         "deep-history": GitHubScenario(
             "The module package is in the 18th release (page 5): found within the 5 page search limit.",
@@ -278,7 +321,7 @@ def build_github_scenarios(core_current, module_current):
         "no-package": GitHubScenario(
             "Newer core and module releases exist but their packages target other installed versions: "
             "an update is reported with no compatible package.",
-            [github_release("v%s" % module_2, {module_name(module_2): fake_module}, {
+            [github_release("v%s" % module_2, {module_name(module_2): module_package(module_2)}, {
                 "module_latest_version": module_2,
                 "module_packages": [module_entry("9.9.9", module_2)]}),
              github_release("v%s" % dotted(core_to), {core_name: fake_core}, {
@@ -291,17 +334,17 @@ def build_github_scenarios(core_current, module_current):
                 "module_latest_version": module_1,
                 "module_packages": [additional_host_package]})]),
         "foreign-url": GitHubScenario(
-            "A manifest package URL on an unlisted host must be rejected.",
-            [github_release("v%s" % dotted(core_to), {}, {
-                "core_latest_version": core_to,
-                "core_packages": [{"from_version": core_from, "to_version": core_to,
-                                   "url": "https://evil.example.org/" + core_name}]})]),
+            "A manifest module package URL on an unlisted host must be rejected.",
+            [github_release("v%s" % module_1, {}, {
+                "module_latest_version": module_1,
+                "module_packages": [dict(module_entry(module_current, module_1), asset_name="missing.zip",
+                                         url="https://evil.example.org/" + module_name(module_1))]})]),
         "http-url": GitHubScenario(
-            "A manifest package URL using plain HTTP must be rejected.",
-            [github_release("v%s" % dotted(core_to), {}, {
-                "core_latest_version": core_to,
-                "core_packages": [{"from_version": core_from, "to_version": core_to,
-                                   "url": "http://127.0.0.1/" + core_name}]})]),
+            "A manifest module package URL using plain HTTP must be rejected.",
+            [github_release("v%s" % module_1, {}, {
+                "module_latest_version": module_1,
+                "module_packages": [dict(module_entry(module_current, module_1), asset_name="missing.zip",
+                                         url="http://127.0.0.1/" + module_name(module_1))]})]),
         "rate-limited": GitHubScenario(
             "Every API call answers HTTP 403 (rate limit exceeded).", api_status=403,
             api_message="API rate limit exceeded"),

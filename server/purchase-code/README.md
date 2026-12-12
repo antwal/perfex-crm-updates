@@ -49,7 +49,7 @@ the public-access server; see the [launcher guide](../README.md#scenarios).
 
 Extra checks specific to this server:
 
-- Valid code + `core-update`: the check succeeds and the package downloads (the download
+- Valid code + `module-update`: the check succeeds and the package downloads (the download
   is authenticated too).
 - Wrong code: the check fails with a purchase-code message.
 - `foreign-url`: the module must refuse the download, so the code is never sent to
@@ -74,5 +74,5 @@ legacy defaults and retention. Use only fake purchase codes.
 ## Quick check without the module
 
 ```bash
-curl -s -H "Authorization: Bearer TEST-VALID-CODE" http://localhost:8081/core-update/update-manifest.json
+curl -s -H "Authorization: Bearer TEST-VALID-CODE" http://localhost:8081/module-update/update-manifest.json
 ```

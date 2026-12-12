@@ -6,9 +6,14 @@ Do not use them in production.
 - In the fake servers, manifests and ZIPs are generated at runtime, in memory. They do **not** read
   `./dist`, `security/` or `CHANGELOG.md`, so they never serve the real release packages
   or release notes. The `additional_data` values in the fake manifests are hard-coded.
-- Fake ZIPs contain only a marker file (`application/custom_update_test_marker.txt` or
-  `modules/custom_update/TEST_MARKER.txt`) and never change the installed version, so the
-  same update keeps being offered after it is applied.
+- Fake module ZIPs are built from the repository's `modules/custom_update/` (without `tests/`)
+  with the `Version:` header set to the offered version and a no-op migration for it, because
+  `custom_update` 0.8.9 and later accept only packages inside `modules/custom_update/` whose
+  header matches the manifest. **Applying one really installs that module code and raises the
+  installed module version**: use a disposable test installation. Set
+  `CUSTOM_UPDATE_MODULE_SOURCE` to build them from another module folder.
+- Fake core ZIPs contain only `application/custom_update_test_marker.txt`. They are never
+  installed; they exercise the *core data is ignored* note.
 - Fake manifests are built relative to the versions the CRM currently runs
   (`--core-current`, `--module-current`).
 
@@ -101,7 +106,7 @@ the SAN. Never use production keys. HTTPS tunnels need no local certificate.
 The browser skill uses its separate `test-artifacts/` layout described below.
 
 The launcher prints the tunnel URL. For public-access and purchase-code servers, create a channel of the matching type
-with the URL `https://<host>/<scenario>`, for example `https://<tunnel-host>/core-update`.
+with the URL `https://<host>/<scenario>`, for example `https://<tunnel-host>/module-update`.
 If the tunnel URL changes, update the channel URL.
 
 ## Options
@@ -147,20 +152,22 @@ its own scenarios, see its guide):
 
 | Scenario | Expected module behavior |
 |---|---|
-| `core-update` | Update available, package applies (marker file only) |
-| `module-update` | Module update available |
-| `core-and-module` | Module update required before the core update |
-| `core-history` | Historical core manifest resolves the first update step |
-| `absolute-url` | Package resolved from an absolute same-host `url` (needs a reachable `--public-url`) |
+| `core-update` | Core-only manifest: "Up to date" plus the *core data is ignored* note |
+| `module-update` | Module update available and installable |
+| `core-and-module` | Module update offered plus the *core data is ignored* note |
+| `core-history` | Core manifest with `core_history`: "Up to date" plus the note |
+| `absolute-url` | Module package resolved from an absolute same-host `url` (needs a reachable `--public-url`) |
 | `up-to-date` | "Up to date" |
-| `no-package` | Newer version, no compatible package |
-| `foreign-url` | Download refused (other host) |
-| `http-url` | Download refused (plain http) |
+| `no-package` | Newer module version, no compatible package |
+| `foreign-url` | Package refused (other host) |
+| `http-url` | Package refused (plain http) |
 | `missing-asset` | Check OK, download fails with 404 |
 | `empty-zip` | "Downloaded package is empty" |
 | `corrupt-zip` | ZIP rejected |
 | `traversal-zip` | ZIP rejected (`../` entry) |
-| `disallowed-zip` | ZIP rejected (path outside allowed roots) |
+| `disallowed-zip` | ZIP rejected (core path outside `modules/custom_update/`) |
+| `other-module-zip` | ZIP rejected (path in another module folder) |
+| `version-mismatch` | ZIP rejected (`Version:` header differs from the manifest) |
 | `invalid-json` | Check error: invalid manifest |
 | `empty-manifest` | Up to date / nothing offered |
 | `server-error` | Check error: HTTP 500 |

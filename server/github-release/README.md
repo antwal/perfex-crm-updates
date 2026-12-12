@@ -41,7 +41,6 @@ the browser skill keeps its separate `test-artifacts/` run tree.
    download hosts**. Enter only the hostname, without scheme or path; include an explicit
    port if it appears in the asset URL. This is needed because the emulator serves
    assets from its public host, which is not in the module's default GitHub-host allowlist.
-   Optionally set **Updates to show** to test the scope filter.
 3. Remove the constant when the test is over; the module then uses `api.github.com` again.
 
 Use the same HTTPS value as `--public-url` when the server sits behind a tunnel, because
@@ -62,23 +61,24 @@ Releases are returned newest first. The owner is ignored.
 
 | Scenario | Releases (newest first) | Expected behavior |
 |---|---|---|
-| `mixed-history` | newer module-only, core-only, older module-only | Core and the next compatible module package found across releases |
-| `core-only` | core only | Core update, no module |
-| `module-only` | module only | Module update, no core |
-| `core-and-module` | one release with both | Module required before the core |
+| `mixed-history` | newer module-only, core-only, older module-only | The next compatible module package found across releases |
+| `core-only` | core only | "Up to date" plus the *core data is ignored* note |
+| `module-only` | module only | Module update |
+| `core-and-module` | one release with both | Module update plus the *core data is ignored* note |
 | `other-module` | newer module announced, but only packages of other modules / other versions | "No compatible package": entries for other modules and incompatible versions are ignored |
 | `module-chain` | chained custom_update upgrades plus an ignored other module | The upgrade for the installed version is offered, then the next one |
 | `up-to-date` | nothing newer | "Up to date" |
-| `legacy-assets` | no manifest, ZIP names only | Package resolved from asset names |
+| `legacy-assets` | no manifest, core ZIP name only | "Up to date": core assets are ignored |
 | `deep-history` | module package about 18 releases back | Found within 5 pages of 4 releases |
 | `too-deep-history` | module package 23 releases back | Not found (search limit) |
-| `no-package` | newer module and core releases whose packages target other versions | Update reported, no compatible package |
+| `no-package` | newer module and core releases whose packages target other versions | Module update reported, no compatible package |
 | `additional-download-host` | module package has a direct URL on `downloads.example.com` | Rejected with only the server's asset host allowlisted; offered after the exact `downloads.example.com` host is added; check-only, no package request |
-| `foreign-url` | manifest package URL points to `evil.example.org` | Package resolution rejected because the host is not allowlisted |
-| `http-url` | manifest package URL uses plain HTTP | Package resolution rejected because package URLs must use HTTPS |
+| `foreign-url` | manifest module package URL points to `evil.example.org` | Package resolution rejected because the host is not allowlisted |
+| `http-url` | manifest module package URL uses plain HTTP | Package resolution rejected because package URLs must use HTTPS |
 | `rate-limited` | HTTP 403 | Rate-limit error |
 | `no-releases` | HTTP 404 | "No releases" error |
 
 Set `--core-current` / `--module-current` to the installed versions so the scenarios offer
-newer ones. Applying an update installs a marker-only ZIP and never changes the installed
-version.
+newer ones. Module packages are built from the repository module with the offered
+`Version:` header (see the [server guide](../README.md)); applying one raises the installed
+module version, so use a disposable test installation.

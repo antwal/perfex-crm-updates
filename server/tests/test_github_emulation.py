@@ -20,15 +20,16 @@ PHP_DRIVER = r"""<?php
 define('BASEPATH', __DIR__);
 define('CUSTOM_UPDATE_GITHUB_API_BASE', $argv[1]);
 require_once $argv[2] . '/libraries/custom_update/bootstrap.php';
-$allowedHosts = isset($argv[7]) && $argv[7] !== '' ? explode(',', $argv[7]) : [];
-$provider = new Custom_update_github_provider('fake', $argv[3], 'test', null, $argv[6] ?? 'all', $allowedHosts);
+$allowedHosts = isset($argv[5]) && $argv[5] !== '' ? explode(',', $argv[5]) : [];
+$provider = new Custom_update_github_provider('fake', $argv[3], 'test', null, $allowedHosts);
 
 try {
-    $r = (new Custom_update_resolver($provider))->resolve($provider->fetchContext(), (int) $argv[4], $argv[5]);
+    $r = (new Custom_update_resolver($provider))->resolve($provider->fetchContext(), ['custom_update' => $argv[4]]);
     echo json_encode([
-        'core' => $r['core_package']['to_version'] ?? null,
-        'module' => $r['module_package']['to_version_display'] ?? ($r['module_package']['to_version'] ?? null),
+        'module' => $r['package']['to_version_display'] ?? null,
         'target' => $r['target'],
+        'update_available' => $r['update_available'],
+        'core_data_ignored' => $r['core_data_ignored'],
     ]);
 } catch (Exception $e) {
     echo json_encode(['error' => $e->getMessage()]);
@@ -187,50 +188,54 @@ class GitHubEmulationTests(unittest.TestCase):
         driver = self.artifacts / "driver.php"
         driver.write_text(PHP_DRIVER)
 
-        def resolve(repo, core, module, scope="all", allowed_hosts=None, trust_certificate=True):
+        def resolve(repo, module, allowed_hosts=None, trust_certificate=True):
             command = ["php"]
             if trust_certificate:
                 command.extend([
                     "-d", f"openssl.cafile={self.cert_path}",
                     "-d", f"curl.cainfo={self.cert_path}",
                 ])
-            command.extend([str(driver), self.base, str(MODULE), repo, str(core), module, scope])
+            command.extend([str(driver), self.base, str(MODULE), repo, module])
             command.append(",".join([self.host] if allowed_hosts is None else allowed_hosts))
-            out = capture_process(command, get_run().directory("processes", repo + "-" + scope),
+            out = capture_process(command, get_run().directory("processes", repo + "-" + module),
                                   text=True, timeout=30)
             self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
             return json.loads(out.stdout)
 
-        result = resolve("mixed-history", 342, "0.6.7")
-        self.assertEqual((result["core"], result["module"]), (343, "0.7.0"))
-        self.assertEqual(resolve("mixed-history", 342, "0.6.7", "core")["module"], None)
-        self.assertEqual(resolve("mixed-history", 342, "0.6.7", "modules")["core"], None)
-        self.assertEqual(resolve("mixed-history", 343, "0.8.0")["target"], "none")
-        self.assertEqual(resolve("deep-history", 342, "0.6.7")["module"], "0.7.0")
-        self.assertIsNone(resolve("too-deep-history", 342, "0.6.7")["module"])
-        self.assertIsNone(resolve("other-module", 342, "0.6.7")["module"])
-        self.assertIsNone(resolve("other-module", 342, "0.7.8")["module"])
-        self.assertEqual(resolve("module-chain", 342, "0.6.7")["module"], "0.7.0")
-        self.assertEqual(resolve("module-chain", 342, "0.7.0")["module"], "0.8.0")
-        self.assertEqual(resolve("legacy-assets", 342, "0.6.7")["core"], 343)
-        self.assertEqual(resolve("up-to-date", 342, "0.6.7")["target"], "none")
-        incompatible = resolve("no-package", 342, "0.6.7")
-        self.assertEqual((incompatible["core"], incompatible["module"], incompatible["target"]), (None, None, "none"))
-        self.assertIn("not allowed", resolve("core-only", 342, "0.6.7", allowed_hosts=[])["error"])
+        result = resolve("mixed-history", "0.6.7")
+        self.assertEqual((result["module"], result["target"]), ("0.7.0", "module"))
+        self.assertEqual(resolve("mixed-history", "0.8.0")["target"], "none")
+        self.assertEqual(resolve("deep-history", "0.6.7")["module"], "0.7.0")
+        self.assertIsNone(resolve("too-deep-history", "0.6.7")["module"])
+        self.assertIsNone(resolve("other-module", "0.6.7")["module"])
+        self.assertIsNone(resolve("other-module", "0.7.8")["module"])
+        self.assertEqual(resolve("module-chain", "0.6.7")["module"], "0.7.0")
+        self.assertEqual(resolve("module-chain", "0.7.0")["module"], "0.8.0")
+        combined = resolve("core-and-module", "0.6.7")
+        self.assertEqual((combined["module"], combined["core_data_ignored"]), ("0.7.0", True))
+        for core_repo in ("core-only", "legacy-assets"):
+            core_only = resolve(core_repo, "0.6.7", allowed_hosts=[])
+            self.assertEqual((core_only["module"], core_only["target"], core_only["update_available"]),
+                             (None, "none", False), core_repo)
+        self.assertTrue(resolve("core-only", "0.6.7")["core_data_ignored"])
+        self.assertEqual(resolve("up-to-date", "0.6.7")["target"], "none")
+        incompatible = resolve("no-package", "0.6.7")
+        self.assertEqual((incompatible["module"], incompatible["target"], incompatible["update_available"]),
+                         (None, "none", True))
         self.assertIn(
             "GitHub API request failed",
-            resolve("mixed-history", 342, "0.6.7", trust_certificate=False)["error"])
-        self.assertIn("not allowed", resolve("foreign-url", 342, "0.6.7")["error"])
-        self.assertIn("https URL", resolve("http-url", 342, "0.6.7")["error"])
+            resolve("mixed-history", "0.6.7", trust_certificate=False)["error"])
+        self.assertIn("not allowed", resolve("foreign-url", "0.6.7")["error"])
+        self.assertIn("https URL", resolve("http-url", "0.6.7")["error"])
         self.assertIn(
             "not allowed",
-            resolve("additional-download-host", 342, "0.6.7")["error"])
+            resolve("additional-download-host", "0.6.7")["error"])
         self.assertIn(
             "not allowed",
-            resolve("additional-download-host", 342, "0.6.7",
+            resolve("additional-download-host", "0.6.7",
                     allowed_hosts=["example.com"])["error"])
         self.assertEqual(
-            resolve("additional-download-host", 342, "0.6.7",
+            resolve("additional-download-host", "0.6.7",
                     allowed_hosts=["downloads.example.com"])["module"],
             "0.7.0")
 

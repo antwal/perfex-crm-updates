@@ -23,7 +23,7 @@ test keys in this source folder.
 ## Channel setup
 
 Add a channel of type *Private server (public access)* with the server URL
-`https://<host>/<scenario>`, for example `https://<tunnel-host>/core-update`. No code or
+`https://<host>/<scenario>`, for example `https://<tunnel-host>/module-update`. No code or
 credentials are needed.
 
 ## Log
@@ -42,5 +42,5 @@ legacy default when `--artifacts-dir` is omitted.
 ## Quick check without the module
 
 ```bash
-curl -s http://localhost:8080/core-update/update-manifest.json
+curl -s http://localhost:8080/module-update/update-manifest.json
 ```

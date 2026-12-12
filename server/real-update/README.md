@@ -37,9 +37,10 @@ For local endpoint inspection with `curl` (not for module package checks):
    Add the exact package-asset hostname from the tunnel URL to **Additional
    package download hosts** (no scheme or path; include an explicit port if it
    appears in the asset URL). The release assets use the tunnel host, which is not
-   in the module's default GitHub-host allowlist. Select **Modules only** to test
-   the custom_update module without applying core packages also present in the
-   manifest.
+   in the module's default GitHub-host allowlist. Up to 0.8.8 select **Modules
+   only** to test the custom_update module without applying core packages also
+   present in the manifest; 0.8.9 and later ignore core packages and no longer
+   have this option.
 3. With custom_update 0.7.9 installed and the 0.8.0 manifest built, force a check
    with the channel's refresh button, then download and install the update.
    Verify the module version is 0.8.0 and the button uses the channel name.
