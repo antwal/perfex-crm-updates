@@ -2,6 +2,17 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.8.9] - Unreleased
+
+### Removed
+- Core updates are no longer supported. Core-only GitHub channels are disabled and the GitHub channel scope is removed from saved channels.
+
+### Changed
+- Clear cached channel check results during the upgrade, because they may describe core packages.
+
+### Added
+- Add migration file `089` to match module version `0.8.9`.
+
 ## [0.8.8] - 2026-11-16
 
 ### Changed
