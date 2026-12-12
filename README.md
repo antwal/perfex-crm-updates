@@ -60,22 +60,19 @@ For the current contracts and behavior, see the [manifest reference](docs/manife
 The repository includes a module at `modules/custom_update` that extends `admin/settings?group=update` with:
 
 - remote update checks from GitHub Releases (`owner/repository`) or a private HTTPS server (public access or purchase code)
-- package compatibility resolution from release assets and manifest
-- restricted ZIP extraction policy (core paths, `modules/custom_update/`, allowlisted preinstalled module folders and other module folders recognized by Perfex and already present)
-- support for both:
-  - core update packages
-  - `custom_update` module self-update packages
-- optional "Updates to show" scope (core only / modules only) for GitHub channels
-- search of older GitHub releases (up to 5 pages of 4) when the latest release carries only a core or only a module package, so core and module can be published in separate releases or repositories
+- package compatibility resolution from release assets and manifest (module keys only; core keys are ignored with an informational note)
+- module-only extraction policy: a package may write only inside `modules/custom_update/` and must carry a `Version:` header equal to the manifest `to_version`
+- `custom_update` module self-update packages; since 0.8.9 core update packages and the manual ZIP upload are no longer supported (use the official Perfex update for the core)
+- search of older GitHub releases (up to 5 pages of 4) when the latest release carries no module package
 
 ## End-User Installation and Updates
 
 ### Requirements
 
-- Perfex CRM 3.4.x with a compatible update package available from the release channel.
+- Perfex CRM 3.4.x and a module update package compatible with the installed `custom_update` version.
 - PHP with the `curl` and `zip` extensions enabled.
 - The PHP `sodium` extension is optional; it is needed only when verifying Ed25519 package signatures.
-- The web server user must be able to write to the Perfex installation files; the module checks write permissions before applying an update.
+- The web server user must be able to write to the module folder (`modules/custom_update/`); the module checks write permissions there before applying an update.
 - Only Perfex administrators can access the module; managing or applying updates also requires permission to edit settings.
 
 ### Install the module
@@ -93,7 +90,7 @@ The repository includes a module at `modules/custom_update` that extends `admin/
 
 The GitHub channel can be checked only after a release has been published. If no
 release is available, GitHub will return **Not Found**; if a release does not
-contain a package compatible with the installed Perfex version, no update can
+contain a package compatible with the installed module version, no update can
 be installed from that release.
 
 ## Fake and real update servers
@@ -111,10 +108,11 @@ Scripts are provided in `scripts/`:
 - Build module package:
   - `./scripts/build-custom-update-module-package.sh [--from-version X.X.X] [--to-version X.X.X]`
 - Upload release assets from manifest:
-  - `./scripts/upload-github-release-assets.sh [--only all|core|module] <owner/repo> <tag>`
+  - `./scripts/upload-github-release-assets.sh [--only all|core|module] [--module-only-manifest] <owner/repo> <tag>`
 
 The upload script publishes `update-manifest.json` and selected assets referenced by manifest `asset_name` entries.  
 Use `--only module` when the core patch is already applied and only the latest module package must be released.
+Add `--module-only-manifest` to upload a manifest without core keys; `custom_update` 0.8.9 and later install module packages only.
 
 Core packages are built from the source snapshot and its complete patch:
 

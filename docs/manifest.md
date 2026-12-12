@@ -4,78 +4,60 @@ The same JSON contract is used by GitHub releases and HTTPS update servers:
 
 ```json
 {
-  "core_latest_version": 343,
-  "core_packages": [
-    {
-      "from_version": 342,
-      "to_version": 343,
-      "asset_name": "perfex-crm-update-from-3.4.2-to-3.4.3.zip",
-      "sha256": "<64 hex characters>",
-      "additional_data": "Core release notes."
-    }
-  ],
-  "module_latest_version": "0.6.8",
+  "module_latest_version": "0.9.0",
   "module_packages": [
     {
-      "to_version": "0.6.8",
-      "asset_name": "custom_update-0.6.8-update.zip",
+      "module": "custom_update",
+      "from_version": "0.8.9",
+      "to_version": "0.9.0",
+      "asset_name": "custom_update-0.9.0-update.zip",
       "sha256": "<64 hex characters>",
       "additional_data": "Module release notes."
     }
-  ],
-  "core_history": ["core-history-342.json"]
+  ]
 }
 ```
 
-`core_latest_version` and `core_packages` describe the latest core update;
-`module_latest_version` and `module_packages` describe the latest module update. A
-module-only manifest may omit the core fields. A core-only manifest may omit the
-module fields. Keep one current package entry for each kind.
+Since `custom_update` 0.8.9 only module updates are supported. The updater reads
+`module_latest_version`, `module_packages` and the singular `module_package`.
+Keep one current package entry.
 
-A GitHub release may publish only one kind of package; the updater looks at
-older releases for the other kind (see the module README). The build script emits
-`"module": "custom_update"` for its entry. A module entry may
-include `"module": "<folder>"`; if it is absent, `custom_update` is assumed and
-entries for other modules are ignored for now.
+Every other top-level key is ignored. When a manifest still contains a former
+core key (`core_latest_version`, `latest_version`, `core_packages`, `packages`,
+`package`, `core_history`, `depends_on`, `core_patch`), the module entries are
+used as usual and the result card shows *This channel also publishes core data,
+which is ignored.* Publish module-only manifests for new releases; `custom_update`
+0.8.8 also reads them correctly.
+
+A GitHub release may carry no module data; the updater then looks at older
+releases for it (see the module README). The build script emits
+`"module": "custom_update"` for its entry. If `module` is absent,
+`custom_update` is assumed; entries for other modules are ignored for now.
 
 Each package has `to_version`, `asset_name` (or `url` / `download_url`),
-optional `sha256`, `signature`, and `additional_data`. Core package notes are
-plain text and come from the JSON file paired with the patch. Module package
-notes contain the Markdown from the matching module `CHANGELOG.md` version
-section; the update screen renders changelog headings, lists, emphasis, and
-inline code while escaping HTML. `from_version`, when present, must equal the
-installed version. Omit it only for a package that has been verified to
-support every older installation. Core and module versions accept dotted
-strings or normalized digits, e.g. `"3.4.2"` or `342`.
+optional `sha256`, `signature`, and `additional_data`. Package notes contain the
+Markdown from the matching module `CHANGELOG.md` version section; the update
+screen renders changelog headings, lists, emphasis, and inline code while
+escaping HTML. `module_additional_data` at the top level is used when the entry
+has no note. `from_version`, when present, must equal the installed version.
+Omit it only for a package that has been verified to support every older
+installation. Versions accept dotted strings or normalized digits, e.g.
+`"0.9.0"` or `90`.
 
-When both package arrays are nonempty, `module_latest_version` is the **minimum
-required module version** for the core update. The updater selects a compatible
-module update first if the installed module is older; if none is available, the
-core is blocked. An equal or newer module satisfies the requirement. After every
-update, complete the database migrations and check again.
+## Module history
 
-## Core history
-
-GitHub channels search previous published releases, including further pages, for
-a compatible core entry in their manifests. Each entry's asset is resolved in its
+GitHub channels search previous published releases (at most 5 pages of 4) for a
+compatible module entry in their manifests. Each entry's asset is resolved in its
 own release and retains its checksum, signature and notes. Older releases without
-a manifest may be searched by asset filename, but these assets have no manifest
-integrity metadata and cannot be installed when a checksum or signature is required.
-
-HTTPS servers cannot enumerate releases. `core_history` is an optional,
-newest-first list of JSON filenames in the same channel folder, such as
-`core-history-342.json`. Each file contains a `core_packages` array with the
-original metadata; its referenced assets must also exist in that folder. Only
-simple filenames are accepted, and requests use the same authentication as the
-latest manifest. The core build script archives the previous entry and updates
-the list when building the next core release. Copy the history files and ZIPs to
-the server as well as the latest manifest. Missing history or a missing compatible
-step results in a warning, not a jump to an incompatible package.
+a manifest may be searched by asset filename (`<module>-from-<a>-to-<b>.zip`), but
+these assets have no manifest integrity metadata and cannot be installed when a
+checksum or signature is required. HTTPS servers cannot enumerate releases: they
+offer only the entries of their current manifest.
 
 `asset_name` is resolved against the relevant GitHub release or the server channel
 folder. For GitHub channels, a matching release asset takes precedence over a
 direct package URL; the direct `url`/`download_url` is used only when the named
-asset is not present. Direct GitHub package URLs and `depends_on.url` must use
+asset is not present. Direct GitHub package URLs must use
 HTTPS and an exact host allowed by that channel. `github.com`,
 `objects.githubusercontent.com`, and `release-assets.githubusercontent.com`
 are always allowed; add other exact host names in the channel settings to use
@@ -90,11 +72,11 @@ Checksums and signatures are described in [integrity.md](integrity.md).
 
 ## Package contents
 
-Core ZIP paths start with `application/`, `assets/`, `system/` or `pipe.php`.
-Include `application/config/migration.php` with the target `migration_version`
-and the matching `application/migrations/<NNN>_version_<NNN>.php`.
-
-Module update ZIPs must be rooted at `modules/custom_update/` and contain the
-matching module migration (for example `migrations/068_version_068.php` for
-`0.6.8`). First-install ZIPs use a different root and cannot be used for remote
-updates. See [publishing.md](publishing.md).
+Module update ZIPs may contain only `modules/<module>/` (currently
+`modules/custom_update/`); any other path rejects the whole package. The ZIP must
+contain the module's main file `modules/<module>/<module>.php` whose `Version:`
+header equals the entry's `to_version`, plus the matching module migration (for
+example `migrations/090_version_090.php` for `0.9.0`). Module versions always
+increase by one step (`0.8.9` → `0.9.0`, never `0.8.10`) because Perfex derives
+the migration number from the version. First-install ZIPs use a different root and
+cannot be used for remote updates. See [publishing.md](publishing.md).

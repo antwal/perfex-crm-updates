@@ -6,6 +6,10 @@ The `scripts/` folder contains everything needed to build the packages and the m
 Before publishing, run the [standalone regression commands](../README.md#translations-and-automated-testing).
 The linked section also explains snapshot-dependent skips and links to the server evidence requirements.
 
+> Since `custom_update` 0.8.9 the module installs **module packages only** and ignores every core key
+> in the manifest. The core package sections below document the repository's core build scripts, which
+> are unchanged; core ZIPs are no longer installed by the module.
+
 ## Core update package
 
 Core patches live in `security/` as plain `git apply` patches written relative to the Perfex root.
@@ -66,8 +70,6 @@ Output in `dist/modules/`:
 
 The manifest receives the latest module entry, with the `sha256` of the update ZIP (and a `signature` when
 `CUSTOM_UPDATE_SIGNING_KEY_FILE` is set).
-When both core and module entries exist, the module version is the minimum
-required to install the core update. The updater applies a required module update first.
 
 ## Publishing on GitHub
 
@@ -85,14 +87,21 @@ release and `asset_name` is resolved against its assets.
 
 # module only (core already published and unchanged)
 ./scripts/upload-github-release-assets.sh --only module antwal/perfex-crm-updates v0.8.3
+
+# module only, with a manifest stripped of every core key (custom_update 0.8.9 and later)
+./scripts/upload-github-release-assets.sh --only module --module-only-manifest antwal/perfex-crm-updates v0.8.9
 ```
+
+`--module-only-manifest` uploads a copy of `dist/update-manifest.json` that keeps only
+`module_latest_version`, `module_packages`, `module_package` and `module_additional_data`; the local
+manifest is not changed. Installations still running 0.8.8 then no longer see core offers either.
+Releases created with `--only module` are titled `Custom Update Channel <tag>`.
 
 The upload script also publishes the matching first-install `custom_update-<version>.zip` (not listed in the manifest) so new installations can download the module from the release page and install it with Setup > Modules > Upload module.
 
-A release may carry only core or only module packages; the module looks through older releases
-(up to 5 pages of 4 releases) for the other kind, so one repository can publish them independently.
-The module build script writes `"module": "custom_update"` in its manifest entry. Users can restrict a
-GitHub channel with **Updates to show** (core only or modules only). To rehearse a publication without
+When the latest release carries no module data, the module looks through older releases (up to 5 pages
+of 4 releases) for it. The module build script writes `"module": "custom_update"` in its manifest entry.
+To rehearse a publication without
 touching GitHub, use the [GitHub Releases emulation](../server/github-release/README.md).
 
 The upload script creates a missing current release and marks it as the repository's **latest**
@@ -161,6 +170,7 @@ assets available.
 ## Checks before publishing
 
 - `php -l` on the changed PHP files and the module tests in `modules/custom_update/tests/`;
-- the ZIP contains only allowed paths and, for the module, `modules/custom_update/migrations/<NNN>_version_<NNN>.php`;
-- the manifest has one core entry and one module entry, with `sha256`;
+- the module update ZIP contains only `modules/custom_update/`, including `migrations/<NNN>_version_<NNN>.php`
+  and `custom_update.php` whose `Version:` header equals the manifest `to_version`;
+- the published manifest has one module entry with `sha256` (use `--module-only-manifest` for module releases);
 - test the channel from a staging Perfex installation with **Check all channels** before announcing the release.

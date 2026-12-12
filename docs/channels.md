@@ -27,12 +27,11 @@ external package storage. `github.com`, `objects.githubusercontent.com`, and
 `host:port` for an explicit port. Wildcards and credentials are rejected.
 GitHub package URLs and every redirect must use HTTPS and match this list;
 signed URL query strings are allowed. A matching release asset named by
-`asset_name` takes precedence over a direct manifest URL. `depends_on.url`
-follows the same URL policy.
+`asset_name` takes precedence over a direct manifest URL.
 Allowlisting a host does not verify package contents; prefer SHA-256 checksums
 or signatures for packages served from external storage.
 
-Without a manifest, ZIP assets named `...from-<from>-to-<to>...zip` are matched by name, but such packages
+Without a manifest, ZIP assets named `<module>-from-<from>-to-<to>.zip` are matched by name, but such packages
 have no checksum and are refused on channels that require one.
 
 Publishing steps: see [publishing.md](publishing.md).
@@ -52,18 +51,15 @@ Rules enforced by the module:
 - `asset_name` may only contain letters, digits, `.`, `_` and `-` and is resolved as `<base URL>/<asset_name>`;
 - an absolute `url` in a package entry is accepted only if it has the **same host and port** as the channel;
 - redirects must remain on the configured host and port;
-- the manifest must be valid JSON and at most 1 MiB;
-- Earlier core steps are listed in same-folder manifests named by `core_history`;
-  see [manifest.md](manifest.md).
+- the manifest must be a JSON object and at most 1 MiB; only its module entries are used
+  (see [manifest.md](manifest.md)).
 
 Example layout on the server:
 
 ```
 /var/www/updates/perfex/
 ├── update-manifest.json
-├── core-history-342.json
-├── perfex-crm-update-from-3.4.1-to-3.4.2.zip
-└── custom_update-0.6.2-update.zip
+└── custom_update-0.9.0-update.zip
 ```
 
 No server-side code is required.

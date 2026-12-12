@@ -1,15 +1,15 @@
 # Package integrity
 
 Two optional protections are verified right after the download and **before** anything is extracted. If a check
-fails the downloaded file is deleted and nothing is installed. They apply to remote updates only, not to the
-manual ZIP upload tab.
+fails the downloaded file is deleted and nothing is installed. They apply to every
+remote module update.
 
 ## SHA-256 checksum
 
 Add `sha256` to the package entry:
 
 ```bash
-shasum -a 256 perfex-crm-update-from-3.4.1-to-3.4.2.zip
+shasum -a 256 custom_update-0.9.0-update.zip
 ```
 
 Enable **Require SHA-256 checksum** on a channel to refuse packages that have no `sha256`.
