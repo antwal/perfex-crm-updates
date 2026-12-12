@@ -161,14 +161,14 @@ class LauncherTests(unittest.TestCase):
                            "--port", str(port), "--artifacts-dir", str(artifacts)]
                 with start_process(command, artifacts, env=self.env, text=True) as process:
                     try:
-                        url = f"http://127.0.0.1:{port}/core-history/update-manifest.json"
+                        url = f"http://127.0.0.1:{port}/module-update/update-manifest.json"
                         for _ in range(50):
                             if process.poll() is not None:
                                 self.fail("Server exited: " + (artifacts / "stderr.log").read_text())
                             try:
                                 request = urllib.request.Request(url, headers={"Authorization": "Bearer TEST-VALID-CODE"})
                                 with urllib.request.urlopen(request, timeout=1) as response:
-                                    self.assertIn(b"core_history", response.read())
+                                    self.assertIn(b"module_packages", response.read())
                                 break
                             except (OSError, urllib.error.URLError):
                                 time.sleep(0.1)

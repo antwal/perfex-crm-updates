@@ -46,8 +46,7 @@ class ScriptLibraryTests(unittest.TestCase):
             )
             self.assertEqual(updated.returncode, 0, updated.stderr)
             data = json.loads(manifest.read_text())
-            self.assertEqual(data["core_latest_version"], 343)
-            self.assertEqual(data["core_packages"][0]["additional_data"], "Core note")
+            self.assertEqual(set(data), {"module_latest_version", "module_packages"})
             self.assertEqual(data["module_latest_version"], "0.8.2")
             self.assertEqual(data["module_packages"], [{
                 "module": "custom_update",
@@ -58,18 +57,20 @@ class ScriptLibraryTests(unittest.TestCase):
                 "additional_data": notes.stdout,
             }])
 
-    def test_release_asset_list_filters_scope_and_rejects_bad_names(self):
+    def test_release_asset_list_ignores_core_and_rejects_bad_module_names(self):
         with tempfile.TemporaryDirectory() as folder:
             manifest = Path(folder) / "update-manifest.json"
             manifest.write_text(json.dumps({
                 "core_packages": [{"asset_name": "core.zip"}],
                 "module_packages": [{"asset_name": "custom_update-0.8.2-update.zip"}],
             }))
-            result = self.run_python("release_assets.py", "--manifest", str(manifest), "--scope", "module")
+            result = self.run_python("release_assets.py", "--manifest", str(manifest))
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(result.stdout, "custom_update-0.8.2-update.zip\n")
 
-            manifest.write_text(json.dumps({"core_packages": [{"asset_name": "../unsafe.zip"}]}))
-            result = self.run_python("release_assets.py", "--manifest", str(manifest), "--scope", "core")
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("Invalid asset name", result.stderr)
+            for name in ("../unsafe.zip", "core.zip"):
+                with self.subTest(name=name):
+                    manifest.write_text(json.dumps({"module_packages": [{"asset_name": name}]}))
+                    result = self.run_python("release_assets.py", "--manifest", str(manifest))
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn("Invalid asset name", result.stderr)

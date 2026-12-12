@@ -13,7 +13,7 @@ from fake_update_server import MANIFEST_NAME, build_github_scenarios
 
 class GitHubScenarioDefinitionTests(unittest.TestCase):
     def test_additional_download_host_scenario_uses_a_direct_url(self):
-        scenario = build_github_scenarios(342, "0.6.7")["additional-download-host"]
+        scenario = build_github_scenarios("0.6.7")["additional-download-host"]
         release = scenario.releases[0]
         manifest = json.loads(release["files"][MANIFEST_NAME])
         package = manifest["module_packages"][0]

@@ -20,16 +20,15 @@ def load_release(dist):
     manifest = json.loads(manifest_bytes)
     if not isinstance(manifest, dict):
         raise ValueError("update-manifest.json must contain an object.")
+    if manifest.keys() - {"module_latest_version", "module_packages", "module_package", "module_additional_data"}:
+        raise ValueError("update-manifest.json must contain module keys only.")
 
     files = {"update-manifest.json": manifest_bytes}
-    entries = []
-    for key in ("core_packages", "packages", "module_packages"):
-        packages = manifest.get(key, [])
-        if not isinstance(packages, list):
-            raise ValueError("%s must be an array." % key)
-        entries.extend(packages)
+    entries = manifest.get("module_packages", [])
+    if not isinstance(entries, list):
+        raise ValueError("module_packages must be an array.")
     if "module_package" in manifest:
-        entries.append(manifest["module_package"])
+        entries = entries + [manifest["module_package"]]
     if not entries:
         raise ValueError("The manifest must reference at least one package.")
 
@@ -37,18 +36,14 @@ def load_release(dist):
         if not isinstance(entry, dict):
             raise ValueError("Package entries must be objects.")
         name = entry.get("asset_name", "")
-        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*\.zip", name):
-            raise ValueError("Each package requires a safe ZIP asset_name.")
+        if not isinstance(name, str) or not re.fullmatch(r"custom_update-[A-Za-z0-9][A-Za-z0-9._-]*\.zip", name):
+            raise ValueError("Each package requires a safe custom_update ZIP asset_name.")
         if entry.get("url") or entry.get("download_url"):
             raise ValueError("Package URLs are not supported: use asset_name for local downloads.")
-        candidates = [(dist / name).resolve(), (dist / "modules" / name).resolve()]
-        for candidate in candidates:
-            if dist not in candidate.parents:
-                raise ValueError("Package paths must remain inside dist.")
-        matches = [path for path in candidates if path.is_file()]
-        if len(matches) != 1:
-            raise ValueError("Expected exactly one local asset for %s." % name)
-        content = matches[0].read_bytes()
+        asset = dist / "modules" / name
+        if asset.is_symlink() or asset.parent.is_symlink() or not asset.is_file():
+            raise ValueError("Expected a regular file under dist/modules for %s." % name)
+        content = asset.read_bytes()
         checksum = entry.get("sha256", "")
         if not isinstance(checksum, str) or not re.fullmatch(r"[0-9a-f]{64}", checksum):
             raise ValueError("A SHA-256 checksum is required for %s." % name)
@@ -56,7 +51,7 @@ def load_release(dist):
             raise ValueError("SHA-256 mismatch for %s." % name)
         files[name] = content
 
-    version = manifest.get("module_latest_version", manifest.get("core_latest_version", manifest.get("latest_version")))
+    version = manifest.get("module_latest_version")
     if isinstance(version, int) and not isinstance(version, bool):
         version = ".".join(str(version))
     if not isinstance(version, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):

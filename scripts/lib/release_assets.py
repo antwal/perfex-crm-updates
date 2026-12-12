@@ -7,32 +7,30 @@ from pathlib import Path
 import re
 
 
-def list_assets(manifest_path, scope):
+MODULE_KEYS = ("module_latest_version", "module_packages", "module_package", "module_additional_data")
+
+
+def list_assets(manifest_path):
     data = json.loads(manifest_path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise ValueError("Manifest must be a JSON object")
 
     names = set()
-    for key, key_scope in (("core_packages", "core"), ("module_packages", "module")):
-        if scope not in ("all", key_scope):
-            continue
-        value = data.get(key)
-        if value is None:
-            continue
-        if not isinstance(value, list):
-            raise ValueError(f"{key} must be an array")
-        for entry in value:
-            if not isinstance(entry, dict):
-                raise ValueError(f"Invalid {key} entry")
-            asset = entry.get("asset_name")
-            if asset is not None:
-                if not isinstance(asset, str) or not re.fullmatch(r"[A-Za-z0-9._-]+", asset):
-                    raise ValueError(f"Invalid asset name in {key}")
-                names.add(asset)
+    entries = data.get("module_packages", [])
+    if not isinstance(entries, list):
+        raise ValueError("module_packages must be an array")
+    if "module_package" in data:
+        entries = entries + [data["module_package"]]
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise ValueError("Invalid module package entry")
+        asset = entry.get("asset_name")
+        if not isinstance(asset, str) or not re.fullmatch(r"custom_update-[A-Za-z0-9][A-Za-z0-9._-]*\.zip", asset):
+            raise ValueError("Invalid asset name in module package")
+        names.add(asset)
+    if not names:
+        raise ValueError("Manifest has no module package entry")
     return sorted(names)
-
-
-MODULE_KEYS = ("module_latest_version", "module_packages", "module_package", "module_additional_data")
 
 
 def write_module_manifest(manifest_path, output_path):
@@ -51,16 +49,13 @@ def write_module_manifest(manifest_path, output_path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", type=Path, required=True)
-    parser.add_argument("--scope", choices=("all", "core", "module"))
     parser.add_argument("--write-module-manifest", type=Path, metavar="OUTPUT")
     args = parser.parse_args()
-    if (args.scope is None) == (args.write_module_manifest is None):
-        parser.error("use exactly one of --scope or --write-module-manifest")
     try:
         if args.write_module_manifest is not None:
             write_module_manifest(args.manifest, args.write_module_manifest)
         else:
-            print(*list_assets(args.manifest, args.scope), sep="\n")
+            print(*list_assets(args.manifest), sep="\n")
     except (OSError, ValueError, json.JSONDecodeError) as error:
         parser.error(str(error))
 

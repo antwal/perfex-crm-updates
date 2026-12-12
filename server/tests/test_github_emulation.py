@@ -29,7 +29,6 @@ try {
         'module' => $r['package']['to_version_display'] ?? null,
         'target' => $r['target'],
         'update_available' => $r['update_available'],
-        'core_data_ignored' => $r['core_data_ignored'],
     ]);
 } catch (Exception $e) {
     echo json_encode(['error' => $e->getMessage()]);
@@ -72,7 +71,7 @@ class GitHubEmulationTests(unittest.TestCase):
                 [
                     sys.executable, str(SERVER / "github-release/app.py"), "--host", "127.0.0.1",
                     "--port", str(cls.port), "--public-url", cls.base, "--tls-cert", str(cls.cert_path),
-                    "--tls-key", str(cls.key_path), "--core-current", "342", "--module-current", "0.6.7",
+                    "--tls-key", str(cls.key_path), "--module-current", "0.6.7",
                     "--log-file", str(cls.artifacts / "server.log"),
                 ],
                 cls.artifacts,
@@ -117,13 +116,13 @@ class GitHubEmulationTests(unittest.TestCase):
         return json.loads(body)
 
     def test_api_shape_and_pagination(self):
-        latest = self.get("/repos/fake/mixed-history/releases/latest")
+        latest = self.get("/repos/fake/module-history/releases/latest")
         self.assertEqual(latest["tag_name"], "v0.8.0")
-        self.assertTrue(latest["assets"][0]["browser_download_url"].startswith(self.base + "/download/mixed-history/"))
+        self.assertTrue(latest["assets"][0]["browser_download_url"].startswith(self.base + "/download/module-history/"))
         page = self.get("/repos/fake/deep-history/releases?per_page=4&page=5")
         self.assertEqual(len(page), 2)
         self.assertEqual(self.get("/repos/fake/deep-history/releases?per_page=4&page=6"), [])
-        self.assertEqual(self.get("/repos/fake/mixed-history/releases/tags/v3.4.3")["tag_name"], "v3.4.3")
+        self.assertEqual(self.get("/repos/fake/module-history/releases/tags/v0.7.0")["tag_name"], "v0.7.0")
 
     def test_http_public_url_keeps_http_asset_links(self):
         with socket.socket() as sock:
@@ -134,7 +133,7 @@ class GitHubEmulationTests(unittest.TestCase):
         process = start_process(
             [
                 sys.executable, str(SERVER / "github-release/app.py"), "--host", "127.0.0.1",
-                "--port", str(port), "--public-url", base, "--core-current", "342",
+                "--port", str(port), "--public-url", base,
                 "--module-current", "0.6.7",
                 "--log-file", str(artifacts / "server.log"),
             ],
@@ -147,7 +146,7 @@ class GitHubEmulationTests(unittest.TestCase):
                     self.fail("Fake GitHub HTTP server exited before becoming ready")
                 try:
                     with urllib.request.urlopen(
-                        base + "/repos/fake/mixed-history/releases/latest", timeout=1,
+                        base + "/repos/fake/module-history/releases/latest", timeout=1,
                     ) as response:
                         latest = json.loads(response.read())
                     break
@@ -157,7 +156,7 @@ class GitHubEmulationTests(unittest.TestCase):
                 self.fail("Fake GitHub HTTP server did not start")
 
             asset_url = latest["assets"][0]["browser_download_url"]
-            self.assertTrue(asset_url.startswith(base + "/download/mixed-history/"))
+            self.assertTrue(asset_url.startswith(base + "/download/module-history/"))
         finally:
             if process.poll() is None:
                 process.terminate()
@@ -202,29 +201,23 @@ class GitHubEmulationTests(unittest.TestCase):
             self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
             return json.loads(out.stdout)
 
-        result = resolve("mixed-history", "0.6.7")
+        result = resolve("module-history", "0.6.7")
         self.assertEqual((result["module"], result["target"]), ("0.7.0", "module"))
-        self.assertEqual(resolve("mixed-history", "0.8.0")["target"], "none")
+        self.assertEqual(resolve("module-history", "0.8.0")["target"], "none")
         self.assertEqual(resolve("deep-history", "0.6.7")["module"], "0.7.0")
         self.assertIsNone(resolve("too-deep-history", "0.6.7")["module"])
         self.assertIsNone(resolve("other-module", "0.6.7")["module"])
         self.assertIsNone(resolve("other-module", "0.7.8")["module"])
         self.assertEqual(resolve("module-chain", "0.6.7")["module"], "0.7.0")
         self.assertEqual(resolve("module-chain", "0.7.0")["module"], "0.8.0")
-        combined = resolve("core-and-module", "0.6.7")
-        self.assertEqual((combined["module"], combined["core_data_ignored"]), ("0.7.0", True))
-        for core_repo in ("core-only", "legacy-assets"):
-            core_only = resolve(core_repo, "0.6.7", allowed_hosts=[])
-            self.assertEqual((core_only["module"], core_only["target"], core_only["update_available"]),
-                             (None, "none", False), core_repo)
-        self.assertTrue(resolve("core-only", "0.6.7")["core_data_ignored"])
+        self.assertEqual(resolve("legacy-assets", "0.6.7")["module"], "70")
         self.assertEqual(resolve("up-to-date", "0.6.7")["target"], "none")
         incompatible = resolve("no-package", "0.6.7")
         self.assertEqual((incompatible["module"], incompatible["target"], incompatible["update_available"]),
                          (None, "none", True))
         self.assertIn(
             "GitHub API request failed",
-            resolve("mixed-history", "0.6.7", trust_certificate=False)["error"])
+            resolve("module-history", "0.6.7", trust_certificate=False)["error"])
         self.assertIn("not allowed", resolve("foreign-url", "0.6.7")["error"])
         self.assertIn("https URL", resolve("http-url", "0.6.7")["error"])
         self.assertIn(

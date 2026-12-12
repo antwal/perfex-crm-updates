@@ -18,8 +18,9 @@ class UploadTests(unittest.TestCase):
             dist = root / "dist"
             dist.mkdir()
             (dist / "core.zip").write_bytes(b"core")
-            (dist / "custom_update-0.6.8-update.zip").write_bytes(b"update")
-            (dist / "custom_update-0.6.8.zip").write_bytes(b"install")
+            (dist / "modules").mkdir()
+            (dist / "modules/custom_update-0.6.8-update.zip").write_bytes(b"update")
+            (dist / "modules/custom_update-0.6.8.zip").write_bytes(b"install")
             manifest = dist / "update-manifest.json"
             manifest.write_text(json.dumps({
                 "core_packages": [{"asset_name": "core.zip"}],
@@ -37,7 +38,7 @@ class UploadTests(unittest.TestCase):
             calls = root / "calls"
             env = dict(os.environ, PATH=str(bin_dir) + os.pathsep + os.environ["PATH"], CALLS=str(calls))
             script = str(root / "scripts/upload-github-release-assets.sh")
-            result = subprocess.run([script, "--only", "module", "o/r", "v1"], env=env, capture_output=True, text=True)
+            result = subprocess.run([script, "o/r", "v1"], env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             upload = calls.read_text()
             self.assertIn("custom_update-0.6.8-update.zip", upload)
@@ -47,9 +48,9 @@ class UploadTests(unittest.TestCase):
             self.assertIn("--title Custom Update Channel v1", upload)
             calls.unlink()
 
-            result = subprocess.run([script, "--module-only-manifest", "o/r", "v1"], env=env, capture_output=True, text=True)
+            result = subprocess.run([script, "--only", "core", "o/r", "v1"], env=env, capture_output=True, text=True)
             self.assertNotEqual(result.returncode, 0)
-            self.assertIn("requires --only module", result.stderr)
+            self.assertIn("Usage:", result.stderr)
             self.assertFalse(calls.exists())
 
             gh.write_text(
@@ -69,7 +70,7 @@ class UploadTests(unittest.TestCase):
                 "module_latest_version": "0.6.8",
                 "module_packages": [{"asset_name": "custom_update-0.6.8-update.zip"}],
             }))
-            result = subprocess.run([script, "--only", "module", "--module-only-manifest", "o/r", "v1"], env=env, capture_output=True, text=True)
+            result = subprocess.run([script, "o/r", "v1"], env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(json.loads(uploaded.read_text()), {
                 "module_latest_version": "0.6.8",

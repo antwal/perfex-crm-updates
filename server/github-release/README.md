@@ -14,7 +14,7 @@ described in the [launcher guide](../README.md).
 
 ```bash
 ./server/github-release.sh --artifacts-dir "$RUN_DIR/github-release" \
-  --core-current 342 --module-current 0.7.1
+  --module-current 0.7.1
 ```
 
 The default port is 8082. The root page lists the scenarios and prints the line to add to
@@ -36,7 +36,7 @@ the browser skill keeps its separate `test-artifacts/` run tree.
    Include a port in the URL when the CRM reaches the server on a non-default HTTPS port.
 
 2. In Setup > Settings > Update add a **GitHub Releases** channel with any owner (for example
-   `fake`) and a scenario name as repository (for example `mixed-history`). For scenarios
+   `fake`) and a scenario name as repository (for example `module-history`). For scenarios
    that resolve a package, add the exact package-asset hostname to **Additional package
    download hosts**. Enter only the hostname, without scheme or path; include an explicit
    port if it appears in the asset URL. This is needed because the emulator serves
@@ -61,24 +61,22 @@ Releases are returned newest first. The owner is ignored.
 
 | Scenario | Releases (newest first) | Expected behavior |
 |---|---|---|
-| `mixed-history` | newer module-only, core-only, older module-only | The next compatible module package found across releases |
-| `core-only` | core only | "Up to date" plus the *core data is ignored* note |
+| `module-history` | newer and older module releases | The next compatible module package found across releases |
 | `module-only` | module only | Module update |
-| `core-and-module` | one release with both | Module update plus the *core data is ignored* note |
 | `other-module` | newer module announced, but only packages of other modules / other versions | "No compatible package": entries for other modules and incompatible versions are ignored |
 | `module-chain` | chained custom_update upgrades plus an ignored other module | The upgrade for the installed version is offered, then the next one |
 | `up-to-date` | nothing newer | "Up to date" |
-| `legacy-assets` | no manifest, core ZIP name only | "Up to date": core assets are ignored |
+| `legacy-assets` | no manifest, module ZIP name with version range | Compatible module update resolved from the asset name |
 | `deep-history` | module package about 18 releases back | Found within 5 pages of 4 releases |
 | `too-deep-history` | module package 23 releases back | Not found (search limit) |
-| `no-package` | newer module and core releases whose packages target other versions | Module update reported, no compatible package |
+| `no-package` | newer module release targets another installed version | Module update reported, no compatible package |
 | `additional-download-host` | module package has a direct URL on `downloads.example.com` | Rejected with only the server's asset host allowlisted; offered after the exact `downloads.example.com` host is added; check-only, no package request |
 | `foreign-url` | manifest module package URL points to `evil.example.org` | Package resolution rejected because the host is not allowlisted |
 | `http-url` | manifest module package URL uses plain HTTP | Package resolution rejected because package URLs must use HTTPS |
 | `rate-limited` | HTTP 403 | Rate-limit error |
 | `no-releases` | HTTP 404 | "No releases" error |
 
-Set `--core-current` / `--module-current` to the installed versions so the scenarios offer
-newer ones. Module packages are built from the repository module with the offered
+Set `--module-current` to the installed module version so the scenarios offer
+newer versions. Module packages are built from the repository module with the offered
 `Version:` header (see the [server guide](../README.md)); applying one raises the installed
 module version, so use a disposable test installation.

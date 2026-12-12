@@ -1,53 +1,12 @@
-# Perfex CRM Core Updates, Bug Fixes, and Custom Update Module
+# Custom Update Module for Perfex CRM
 
-This repository provides **unofficial core patches for Perfex CRM 3.4.1 (project-assigned patch versions 3.4.2 and 3.4.3)** and an independent module for managing update delivery from GitHub Releases.
+This independent, unofficial project provides update channels for the
+`custom_update` module. It is not affiliated with or endorsed by Perfex CRM.
+Core patch tooling has been retired. Historical patches remain in Git history;
+local copies under `security/` are ignored and are not release inputs.
 
-## Unofficial Project and Core Version Numbers
-
-This is an independent, unofficial project and is not affiliated with or endorsed by Perfex CRM.
-The upstream release referenced when this patch line was prepared is
-[Perfex CRM 3.4.1](https://help.perfexcrm.com/version-3-4-1-security-maintenance-release/).
-The `3.4.2` and `3.4.3` targets in this repository are project-assigned patch versions, not
-official Perfex CRM releases.
-
-These patch versions use the same numeric migration-version scheme as Perfex. If Perfex later
-publishes an official `3.4.2` or `3.4.3`, an installation already patched to the matching number
-may be treated as current by the official updater, and the official migration may not run.
-
-Before applying a future official release that reuses one of these numbers, back up both the
-database and files and follow release-specific recovery guidance. Do not lower the database
-migration version or manually rerun migrations without release-specific, tested instructions.
-Recovery steps will be finalized after the
-official migration files are available and the required reconciliation has been tested on a copy
-of an installation.
-
-## Core Patch Scope (3.4.1 -> 3.4.2)
-
-The core patch updates selected Perfex CRM core files.
-
-## Core Patch Scope (3.4.2 -> 3.4.3)
-
-The core patch updates selected Perfex CRM core files and includes the 3.4.3 migration metadata.
-
-## Update Package Contract
-
-Core update assets follow this naming format:
-
-- `perfex-crm-update-from-<fromVersion>-to-<toVersion>.zip`
-
-Current core package chain prepared in this workspace:
-
-- `3.4.1 -> 3.4.2`
-- `3.4.2 -> 3.4.3`
-
-Local release metadata is stored in:
-
-- `dist/update-manifest.json`
-
-The `dist/` directory and the `perfex-crm/` and `perfex-crm-<version>/` snapshots
-are generated or downloaded locally, ignored by Git, and are not part of this
-repository. The core build commands below require the corresponding local
-snapshot.
+Generated release assets and `dist/update-manifest.json` are stored in the
+Git-ignored `dist/` directory.
 
 Documentation for channel and manifest authors is in `docs/` (start with `docs/README.md`).
 
@@ -103,33 +62,12 @@ for release packages from `dist/`. See [server/README.md](server/README.md).
 
 Scripts are provided in `scripts/`:
 
-- Build core patch package:
-  - `./scripts/build-perfex-update-package.sh --to-version X.X.X --patch security/<file>.patch --base-dir perfex-crm-X.X.X`
 - Build module package:
   - `./scripts/build-custom-update-module-package.sh [--from-version X.X.X] [--to-version X.X.X]`
 - Upload release assets from manifest:
-  - `./scripts/upload-github-release-assets.sh [--only all|core|module] [--module-only-manifest] <owner/repo> <tag>`
+  - `./scripts/upload-github-release-assets.sh <owner/repo> <tag>`
 
-The upload script publishes `update-manifest.json` and selected assets referenced by manifest `asset_name` entries.  
-Use `--only module` when the core patch is already applied and only the latest module package must be released.
-Add `--module-only-manifest` to upload a manifest without core keys; `custom_update` 0.8.9 and later install module packages only.
-
-Core packages are built from the source snapshot and its complete patch:
-
-```bash
-./scripts/build-perfex-update-package.sh --to-version 3.4.2 --patch security/perfex-3.4.2-core-fix.patch --base-dir perfex-crm-3.4.1
-./scripts/build-perfex-update-package.sh --to-version 3.4.3 --patch security/perfex-3.4.3-core-fix.patch --base-dir perfex-crm-3.4.2
-```
-
-Alternatively, `--from-version 3.4.2` selects the `perfex-crm-3.4.2` snapshot. If both options are given, the version must match the snapshot. The patch must include the target migration configuration and migration file; deleted or renamed files are not supported. The builder refuses to replace an existing package folder or ZIP, adds the new core entry and checksum to the local manifest, and archives the previous entry for HTTP server history.
-
-Each core patch requires a matching JSON file in `security/` with the same basename and an `.json` extension. For example, `perfex-3.4.2-core-fix.patch` uses `perfex-3.4.2-core-fix.json`, containing a nonempty `additional_data` string. The builder copies that note to the package entry in `dist/update-manifest.json`; keep the note with its patch so releases can be rebuilt consistently.
-
-```json
-{
-  "additional_data": "Core update release."
-}
-```
+The upload script publishes only module metadata and module ZIPs from `dist/modules/`.
 
 Module release notes come from the complete section in `modules/custom_update/CHANGELOG.md` matching the module's `Version` header. The section contents (such as `Changed`, `Fixed`, and `Added`) are stored in the module package's `additional_data` and formatted in the update screen.
 
@@ -168,9 +106,7 @@ in its own PHP process because the tests use isolated bootstrap stubs:
 )
 ```
 
-Some Python core-package tests are skipped when the ignored local Perfex snapshots
-`perfex-crm-3.4.1/` and `perfex-crm-3.4.2/` are unavailable; skipped tests do not verify
-those builds. See the [server testing guide](server/README.md#logs-and-tests) for
+See the [server testing guide](server/README.md#logs-and-tests) for
 the additional server prerequisites and evidence requirements.
 
 Manually requested end-to-end testing uses the dedicated
@@ -189,7 +125,5 @@ scripts, and test servers, are licensed under the Apache License 2.0. See
 [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE). Please retain the NOTICE file when
 redistributing this work and cite this repository when referencing the project.
 
-The license does not apply to Perfex CRM code. In particular, patches in
-`security/` and core packages in `dist/` contain Perfex CRM material and remain
-subject to their respective authors' and CodeCanyon's terms. Third-party
-materials remain under their own licenses.
+The license does not apply to Perfex CRM code or other third-party material,
+which remain subject to their respective license terms.

@@ -93,7 +93,7 @@ trusted TLS certificate; local plain HTTP is only suitable for inspecting a
 server, not for checking the module. For server startup options, CRM reachability,
 and scenario descriptions, see
 [`server/README.md`](../../../server/README.md) and its linked server guides. Use
-the actual installed core and module versions when starting each server.
+the actual installed module version when starting each server.
 
 ### Optional local HTTPS for a containerized CRM
 
@@ -148,10 +148,7 @@ result with the documented behavior rather than treating every error as a defect
 
 | Public-access and purchase-code scenario | Expected check result / scope |
 |---|---|
-| `core-update` | Core update available |
 | `module-update` | `custom_update` module update available |
-| `core-and-module` | Both updates reported; module dependency is shown |
-| `core-history` | Historical core package is resolved |
 | `absolute-url` | Same-host absolute package URL is resolved |
 | `up-to-date` | Up to date |
 | `no-package` | Update announced, no compatible package |
@@ -172,14 +169,12 @@ result with the documented behavior rather than treating every error as a defect
 
 | GitHub Releases repository scenario | Expected check result / scope |
 |---|---|
-| `mixed-history` | Core and compatible module package resolved across releases |
-| `core-only` | Core update available |
+| `module-history` | Compatible module package resolved across releases |
 | `module-only` | Module update available |
-| `core-and-module` | Both updates reported; module dependency is shown |
 | `other-module` | Incompatible/other-module packages ignored; no compatible package |
 | `module-chain` | First compatible module upgrade is offered; applying the chain is Not executed |
 | `up-to-date` | Up to date |
-| `legacy-assets` | Core package resolved from legacy asset name |
+| `legacy-assets` | Module package resolved from a legacy asset name |
 | `deep-history` | Module package found within the release search limit |
 | `too-deep-history` | Package outside the search limit is not found |
 | `no-package` | Update announced, no compatible package |

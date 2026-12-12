@@ -41,8 +41,7 @@ class ModulePackageTests(unittest.TestCase):
             digits = version.replace(".", "")
             self.assertIn(f"Add migration file `{digits[:3].zfill(3)}` to match module version `{version}`.", entry["additional_data"])
             self.assertEqual(entry["module"], "custom_update")
-            self.assertEqual(manifest["core_packages"][0]["additional_data"], "Core note")
-            self.assertEqual(manifest["core_latest_version"], 343)
+            self.assertEqual(set(manifest), {"module_latest_version", "module_packages"})
             self.assertNotIn("packages", manifest)
             with zipfile.ZipFile(install) as z:
                 self.assertIn(f"custom_update/migrations/{digits}_version_{digits}.php", z.namelist())

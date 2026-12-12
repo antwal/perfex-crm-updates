@@ -1,13 +1,12 @@
 """Shared engine for the fake update servers used to test the custom_update module.
 
 Pure standard library (Python 3.8+). Each scenario is served under its own path prefix, so a
-channel base URL such as http://<host>:<port>/core-update exercises exactly one behavior:
+channel base URL such as http://<host>:<port>/module-update exercises exactly one behavior:
 
     GET /<scenario>/update-manifest.json
     GET /<scenario>/<package>.zip
 
-The manifests are generated relative to the versions the CRM currently runs
-(--core-current / --module-current), so "update available" scenarios always offer a newer version.
+The manifests are generated relative to the installed module version (--module-current).
 """
 
 import io
@@ -31,21 +30,9 @@ from run_artifacts import ROOT, new_run_directory
 MANIFEST_NAME = "update-manifest.json"
 
 
-def digits(version):
-    return int(re.sub(r"\D", "", str(version)))
-
-
-def dotted(version):
-    return ".".join(str(version))
-
-
 def bump_module(version):
     major, minor, _patch = (int(p) for p in version.split("."))
     return "%d.%d.0" % (major, minor + 1)
-
-
-def core_zip_name(frm, to):
-    return "perfex-crm-update-from-%s-to-%s.zip" % (dotted(frm), dotted(to))
 
 
 def build_zip(entries):
@@ -102,24 +89,17 @@ class Scenario:
         self.redirect_to = redirect_to
 
 
-def build_scenarios(core_current, module_current, public_base):
-    core_from = digits(core_current)
-    core_to = core_from + 1
+def build_scenarios(module_current, public_base):
     module_to = bump_module(module_current)
 
-    core_name = core_zip_name(core_from, core_to)
     module_name = "custom_update-%s.zip" % module_to
 
-    # Core packages are never installed since custom_update 0.8.9; they only exercise the ignored-core-data note.
-    fake_core = build_zip({"application/custom_update_test_marker.txt": "Fake core update from the test server.\n"})
     fake_module = module_package(module_to)
     traversal = build_zip(dict(module_files(module_to), **{"../evil.txt": "path traversal"}))
     disallowed = build_zip(dict(module_files(module_to), **{"application/custom_update_test_marker.txt": "core path"}))
     other_module = build_zip(dict(module_files(module_to), **{"modules/sysinfo/TEST_MARKER.txt": "other module"}))
     version_mismatch = module_package(str(module_current))
 
-    core_entry = {"from_version": core_from, "to_version": core_to, "asset_name": core_name,
-                  "additional_data": "Fake core release for testing."}
     module_entry = {"from_version": module_current, "to_version": module_to, "asset_name": module_name,
                     "additional_data": "Fake module release for testing."}
 
@@ -127,35 +107,11 @@ def build_scenarios(core_current, module_current, public_base):
         package = {key: value for key, value in dict(module_entry, **entry).items() if value is not None}
         return {"module_latest_version": module_to, "module_packages": [package]}
 
-    historic_core_name = core_zip_name(core_from, core_to)
-    next_core_name = core_zip_name(core_to, core_to + 1)
-    history_name = "core-history-%s.json" % core_to
-    historical_manifest = {"core_packages": [{
-        "from_version": core_from, "to_version": core_to, "asset_name": historic_core_name,
-        "sha256": hashlib.sha256(fake_core).hexdigest(), "additional_data": "Historical core release.",
-    }]}
-
     return {
-        "core-update": Scenario(
-            "Core-only manifest: no module update, core data is ignored with a note.",
-            manifest={"core_latest_version": core_to, "core_packages": [core_entry]},
-            files={core_name: fake_core}),
-        "core-history": Scenario(
-            "Core manifest with core_history: no module update, core data is ignored with a note.",
-            manifest={"core_latest_version": core_to + 1, "core_packages": [{
-                "from_version": core_to, "to_version": core_to + 1, "asset_name": next_core_name,
-                "sha256": hashlib.sha256(fake_core).hexdigest(), "additional_data": "Latest core release.",
-            }], "core_history": [history_name]},
-            files={history_name: json.dumps(historical_manifest).encode(), historic_core_name: fake_core, next_core_name: fake_core}),
         "module-update": Scenario(
             "custom_update module update available (module-only manifest).",
             manifest=module_manifest(),
             files={module_name: fake_module}),
-        "core-and-module": Scenario(
-            "Combined manifest: the module update is offered and the core data is ignored with a note.",
-            manifest={"core_latest_version": core_to, "core_packages": [core_entry],
-                      "module_latest_version": module_to, "module_packages": [module_entry]},
-            files={core_name: fake_core, module_name: fake_module}),
         "absolute-url": Scenario(
             "Module package referenced by an absolute 'url' on the same host (uses --public-url).",
             manifest=module_manifest(asset_name=None, url=public_base + "/absolute-url/" + module_name),
@@ -233,22 +189,12 @@ def github_release(tag, assets, manifest=None):
     return {"tag": tag, "files": files}
 
 
-def build_github_scenarios(core_current, module_current):
-    core_from = digits(core_current)
-    core_to = core_from + 1
+def build_github_scenarios(module_current):
     module_1 = bump_module(module_current)
     module_2 = bump_module(module_1)
 
-    fake_core = build_zip({"application/custom_update_test_marker.txt": "Fake core update from the test server.\n"})
-
-    core_name = core_zip_name(core_from, core_to)
-
     def module_name(version):
         return "custom_update-%s-update.zip" % version
-
-    def core_entry():
-        return {"from_version": core_from, "to_version": core_to, "asset_name": core_name,
-                "sha256": hashlib.sha256(fake_core).hexdigest(), "additional_data": "Fake core release for testing."}
 
     def module_entry(frm, to):
         return {"from_version": frm, "to_version": to, "asset_name": module_name(to),
@@ -261,8 +207,6 @@ def build_github_scenarios(core_current, module_current):
         "https://downloads.example.com/%s?signature=fake" % module_name(module_1)
     )
 
-    core_release = github_release("v%s" % dotted(core_to), {core_name: fake_core}, {
-        "core_latest_version": core_to, "core_packages": [core_entry()]})
     module_release_1 = github_release("v%s" % module_1, {module_name(module_1): module_package(module_1)}, {
         "module_latest_version": module_1, "module_packages": [module_entry(module_current, module_1)]})
     module_release_2 = github_release("v%s" % module_2, {module_name(module_2): module_package(module_2)}, {
@@ -272,18 +216,10 @@ def build_github_scenarios(core_current, module_current):
         return [github_release("v0.0.%d" % index, {}) for index in range(count, 0, -1)]
 
     return {
-        "mixed-history": GitHubScenario(
-            "Newest release is module-only, then a core-only release, then the first module release: "
-            "the core and a lagging module are found in older releases.",
-            [module_release_2, core_release, module_release_1]),
-        "core-only": GitHubScenario("One release with a core package only: no module update, core data note.", [core_release]),
+        "module-history": GitHubScenario(
+            "Find the first compatible module update in an older release.",
+            [module_release_2, module_release_1]),
         "module-only": GitHubScenario("One release with a module package.", [module_release_1]),
-        "core-and-module": GitHubScenario(
-            "One release with both packages: the module is offered and the core data is ignored with a note.",
-            [github_release("v%s" % dotted(core_to), {core_name: fake_core, module_name(module_1): module_package(module_1)}, {
-                "core_latest_version": core_to, "core_packages": [core_entry()],
-                "module_latest_version": module_1,
-                "module_packages": [module_entry(module_current, module_1)]})]),
         "other-module": GitHubScenario(
             "A newer custom_update is announced but the manifest only lists packages for other modules and for "
             "other custom_update versions: no compatible package.",
@@ -305,13 +241,13 @@ def build_github_scenarios(core_current, module_current):
                     dict(module_entry(module_current, module_1), module="custom_update"),
                     dict(module_entry(module_1, module_2), module="custom_update")]})]),
         "up-to-date": GitHubScenario(
-            "Latest manifest equals the installed versions.",
-            [github_release("v%s" % dotted(core_from), {}, {
-                "core_latest_version": core_from, "core_packages": [],
+            "Latest manifest equals the installed module version.",
+            [github_release("v%s" % module_current, {}, {
                 "module_latest_version": str(module_current), "module_packages": []})]),
         "legacy-assets": GitHubScenario(
-            "No manifest and only a core asset: no module update.",
-            [github_release("v%s" % dotted(core_to), {core_name: fake_core})]),
+            "No manifest: resolve the update from a module asset with an explicit version range.",
+            [github_release("v%s" % module_1, {
+                "custom_update-from-%s-to-%s.zip" % (module_current, module_1): module_package(module_1)})]),
         "deep-history": GitHubScenario(
             "The module package is in the 18th release (page 5): found within the 5 page search limit.",
             [module_release_2] + filler(16) + [module_release_1]),
@@ -319,14 +255,10 @@ def build_github_scenarios(core_current, module_current):
             "The module package is beyond the 5 page limit: the module reports no package.",
             [module_release_2] + filler(21) + [module_release_1]),
         "no-package": GitHubScenario(
-            "Newer core and module releases exist but their packages target other installed versions: "
-            "an update is reported with no compatible package.",
+            "A newer release targets another module version: no compatible package.",
             [github_release("v%s" % module_2, {module_name(module_2): module_package(module_2)}, {
                 "module_latest_version": module_2,
-                "module_packages": [module_entry("9.9.9", module_2)]}),
-             github_release("v%s" % dotted(core_to), {core_name: fake_core}, {
-                "core_latest_version": core_to,
-                "core_packages": [dict(core_entry(), from_version=core_from - 100)]})]),
+                "module_packages": [module_entry("9.9.9", module_2)]})]),
         "additional-download-host": GitHubScenario(
             "The module package uses downloads.example.com and is accepted only when that exact host "
             "is configured on the GitHub channel.",
@@ -370,9 +302,9 @@ class FakeServer:
         if scenarios is not None:
             self.scenarios = scenarios
         elif github:
-            self.scenarios = build_github_scenarios(args.core_current, args.module_current)
+            self.scenarios = build_github_scenarios(args.module_current)
         else:
-            self.scenarios = build_scenarios(args.core_current, args.module_current, self.public_base)
+            self.scenarios = build_scenarios(args.module_current, self.public_base)
 
     def make_handler(self):
         outer = self
@@ -508,7 +440,7 @@ class FakeServer:
                              "WARNING: these packages modify the installation. Use a backed-up test CRM.", ""]
                 else:
                     lines = ["Fake update server", "",
-                             "Core current: %s   Module current: %s" % (outer.args.core_current, outer.args.module_current), ""]
+                             "Module current: %s" % outer.args.module_current, ""]
                 if outer.github:
                     lines += ["GitHub Releases emulation. Add a GitHub channel with any owner (e.g. fake) and one of",
                               "these repositories, and point the CRM at %s/ with" % outer.public_base,
@@ -530,7 +462,6 @@ class FakeServer:
 def add_common_arguments(parser, default_port):
     parser.add_argument("--host", default="0.0.0.0", help="Bind address (default 0.0.0.0)")
     parser.add_argument("--port", type=int, default=default_port, help="TCP port (default %d)" % default_port)
-    parser.add_argument("--core-current", default="342", help="Core version installed in the CRM, digits only (default 342)")
     parser.add_argument("--module-current", default="0.5.0", help="custom_update version installed in the CRM (default 0.5.0)")
     parser.add_argument("--public-url", default="", help="Public base URL advertised in absolute package URLs (e.g. the https tunnel URL)")
     parser.add_argument("--tls-cert", default="", help="PEM certificate to serve HTTPS directly")

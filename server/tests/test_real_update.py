@@ -47,7 +47,7 @@ class RealUpdateTests(unittest.TestCase):
         self.assertEqual(release["files"]["custom_update-0.8.0-update.zip"], data)
 
     def test_invalid_assets_are_rejected(self):
-        for case in ("missing", "checksum", "traversal", "url", "symlink"):
+        for case in ("missing", "checksum", "traversal", "url", "symlink", "mixed", "core_asset"):
             with self.subTest(case=case):
                 root = get_run().directory("real-update", case)
                 manifest, _ = self.fixture(root)
@@ -61,6 +61,11 @@ class RealUpdateTests(unittest.TestCase):
                     entry["asset_name"] = "../secret.zip"
                 elif case == "url":
                     entry["url"] = "https://example.com/package.zip"
+                elif case == "mixed":
+                    manifest["core_packages"] = []
+                elif case == "core_asset":
+                    entry["asset_name"] = "core.zip"
+                    package.rename(root / "modules/core.zip")
                 else:
                     package.unlink()
                     package.symlink_to(root.parent / "outside.zip")
@@ -75,7 +80,7 @@ class RealUpdateTests(unittest.TestCase):
             raw = json.dumps(manifest).encode()
             (root / "update-manifest.json").write_bytes(raw)
             server_app = FakeServer(
-                SimpleNamespace(public_url="", core_current="341", module_current="0.7.9"),
+                SimpleNamespace(public_url="", module_current="0.7.9"),
                 github=True, scenarios=app.load_release(root),
             )
             httpd = ThreadingHTTPServer(("127.0.0.1", 0), server_app.make_handler())
@@ -97,7 +102,7 @@ class RealUpdateTests(unittest.TestCase):
                              "/repos/fake/real-update/releases/tags/v0.8.0"):
                     with urllib.request.urlopen(base + path) as response:
                         self.assertEqual(response.status, 200)
-                for path in ("/repos/fake/mixed-history/releases/latest",
+                for path in ("/repos/fake/module-history/releases/latest",
                              "/download/real-update/v0.8.0/secret.zip"):
                     with self.assertRaises(urllib.error.HTTPError) as error:
                         urllib.request.urlopen(base + path)

@@ -70,7 +70,7 @@ download/install status.
 ### GitHub emulation configuration
 
 1. Start `./server/github-release.sh --artifacts-dir "$RUN_DIR/github-release"`
-   using the installed core and module versions.
+   using the installed module version.
    Prefer its default ngrok tunnel or another CRM-reachable trusted HTTPS tunnel.
    Local HTTPS is also allowed only when the CRM can reach the server, the
    certificate SAN matches the URL host, and the CRM's PHP/cURL runtime trusts

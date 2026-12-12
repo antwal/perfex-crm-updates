@@ -12,10 +12,8 @@ Do not use them in production.
   header matches the manifest. **Applying one really installs that module code and raises the
   installed module version**: use a disposable test installation. Set
   `CUSTOM_UPDATE_MODULE_SOURCE` to build them from another module folder.
-- Fake core ZIPs contain only `application/custom_update_test_marker.txt`. They are never
-  installed; they exercise the *core data is ignored* note.
-- Fake manifests are built relative to the versions the CRM currently runs
-  (`--core-current`, `--module-current`).
+- Fake manifests use the installed module version (`--module-current`).
+  Legacy core metadata compatibility is covered by the standalone PHP tests.
 
 Three fake servers are available, one per channel type:
 
@@ -29,9 +27,8 @@ For **real packages** instead of generated scenarios, run
 `./server/real-update.sh --github-release --artifacts-dir "$RUN_DIR/real-update"`
 (port 8083; create `RUN_DIR` as described below). It serves only the
 `real-update` repository using a snapshot of `dist/update-manifest.json` and
-its referenced ZIPs. The same ngrok, port and TLS launcher options apply.
-Unlike the fake servers above, applying these packages changes the installation;
-use a backed-up test CRM.
+its referenced module ZIPs from `dist/modules/`. The same ngrok, port and TLS launcher options apply.
+Applying these packages changes the installation; use a backed-up test CRM.
 See [the real-update guide](real-update/README.md).
 
 ## Requirements
@@ -127,15 +124,14 @@ Server options (passed to `app.py`, all servers):
 | Option | Default | Meaning |
 |---|---|---|
 | `--host` | `0.0.0.0` | Bind address. |
-| `--core-current` | `342` | Core version installed in the CRM, digits only. |
 | `--module-current` | `0.5.0` | `custom_update` version installed in the CRM. |
 | `--tls-cert`, `--tls-key` | none | PEM certificate and key to serve HTTPS directly. |
 | `--generate-cert` | off | Generate and use a self-signed `cert.pem`/`key.pem`. |
 | `--artifacts-dir DIR` | none | Retained run directory for server logs and generated TLS; the launcher also puts uniquely named tunnel logs here. |
 | `--log-file PATH` | `<artifacts-dir>/server.log`, otherwise `<server-folder>/server.log` | Explicit server log destination; its parent must exist and be writable. |
 
-Set `--core-current` and `--module-current` to the versions installed in the CRM so the
-"update available" fake scenarios offer a newer version. These options do not alter
+Set `--module-current` to the installed module version so the
+"update available" fake scenarios offer a newer version. This option does not alter
 the real-update manifest or package versions. Options specific to a server are
 described in its own guide:
 
@@ -152,10 +148,7 @@ its own scenarios, see its guide):
 
 | Scenario | Expected module behavior |
 |---|---|
-| `core-update` | Core-only manifest: "Up to date" plus the *core data is ignored* note |
 | `module-update` | Module update available and installable |
-| `core-and-module` | Module update offered plus the *core data is ignored* note |
-| `core-history` | Core manifest with `core_history`: "Up to date" plus the note |
 | `absolute-url` | Module package resolved from an absolute same-host `url` (needs a reachable `--public-url`) |
 | `up-to-date` | "Up to date" |
 | `no-package` | Newer module version, no compatible package |

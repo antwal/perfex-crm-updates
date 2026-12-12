@@ -21,6 +21,7 @@ htmlcov/
 
 # Local build and packaging artifacts
 /dist/
+/security/
 
 # Local Perfex CRM reference copy (not tracked)
 /perfex-crm*/

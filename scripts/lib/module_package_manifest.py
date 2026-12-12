@@ -37,17 +37,8 @@ def release_notes(args):
 
 
 def update_manifest(args):
-    data = read_manifest(args.manifest)
+    read_manifest(args.manifest)
     notes = sys.stdin.read().strip()
-
-    if "core_packages" not in data and "packages" in data:
-        data["core_packages"] = data.pop("packages")
-    if "core_latest_version" not in data and "latest_version" in data:
-        data["core_latest_version"] = data.pop("latest_version")
-    core_note = data.pop("additional_data", "")
-    if core_note and data.get("core_packages"):
-        data["core_packages"][0].setdefault("additional_data", core_note)
-    data.pop("module_additional_data", None)
 
     entry = {
         "module": "custom_update",
@@ -63,8 +54,7 @@ def update_manifest(args):
     if notes:
         entry["additional_data"] = notes
 
-    data["module_packages"] = [entry]
-    data["module_latest_version"] = args.to_version
+    data = {"module_latest_version": args.to_version, "module_packages": [entry]}
     args.manifest.parent.mkdir(parents=True, exist_ok=True)
     args.manifest.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
