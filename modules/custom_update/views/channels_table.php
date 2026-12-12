@@ -41,7 +41,6 @@ $total = count($custom_update_channels);
                 data-type="<?= html_escape($channel['type']); ?>"
                 data-owner="<?= html_escape($config['owner'] ?? ''); ?>"
                 data-repo="<?= html_escape($config['repo'] ?? ''); ?>"
-                data-scope="<?= html_escape($config['scope'] ?? ''); ?>"
                 data-allowed-download-hosts="<?= html_escape(implode("\n", $allowedDownloadHosts)); ?>"
                 data-require-checksum="<?= !empty($config['require_checksum']) ? 1 : 0; ?>"
                 data-public-key="<?= html_escape($config['public_key'] ?? ''); ?>"
@@ -70,7 +69,7 @@ $total = count($custom_update_channels);
                     <?php } ?>
                 </td>
                 <td><?= $channel['last_checked_at'] ? _dt($channel['last_checked_at']) : '-'; ?></td>
-                <td class="text-right custom-update-actions">
+                <td class="text-right text-nowrap custom-update-actions">
                     <?php if ($isUpdate) { ?>
                         <a href="#" class="btn btn-success btn-xs custom-update-channel-select" title="<?= _l('custom_update_channel_select'); ?>"><i class="fa-solid fa-download"></i></a>
                     <?php } ?>
@@ -86,6 +85,3 @@ $total = count($custom_update_channels);
         </tbody>
     </table>
 </div>
-<style>
-    .custom-update-channels-table td.custom-update-actions { width: 20%; }
-</style>

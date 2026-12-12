@@ -26,6 +26,17 @@ if (count($englishKeys) !== count($englishCounts)) {
 
 $failures = 0;
 
+// Keys of the core update features removed in 0.8.9 must not come back.
+$removedCoreKeys = [
+    'custom_update_tab_manual_core', 'custom_update_upload_description_core', 'custom_update_apply_zip',
+    'custom_update_block_core', 'custom_update_channel_scope', 'custom_update_priority_text',
+    'custom_update_dependency_required', 'custom_update_target_core', 'custom_update_msg_dependency_required',
+];
+foreach (array_intersect($removedCoreKeys, $englishKeys) as $key) {
+    echo 'FAIL  english still defines removed core key ' . $key . "\n";
+    $failures++;
+}
+
 foreach ($languageFiles as $path) {
     $keys = language_keys($path, $keyPattern);
     $counts = array_count_values($keys);

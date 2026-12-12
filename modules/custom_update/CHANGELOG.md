@@ -5,12 +5,21 @@ All notable changes to this module are documented in this file.
 ## [0.8.9] - Unreleased
 
 ### Removed
-- Core updates are no longer supported. Core-only GitHub channels are disabled and the GitHub channel scope is removed from saved channels.
+- Core updates are no longer supported: remove the manual core ZIP upload, core package resolution, core history and `depends_on` handling. Core files installed by earlier versions are left unchanged; use the official Perfex update for the core.
+- Remove the GitHub channel option **Updates to show**. Core-only GitHub channels are disabled during the upgrade and stay listed so they can be enabled again.
+- Remove the `before_perform_update` hook call, which belongs to the Perfex core update.
 
 ### Changed
+- Read only `module_latest_version`, `module_packages` and `module_package` from manifests; core keys are ignored and the result card shows an informational note.
+- Restrict every package to the folder of the module it updates (`modules/custom_update/`) and require its `Version:` header to match the manifest `to_version`.
+- Check write permissions only inside the module folder.
+- Show the update panel without tabs and with native Perfex classes only, and confirm the module, current and target version before installing.
 - Clear cached channel check results during the upgrade, because they may describe core packages.
 
 ### Added
+- Refuse a concurrent installation with a non-blocking lock in the temporary folder.
+- Record successful and failed module updates in the Perfex activity log.
+- Add `--module-only-manifest` to the release upload script to publish manifests without core keys.
 - Add migration file `089` to match module version `0.8.9`.
 
 ## [0.8.8] - 2026-11-16

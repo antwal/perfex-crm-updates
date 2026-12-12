@@ -111,14 +111,13 @@ if ($signsDir !== null) {
     check('signed artifact verified from --signs-dir', $artifactVerified);
 }
 
-$manifest = ['latest_version' => 343, 'packages' => [['from_version' => 342, 'to_version' => 343, 'url' => 'https://u.example.com/c.zip', 'sha256' => $sha, 'signature' => $sig]],
-    'module_latest_version' => '0.6.0', 'module_packages' => [['from_version' => '0.5.0', 'to_version' => '0.6.0', 'url' => 'https://u.example.com/m.zip', 'sha256' => $sha]]];
+$manifest = ['latest_version' => 343, 'packages' => [['from_version' => 342, 'to_version' => 343, 'url' => 'https://u.example.com/c.zip', 'sha256' => $sha]],
+    'module_latest_version' => '0.6.0', 'module_packages' => [['from_version' => '0.5.0', 'to_version' => '0.6.0', 'url' => 'https://u.example.com/m.zip', 'sha256' => $sha, 'signature' => $sig]]];
 $provider = new Custom_update_http_provider('https://u.example.com', null, 'UA', fn ($u, $h) => ['body' => json_encode($manifest), 'status_code' => 200]);
 $resolver = new Custom_update_resolver($provider);
-$core     = $resolver->resolve($provider->fetchContext(), 342, '0.5.0');
-check('resolver carries core sha256/signature', ($core['package']['sha256'] ?? '') === $sha && ($core['package']['signature'] ?? '') === $sig);
-$module = $resolver->resolve($provider->fetchContext(), 343, '0.5.0');
-check('resolver carries module sha256', ($module['package']['sha256'] ?? '') === $sha && !isset($module['package']['signature']));
+$module   = $resolver->resolve($provider->fetchContext(), ['custom_update' => '0.5.0']);
+check('resolver carries module sha256/signature', ($module['package']['sha256'] ?? '') === $sha && ($module['package']['signature'] ?? '') === $sig);
+check('core package with integrity fields is never selected', ($module['package']['download_url'] ?? '') === 'https://u.example.com/m.zip');
 
 echo $failures === 0 ? PHP_EOL . 'All checks passed.' . PHP_EOL : PHP_EOL . $failures . ' failure(s).' . PHP_EOL;
 exit($failures === 0 ? 0 : 1);

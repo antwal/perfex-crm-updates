@@ -18,11 +18,6 @@ interface Custom_update_provider_interface
     public function fetchContext();
 
     /**
-     * Raw version hint of the latest source release (e.g. a tag name), or null.
-     */
-    public function getLatestVersionHint(array $context);
-
-    /**
      * Resolve a package asset name to a download URL, or '' when unknown.
      */
     public function findAssetUrlByName(array $context, $assetName);
@@ -37,23 +32,20 @@ interface Custom_update_provider_interface
      */
     public function validateDownloadUrl($url);
 
-    public function findCorePackageInLatest(array $context, $currentVersion, $latestVersion);
-
-    public function findCorePackageInHistory(array $context, $currentVersion, $latestVersion);
+    /**
+     * Fallback lookup of a package for $moduleName in the latest source release (no manifest entry).
+     */
+    public function findModulePackageInLatest(array $context, $moduleName, $currentModuleVersion);
 
     /**
-     * Resolve a manifest "depends_on" entry that has no direct download URL.
+     * Fallback lookup of a package for $moduleName in older source releases.
      */
-    public function resolveDependencyPackage(array $dependency, $currentVersion, $latestVersion);
-
-    public function findModulePackageInLatest(array $context, $currentModuleVersion);
-
-    public function findModulePackageInHistory(array $context, $currentModuleVersion);
+    public function findModulePackageInHistory(array $context, $moduleName, $currentModuleVersion);
 
     /**
      * HTML shown below the remote update controls.
      */
-    public function describe(array $context, array $resolution, $currentVersion, $currentModuleVersion);
+    public function describe(array $context, array $resolution);
 
     /**
      * Download a package to $zipFile. Throws Exception on failure.

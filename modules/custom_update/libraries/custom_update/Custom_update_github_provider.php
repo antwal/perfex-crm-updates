@@ -13,7 +13,6 @@ class Custom_update_github_provider implements Custom_update_provider_interface
     private const GITHUB_RELEASES_PER_PAGE = 4;
     private const MAX_HISTORY_PAGES        = 5;
 
-    public const SCOPES = ['core', 'modules'];
     public const DEFAULT_DOWNLOAD_HOSTS = [
         'github.com',
         'objects.githubusercontent.com',
@@ -23,16 +22,14 @@ class Custom_update_github_provider implements Custom_update_provider_interface
     private $owner;
     private $repo;
     private $userAgent;
-    private $scope;
     private $allowedDownloadHosts;
     private $manifestCache = [];
 
     /** @var callable|null function ($url): array{body: string, status_code: int} */
     private $httpGet;
 
-    public function __construct($owner, $repo, $userAgent = Custom_update_provider_interface::USER_AGENT_NAME, $httpGet = null, $scope = 'all', $allowedDownloadHosts = [])
+    public function __construct($owner, $repo, $userAgent = Custom_update_provider_interface::USER_AGENT_NAME, $httpGet = null, $allowedDownloadHosts = [])
     {
-        $this->scope                = in_array($scope, self::SCOPES, true) ? (string) $scope : 'all';
         $this->owner                = (string) $owner;
         $this->repo                 = (string) $repo;
         $this->userAgent            = (string) $userAgent;
@@ -104,15 +101,10 @@ class Custom_update_github_provider implements Custom_update_provider_interface
             'latest_release' => $latestRelease,
             'release_list'   => $releaseList,
             'manifest'       => $manifest,
-            'scope'          => $this->scope,
         ];
 
-        // A release that only carries one kind of package must not hide the other kind.
-        if (!empty($manifest) && $this->scope !== 'modules' && !Custom_update_resolver::manifestHasCore($manifest)) {
-            $context['core_context'] = $this->findReleaseContext($context, [Custom_update_resolver::class, 'manifestHasCore']);
-        }
-
-        if (!empty($manifest) && $this->scope !== 'core' && !Custom_update_resolver::manifestHasModule($manifest)) {
+        // A latest release without module data must not hide module packages published earlier.
+        if (!empty($manifest) && !Custom_update_resolver::manifestHasModule($manifest)) {
             $context['module_context'] = $this->findReleaseContext($context, [Custom_update_resolver::class, 'manifestHasModule']);
         }
 
@@ -158,17 +150,6 @@ class Custom_update_github_provider implements Custom_update_provider_interface
 
         return isset($release['tag_name'], $context['latest_release']['tag_name'])
             && $release['tag_name'] === $context['latest_release']['tag_name'];
-    }
-
-    public function getLatestVersionHint(array $context)
-    {
-        $latestRelease = $context['latest_release'] ?? null;
-
-        if (is_array($latestRelease) && isset($latestRelease['tag_name'])) {
-            return $latestRelease['tag_name'];
-        }
-
-        return null;
     }
 
     public function findAssetUrlByName(array $context, $assetName)
@@ -229,79 +210,12 @@ class Custom_update_github_provider implements Custom_update_provider_interface
         }
     }
 
-    public function findCorePackageInLatest(array $context, $currentVersion, $latestVersion)
+    public function findModulePackageInLatest(array $context, $moduleName, $currentModuleVersion)
     {
-        return $this->findPackageFromReleaseAssets($context['latest_release'] ?? null, $currentVersion, $latestVersion);
+        return $this->findModulePackageFromReleaseAssets($context['latest_release'] ?? null, $moduleName, $currentModuleVersion);
     }
 
-    public function findCorePackageInHistory(array $context, $currentVersion, $latestVersion)
-    {
-        $releases = $context['release_list'] ?? [];
-        $page = 1;
-        $resolver = new Custom_update_resolver($this);
-        do {
-            foreach ($releases as $release) {
-                if (!is_array($release) || !empty($release['draft']) || !empty($release['prerelease'])) {
-                    continue;
-                }
-                $isLatest = isset($release['tag_name'], $context['latest_release']['tag_name'])
-                    && $release['tag_name'] === $context['latest_release']['tag_name'];
-                if ($isLatest) {
-                    continue;
-                }
-                $manifest = $this->fetchReleaseManifest($release);
-                $releaseContext = ['latest_release' => $release];
-                $package = $resolver->findPackageFromManifest($releaseContext, $manifest, $currentVersion, $latestVersion);
-                if (!empty($package)) {
-                    if (!isset($package['additional_data']) && isset($manifest['additional_data']) && is_string($manifest['additional_data'])) {
-                        $package['additional_data'] = $manifest['additional_data'];
-                    }
-                    return $package;
-                }
-                if (empty($manifest)) {
-                    $package = $this->findPackageFromReleaseAssets($release, $currentVersion, $latestVersion);
-                    if (!empty($package)) {
-                        return $package;
-                    }
-                }
-            }
-            if (count($releases) < self::GITHUB_RELEASES_PER_PAGE) {
-                break;
-            }
-            $releases = $this->requestReleaseList(self::GITHUB_RELEASES_PER_PAGE, ++$page);
-        } while (!empty($releases));
-
-        return [];
-    }
-
-    public function resolveDependencyPackage(array $dependency, $currentVersion, $latestVersion)
-    {
-        if (isset($dependency['release_tag'])) {
-            $release = $this->requestReleaseByTag((string) $dependency['release_tag']);
-
-            return $this->findPackageFromReleaseAssets($release, $currentVersion, $latestVersion);
-        }
-
-        if (isset($dependency['tag'])) {
-            $release = $this->requestReleaseByTag((string) $dependency['tag']);
-
-            return $this->findPackageFromReleaseAssets($release, $currentVersion, $latestVersion);
-        }
-
-        $page    = isset($dependency['page']) ? max(1, (int) $dependency['page']) : 1;
-        $perPage = isset($dependency['per_page']) ? max(1, min(100, (int) $dependency['per_page'])) : 10;
-
-        $releaseList = $this->requestReleaseList($perPage, $page);
-
-        return $this->findPackageFromReleaseList($releaseList, $currentVersion, $latestVersion);
-    }
-
-    public function findModulePackageInLatest(array $context, $currentModuleVersion)
-    {
-        return $this->findModulePackageFromReleaseAssets($context['latest_release'] ?? null, $currentModuleVersion);
-    }
-
-    public function findModulePackageInHistory(array $context, $currentModuleVersion)
+    public function findModulePackageInHistory(array $context, $moduleName, $currentModuleVersion)
     {
         $releases = $context['release_list'] ?? [];
         $page     = 1;
@@ -315,8 +229,8 @@ class Custom_update_github_provider implements Custom_update_provider_interface
 
                 $manifest = $this->fetchReleaseManifest($release);
                 $package  = empty($manifest)
-                    ? $this->findModulePackageFromReleaseAssets($release, $currentModuleVersion)
-                    : $resolver->findModulePackageFromManifest(['latest_release' => $release], $manifest, $currentModuleVersion);
+                    ? $this->findModulePackageFromReleaseAssets($release, $moduleName, $currentModuleVersion)
+                    : $resolver->findModulePackageFromManifest(['latest_release' => $release], $manifest, $moduleName, $currentModuleVersion);
 
                 if (!empty($package)) {
                     return $package;
@@ -333,13 +247,9 @@ class Custom_update_github_provider implements Custom_update_provider_interface
         return [];
     }
 
-    public function describe(array $context, array $resolution, $currentVersion, $currentModuleVersion)
+    public function describe(array $context, array $resolution)
     {
-        $html = '';
-
-        $html .= Custom_update_resolver::renderUpdateBlocks($resolution, $currentVersion, $currentModuleVersion);
-
-        return $html;
+        return Custom_update_resolver::renderUpdateBlocks($resolution);
     }
 
     public function download($url, $zipFile)
@@ -416,17 +326,6 @@ class Custom_update_github_provider implements Custom_update_provider_interface
 
         if (!is_array($payload)) {
             throw new Exception('Invalid GitHub releases list response.');
-        }
-
-        return $payload;
-    }
-
-    private function requestReleaseByTag($tag)
-    {
-        $payload = $this->requestJson($this->repoApiUrl() . '/releases/tags/' . rawurlencode($tag));
-
-        if (!is_array($payload) || !isset($payload['tag_name'])) {
-            throw new Exception('Invalid GitHub release by tag response.');
         }
 
         return $payload;
@@ -549,7 +448,7 @@ class Custom_update_github_provider implements Custom_update_provider_interface
         return $this->manifestCache[$manifestAssetUrl] = $manifest;
     }
 
-    private function findModulePackageFromReleaseAssets($release, $currentModuleVersion)
+    private function findModulePackageFromReleaseAssets($release, $moduleName, $currentModuleVersion)
     {
         if (!is_array($release) || !isset($release['assets']) || !is_array($release['assets'])) {
             return [];
@@ -567,7 +466,7 @@ class Custom_update_github_provider implements Custom_update_provider_interface
                 continue;
             }
 
-            if (stripos($assetName, 'custom_update') === false) {
+            if (!self::assetNameMatchesModule($assetName, (string) $moduleName)) {
                 continue;
             }
 
@@ -608,96 +507,16 @@ class Custom_update_github_provider implements Custom_update_provider_interface
         return $candidates[0];
     }
 
-    private function findPackageFromReleaseList($releaseList, $currentVersion, $latestVersion)
+    /**
+     * Asset names start with the module system name, e.g. custom_update-from-0.8.8-to-0.8.9.zip.
+     */
+    private static function assetNameMatchesModule($assetName, $moduleName)
     {
-        if (!is_array($releaseList)) {
-            return [];
+        if ($moduleName === '') {
+            return false;
         }
 
-        $candidates = [];
-
-        foreach ($releaseList as $release) {
-            if (!is_array($release)) {
-                continue;
-            }
-
-            $candidate = $this->findPackageFromReleaseAssets($release, $currentVersion, $latestVersion);
-
-            if (!empty($candidate)) {
-                $candidates[] = $candidate;
-            }
-        }
-
-        if (empty($candidates)) {
-            return [];
-        }
-
-        usort($candidates, function ($a, $b) {
-            $aTo = isset($a['to_version']) && is_int($a['to_version']) ? $a['to_version'] : PHP_INT_MAX;
-            $bTo = isset($b['to_version']) && is_int($b['to_version']) ? $b['to_version'] : PHP_INT_MAX;
-            return $aTo <=> $bTo;
-        });
-
-        return $candidates[0];
-    }
-
-    private function findPackageFromReleaseAssets($release, $currentVersion, $latestVersion)
-    {
-        if (!is_array($release) || !isset($release['assets']) || !is_array($release['assets'])) {
-            return [];
-        }
-
-        $candidates = [];
-
-        foreach ($release['assets'] as $asset) {
-            if (!is_array($asset) || !isset($asset['name'], $asset['browser_download_url'])) {
-                continue;
-            }
-
-            $assetName = (string) $asset['name'];
-            if (strtolower(pathinfo($assetName, PATHINFO_EXTENSION)) !== 'zip') {
-                continue;
-            }
-
-            if (stripos($assetName, 'custom_update') !== false) {
-                continue;
-            }
-
-            $range = $this->parsePackageRangeFromAssetName($assetName);
-            if (empty($range)) {
-                continue;
-            }
-
-            if (isset($range['from_version']) && is_int($range['from_version']) && $range['from_version'] !== $currentVersion) {
-                continue;
-            }
-
-            if (!isset($range['to_version']) || !is_int($range['to_version'])) {
-                continue;
-            }
-
-            if ($range['to_version'] <= $currentVersion || $range['to_version'] > $latestVersion) {
-                continue;
-            }
-
-            $candidates[] = [
-                'download_url' => (string) $asset['browser_download_url'],
-                'name'         => $assetName,
-                'from_version' => $range['from_version'],
-                'to_version'   => $range['to_version'],
-                'release_url'  => Custom_update_resolver::releaseUrl($release),
-            ];
-        }
-
-        if (empty($candidates)) {
-            return [];
-        }
-
-        usort($candidates, function ($a, $b) {
-            return $a['to_version'] <=> $b['to_version'];
-        });
-
-        return $candidates[0];
+        return (bool) preg_match('/^' . preg_quote($moduleName, '/') . '(?:[-.]|_(?:from|v?[0-9])|$)/i', $assetName);
     }
 
     private function parsePackageRangeFromAssetName($assetName)

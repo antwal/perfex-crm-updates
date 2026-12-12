@@ -10,9 +10,11 @@ class Custom_update_check_cache
     public const MAX_PAYLOAD_BYTES = 60000;
 
     /**
-     * @return array|null The cached payload when fresh and matching the installed versions, otherwise null
+     * @param array<string, string> $installedModules Module system name => installed version
+     *
+     * @return array|null The cached payload when fresh and matching the installed module versions, otherwise null
      */
-    public static function get(array $channel, $currentVersion, $currentModuleVersion, $ttl, $now = null)
+    public static function get(array $channel, array $installedModules, $ttl, $now = null)
     {
         $now = $now ?? time();
 
@@ -30,8 +32,8 @@ class Custom_update_check_cache
 
         if (
             !is_array($cached)
-            || (int) ($cached['current_version'] ?? -1) !== (int) $currentVersion
-            || (string) ($cached['current_module_version'] ?? '') !== (string) $currentModuleVersion
+            || !isset($cached['installed_modules'])
+            || $cached['installed_modules'] !== $installedModules
         ) {
             return null;
         }

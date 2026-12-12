@@ -57,11 +57,13 @@ check('manifest URL', $seen[0][0] === 'https://u.example.com/p/update-manifest.j
 check('bearer header sent', ($seen[0][1]['Authorization'] ?? '') === 'Bearer code-1');
 check('site header sent', ($seen[0][1]['X-Site-Url'] ?? '') === 'https://crm.test/');
 
-$resolution = (new Custom_update_resolver($provider))->resolve($context, 342, '0.3.0');
-check('core package resolved', ($resolution['package']['download_url'] ?? '') === 'https://u.example.com/p/core-342-343.zip');
-
-$resolution = (new Custom_update_resolver($provider))->resolve($context, 343, '0.3.0');
+$resolution = (new Custom_update_resolver($provider))->resolve($context, ['custom_update' => '0.3.0']);
 check('module package resolved via url', ($resolution['package']['download_url'] ?? '') === 'https://u.example.com/p/custom_update-0.4.0.zip');
+check('core package ignored', count($resolution['targets']) === 1 && $resolution['target_module'] === 'custom_update');
+check('core data flagged as ignored', $resolution['core_data_ignored'] === true);
+$describe = $provider->describe($context, $resolution);
+check('describe shows core data note', strpos($describe, 'This channel also publishes core data, which is ignored.') !== false);
+check('describe shows server', strpos($describe, 'https://u.example.com/p') !== false);
 
 $public = new Custom_update_http_provider('https://u.example.com', null, 'UA', $get, 'https://private-crm.example/');
 $public->fetchContext();
@@ -83,23 +85,29 @@ foreach ([null, 'fake-code'] as $code) {
     $empty = new Custom_update_http_provider('https://u.example.com', $code, 'UA', fn ($u, $h) => ['body' => '{}', 'status_code' => 200]);
     $emptyResult = null;
     $error = throwsMessage(function () use ($empty, &$emptyResult) {
-        $emptyResult = (new Custom_update_resolver($empty))->resolve($empty->fetchContext(), 342, '0.8.1');
+        $emptyResult = (new Custom_update_resolver($empty))->resolve($empty->fetchContext(), ['custom_update' => '0.8.9']);
     });
     $label = $code === null ? 'public' : 'purchase-code';
     check("$label empty object offers no update", $error === null
-        && $emptyResult['latest_version'] === 342
-        && $emptyResult['module_latest_version'] === '0.8.1'
         && $emptyResult['update_available'] === false
         && $emptyResult['target'] === 'none'
-        && $emptyResult['package'] === []);
+        && $emptyResult['package'] === []
+        && $emptyResult['core_data_ignored'] === false);
 }
 
-foreach (['[]', '{"unexpected":"value"}'] as $body) {
+foreach (['[]', '"text"', '42'] as $body) {
     $badManifest = new Custom_update_http_provider('https://u.example.com', null, 'UA', fn ($u, $h) => ['body' => $body, 'status_code' => 200]);
-    check("manifest $body without version remains an error", throwsMessage(
-        fn () => (new Custom_update_resolver($badManifest))->resolve($badManifest->fetchContext(), 342, '0.8.1')
-    ) === 'Unable to determine the latest version from the update channel data.');
+    check("manifest $body that is not a JSON object is an error", throwsMessage(fn () => $badManifest->fetchContext()) === 'The server returned an invalid update-manifest.json.');
 }
+
+$coreOnly = new Custom_update_http_provider('https://u.example.com', null, 'UA', fn ($u, $h) => ['body' => json_encode([
+    'core_latest_version' => '3.4.3',
+    'core_packages'       => [['from_version' => '3.4.2', 'to_version' => '3.4.3', 'asset_name' => 'core.zip']],
+]), 'status_code' => 200]);
+$coreOnlyResult = (new Custom_update_resolver($coreOnly))->resolve($coreOnly->fetchContext(), ['custom_update' => '0.8.9']);
+check('core-only manifest offers no update and sets the note', $coreOnlyResult['update_available'] === false
+    && $coreOnlyResult['package'] === []
+    && $coreOnlyResult['core_data_ignored'] === true);
 
 check('download from other host rejected', throwsMessage(fn () => $provider->download('https://evil.example.org/x.zip', sys_get_temp_dir() . '/x.zip')) !== null);
 check('download over http rejected', throwsMessage(fn () => $provider->download('http://u.example.com/x.zip', sys_get_temp_dir() . '/x.zip')) !== null);

@@ -50,7 +50,6 @@ class Custom_update extends AdminController
                 'require_checksum' => $this->input->post('require_checksum', false),
                 'public_key'       => $this->input->post('public_key', false),
                 'repo'          => $this->input->post('repo', false),
-                'scope'         => $this->input->post('scope', false),
                 'allowed_download_hosts' => $this->input->post('allowed_download_hosts', false),
                 'url'           => $this->input->post('url', false),
                 'purchase_code' => $this->input->post('purchase_code', false),
@@ -127,11 +126,10 @@ class Custom_update extends AdminController
         try {
             [$channel, $provider] = $this->resolveChannelProvider();
 
-            $currentVersion       = (int) $this->current_db_version;
-            $currentModuleVersion = $this->getCurrentModuleVersion();
+            $installedModules = $this->getUpdatableModules();
 
             if (!$this->input->post('force')) {
-                $cached = Custom_update_check_cache::get($channel, $currentVersion, $currentModuleVersion, self::CHECK_CACHE_TTL);
+                $cached = Custom_update_check_cache::get($channel, $installedModules, self::CHECK_CACHE_TTL);
 
                 if ($cached !== null) {
                     return $this->jsonSuccess(array_merge($cached, [
@@ -142,8 +140,8 @@ class Custom_update extends AdminController
                 }
             }
 
-            $context              = $provider->fetchContext();
-            $resolution           = (new Custom_update_resolver($provider))->resolve($context, $currentVersion, $currentModuleVersion);
+            $context    = $provider->fetchContext();
+            $resolution = (new Custom_update_resolver($provider))->resolve($context, $installedModules);
 
             if (!empty($resolution['package'])) {
                 $status = 'update_available';
@@ -153,16 +151,19 @@ class Custom_update extends AdminController
                 $status = 'up_to_date';
             }
 
+            $package = $resolution['package'];
+            $module  = $resolution['target_module'];
+
             $result = [
-                'current_version'        => $currentVersion,
-                'current_module_version' => $currentModuleVersion,
-                'latest_version'         => $resolution['latest_version'],
-                'latest_version_display' => $resolution['latest_version_display'],
-                'update_available'       => $resolution['update_available'],
-                'apply_available'        => !empty($resolution['package']),
-                'package_label'          => $resolution['package']['name'] ?? '',
-                'update_target'          => $resolution['target'],
-                'additional_data'        => $provider->describe($context, $resolution, $currentVersion, $currentModuleVersion),
+                'installed_modules' => $installedModules,
+                'update_available'  => $resolution['update_available'],
+                'apply_available'   => !empty($package),
+                'package_label'     => $package['name'] ?? '',
+                'update_target'     => $resolution['target'],
+                'update_module'     => $module,
+                'update_from'       => $module !== '' ? (string) ($installedModules[$module] ?? '') : '',
+                'update_to'         => (string) ($package['to_version_display'] ?? ''),
+                'additional_data'   => $provider->describe($context, $resolution),
             ];
 
             $this->custom_update_channels_model->record_check($channel['id'], $status, null, Custom_update_check_cache::prepare($result));
@@ -189,66 +190,70 @@ class Custom_update extends AdminController
             return $this->jsonError(_l('custom_update_msg_ext_zip'));
         }
 
+        $lock    = null;
+        $zipFile = null;
+        $channel = null;
+        $module  = '';
+        $from    = '';
+        $to      = '';
+
         try {
             if (!extension_loaded('curl')) {
                 throw new Exception(_l('custom_update_msg_ext_curl'));
             }
 
+            $tmpDir = rtrim($this->getWritableTempDir(), '/');
+            $lock   = $this->acquireUpdateLock($tmpDir);
+
+            if ($lock === null) {
+                return $this->jsonError(_l('custom_update_msg_update_in_progress'), 409);
+            }
+
             [$channel, $provider] = $this->resolveChannelProvider();
 
-            $this->checkWritePermissions();
+            // Never trust a cached result: resolve again right before installing.
+            $installedModules = $this->getUpdatableModules();
+            $context          = $provider->fetchContext();
+            $resolution       = (new Custom_update_resolver($provider))->resolve($context, $installedModules);
+            $package          = $resolution['package'];
+            $module           = (string) $resolution['target_module'];
 
-            $currentVersion       = (int) $this->current_db_version;
-            $currentModuleVersion = $this->getCurrentModuleVersion();
-            $context              = $provider->fetchContext();
-            $resolution           = (new Custom_update_resolver($provider))->resolve($context, $currentVersion, $currentModuleVersion);
-
-            if (empty($resolution['package']) || empty($resolution['package']['download_url'])) {
+            if (empty($package) || empty($package['download_url']) || !isset($installedModules[$module])) {
                 return $this->jsonError(_l('custom_update_msg_no_package_found'));
             }
 
-            hooks()->do_action('before_perform_update', $resolution['latest_version']);
+            $from = (string) $installedModules[$module];
+            $to   = (string) ($package['to_version_display'] ?? '');
 
-            $tmpDir = $this->getWritableTempDir();
-            $zipFile = rtrim($tmpDir, '/') . '/custom-update-' . uniqid() . '-' . $resolution['latest_version'] . '.zip';
+            $this->checkWritePermissions(FCPATH . 'modules/' . $module);
 
-            $provider->download($resolution['package']['download_url'], $zipFile);
+            $zipFile = $tmpDir . '/custom-update-' . uniqid() . '-' . $module . '.zip';
 
-            try {
-                Custom_update_integrity::verify(
-                    $zipFile,
-                    $resolution['package'],
-                    $this->custom_update_channels_model->reveal($channel)['config']
-                );
-            } catch (Exception $e) {
-                if (file_exists($zipFile)) {
-                    @unlink($zipFile);
-                }
+            $provider->download($package['download_url'], $zipFile);
 
-                throw $e;
-            }
+            Custom_update_integrity::verify(
+                $zipFile,
+                $package,
+                $this->custom_update_channels_model->reveal($channel)['config']
+            );
 
-            $this->validateZipForCoreFilesOnly($zipFile);
+            Custom_update_package_installer::validateModulePackage($zipFile, $module, $to);
 
             $unzip = new Unzip();
             $unzip->throwExceptionOnInvalidFileName(true);
             $unzip->extract($zipFile, FCPATH);
 
-            if (file_exists($zipFile)) {
-                @unlink($zipFile);
-            }
-
             $this->postUpdateFinalize();
 
-            $databaseNote = '';
+            $databaseNote = $this->upgradeModuleDatabase($module);
 
-            if ($resolution['target'] === 'module') {
-                $databaseNote = $this->upgradeModuleDatabase();
-            }
-
-            $packageName = isset($resolution['package']['name']) ? $resolution['package']['name'] : basename($resolution['package']['download_url']);
-
-            $targetLabel = $resolution['target'] === 'module' ? _l('custom_update_target_module') : _l('custom_update_target_core');
+            $this->logActivity(sprintf(
+                'custom_update: module %s updated from %s to %s via channel "%s".',
+                $module,
+                $from,
+                $to,
+                $channel['name'] ?? ''
+            ));
 
             if ($this->userAgentWarning !== '') {
                 $this->session->set_userdata('custom_update_user_agent_warning', true);
@@ -257,65 +262,71 @@ class Custom_update extends AdminController
             }
 
             return $this->jsonSuccess([
-                'message'      => sprintf(_l('custom_update_msg_package_extracted'), $targetLabel, html_escape($packageName)) . $databaseNote,
+                'message'      => html_escape(sprintf(_l('custom_update_msg_module_updated'), $module, $to)) . $databaseNote,
                 'reload'       => true,
                 'redirect_url' => admin_url() . '?custom_update_refresh=' . time(),
             ]);
         } catch (Exception $e) {
+            if ($channel !== null) {
+                $this->logActivity(sprintf(
+                    'custom_update: update of %s to %s via channel "%s" failed: %s',
+                    $module !== '' ? $module : CUSTOM_UPDATE_MODULE_NAME,
+                    $to !== '' ? $to : _l('custom_update_unknown'),
+                    $channel['name'] ?? '',
+                    $e->getMessage()
+                ));
+            }
+
             return $this->jsonError($e->getMessage());
+        } finally {
+            if ($zipFile !== null && file_exists($zipFile)) {
+                @unlink($zipFile);
+            }
+
+            if ($lock !== null) {
+                flock($lock, LOCK_UN);
+                fclose($lock);
+            }
         }
     }
 
-    public function apply_uploaded_zip()
+    /**
+     * Non-blocking exclusive lock; the operating system releases it if the PHP process ends.
+     *
+     * @return resource|null Null when another update holds the lock
+     */
+    private function acquireUpdateLock($tmpDir)
     {
-        $this->ensureCanManageSettings();
+        $handle = fopen($tmpDir . '/custom_update.lock', 'c');
 
-        if (!extension_loaded('zip')) {
-            return $this->jsonError(_l('custom_update_msg_ext_zip'));
+        if ($handle === false) {
+            throw new Exception('Unable to create the update lock file in ' . $tmpDir);
         }
 
-        if (!isset($_FILES['custom_update_zip'])) {
-            return $this->jsonError(_l('custom_update_msg_no_file'));
+        if (!flock($handle, LOCK_EX | LOCK_NB)) {
+            fclose($handle);
+
+            return null;
         }
 
-        if (_perfex_upload_error($_FILES['custom_update_zip']['error'])) {
-            return $this->jsonError(_perfex_upload_error($_FILES['custom_update_zip']['error']));
-        }
+        return $handle;
+    }
 
-        $originalName = (string) $_FILES['custom_update_zip']['name'];
-        $extension    = strtolower(pathinfo($originalName, PATHINFO_EXTENSION));
+    /**
+     * Modules this version can update, as system name => installed version.
+     * Only custom_update in 0.8.9.
+     *
+     * @return array<string, string>
+     */
+    private function getUpdatableModules()
+    {
+        return [CUSTOM_UPDATE_MODULE_NAME => (string) $this->getCurrentModuleVersion()];
+    }
 
-        if ($extension !== 'zip') {
-            return $this->jsonError(_l('custom_update_msg_only_zip'));
-        }
-
-        $tmpZipPath = rtrim($this->getWritableTempDir(), '/') . '/custom-update-' . uniqid() . '.zip';
-
-        if (!move_uploaded_file($_FILES['custom_update_zip']['tmp_name'], $tmpZipPath)) {
-            return $this->jsonError(_l('custom_update_msg_move_failed'));
-        }
-
-        try {
-            $this->checkWritePermissions();
-            $this->validateZipForCoreFilesOnly($tmpZipPath, true);
-
-            $unzip = new Unzip();
-            $unzip->throwExceptionOnInvalidFileName(true);
-            $unzip->extract($tmpZipPath, FCPATH);
-
-            $this->postUpdateFinalize();
-
-            return $this->jsonSuccess([
-                'message'      => _l('custom_update_msg_zip_applied'),
-                'reload'       => true,
-                'redirect_url' => admin_url() . '?custom_update_refresh=' . time(),
-            ]);
-        } catch (Exception $e) {
-            return $this->jsonError($e->getMessage());
-        } finally {
-            if (file_exists($tmpZipPath)) {
-                @unlink($tmpZipPath);
-            }
+    private function logActivity($message)
+    {
+        if (function_exists('log_activity')) {
+            log_activity($message);
         }
     }
 
@@ -362,30 +373,6 @@ class Custom_update extends AdminController
         return $this->load->view('custom_update/channels_table', [
             'custom_update_channels' => $this->custom_update_channels_model->get_all(),
         ], true);
-    }
-
-    /**
-     * Manual uploads are core only: Perfex core files and the preinstalled modules, never custom_update or other installed modules.
-     */
-    private function validateZipForCoreFilesOnly($zipFile, $coreOnly = false)
-    {
-        if ($coreOnly) {
-            Custom_update_package_installer::validateZipForCoreFilesOnly($zipFile, uninstallable_modules(), false);
-            return;
-        }
-
-        Custom_update_package_installer::validateZipForCoreFilesOnly($zipFile, $this->allowedModuleFolders());
-    }
-
-    /**
-     * Module folders a package may write to: the preinstalled core modules plus every module installed here.
-     * No further checks are made on their content (see the README security notice).
-     */
-    private function allowedModuleFolders()
-    {
-        $installed = isset($this->app_modules) ? array_column($this->app_modules->get(), 'system_name') : [];
-
-        return array_values(array_unique(array_merge(uninstallable_modules(), array_filter($installed))));
     }
 
     private function getCurrentModuleVersion()
@@ -464,16 +451,33 @@ class Custom_update extends AdminController
         }
     }
 
-    private function checkWritePermissions()
+    /**
+     * Every file and folder of the module being updated must be writable; nothing outside it is checked.
+     */
+    private function checkWritePermissions($directory)
     {
-        $directoryIterator = new RecursiveDirectoryIterator(FCPATH);
+        $directory = rtrim($directory, '/');
 
-        foreach (new RecursiveIteratorIterator($directoryIterator) as $file) {
-            if ($file->isFile() && !$file->isWritable() && strpos($file->getPathName(), '.git') === false) {
+        if (!is_dir($directory)) {
+            throw new Exception(sprintf(_l('custom_update_msg_write_permissions'), $directory, $directory . '/'));
+        }
+
+        $paths = [new SplFileInfo($directory)];
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($directory, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::SELF_FIRST
+        );
+
+        foreach ($iterator as $file) {
+            $paths[] = $file;
+        }
+
+        foreach ($paths as $file) {
+            if (!$file->isWritable() && strpos($file->getPathname(), '.git') === false) {
                 throw new Exception(sprintf(
                     _l('custom_update_msg_write_permissions'),
-                    $file->getPathName(),
-                    FCPATH
+                    $file->getPathname(),
+                    $directory . '/'
                 ));
             }
         }
@@ -484,13 +488,13 @@ class Custom_update extends AdminController
      *
      * @return string Empty on success, a warning message otherwise
      */
-    private function upgradeModuleDatabase()
+    private function upgradeModuleDatabase($moduleName)
     {
-        if (!defined('CUSTOM_UPDATE_MODULE_NAME') || !isset($this->app_modules)) {
+        if (!isset($this->app_modules)) {
             return '';
         }
 
-        $module = $this->app_modules->get(CUSTOM_UPDATE_MODULE_NAME);
+        $module = $this->app_modules->get($moduleName);
 
         // Not installed through Perfex Modules yet: nothing to upgrade.
         if (!is_array($module) || ($module['installed_version'] ?? false) === false) {
@@ -500,7 +504,7 @@ class Custom_update extends AdminController
         require_once __DIR__ . '/../libraries/custom_update/Custom_update_module_migration.php';
 
         try {
-            $result = Custom_update_module_migration::upgrade(CUSTOM_UPDATE_MODULE_NAME);
+            $result = Custom_update_module_migration::upgrade($moduleName);
         } catch (Throwable $e) {
             $result = $e->getMessage();
         }

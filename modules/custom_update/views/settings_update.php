@@ -12,63 +12,28 @@
     <?= form_hidden('custom_update_latest_version', ''); ?>
     <?= form_hidden('custom_update_apply_available', '0'); ?>
 
-    <ul class="nav nav-tabs mtop10" role="tablist">
-        <li role="presentation" class="active">
-            <a href="#custom_update_remote_tab" aria-controls="custom_update_remote_tab" role="tab" data-toggle="tab">
-                <?= _l('custom_update_tab_remote'); ?>
-            </a>
-        </li>
-        <li role="presentation">
-            <a href="#custom_update_manual_tab" aria-controls="custom_update_manual_tab" role="tab" data-toggle="tab">
-                <?= _l('custom_update_tab_manual_core'); ?>
-            </a>
-        </li>
-    </ul>
-
-    <div class="tab-content">
-        <div role="tabpanel" class="tab-pane active pt15" id="custom_update_remote_tab">
-            <div class="mbot10">
-                <a href="#" class="btn btn-primary btn-sm" id="custom_update_channel_add_btn">
-                    <i class="fa-solid fa-plus"></i> <?= _l('custom_update_channel_add'); ?>
-                </a>
-                <a href="#" class="btn btn-default btn-sm" id="custom_update_check_all_btn">
-                    <i class="fa-solid fa-rotate"></i> <?= _l('custom_update_check_all'); ?>
-                </a>
-            </div>
-            <div id="custom_update_channels_container">
-                <?php get_instance()->load->view('custom_update/channels_table', ['custom_update_channels' => $custom_update_channels]); ?>
-            </div>
-            <?= form_hidden('custom_update_channel_id', ''); ?>
-
-            <div class="text-center mtop10">
-                <a href="#" class="btn btn-success disabled" id="custom_update_remote_btn">
-                    <?= _l('custom_update_apply_remote'); ?>
-                </a>
-            </div>
-
-            <div id="custom_update_remote_messages" class="mtop15"></div>
-            <div id="custom_update_user_agent_warning" class="mtop15" aria-live="polite" aria-atomic="true"></div>
-            <div id="custom_update_remote_additional_data" class="mtop15"></div>
-        </div>
-
-        <div role="tabpanel" class="tab-pane pt15" id="custom_update_manual_tab">
-            <h5 class="bold"><?= _l('custom_update_upload_title'); ?></h5>
-            <p class="text-muted"><?= _l('custom_update_upload_description_core'); ?></p>
-
-            <div class="row">
-                <div class="col-md-8">
-                    <input type="file" id="custom_update_zip" accept=".zip" class="form-control">
-                </div>
-                <div class="col-md-4">
-                    <a href="#" class="btn btn-primary btn-block" id="custom_update_upload_btn">
-                        <?= _l('custom_update_apply_zip'); ?>
-                    </a>
-                </div>
-            </div>
-
-            <div id="custom_update_upload_messages" class="mtop15"></div>
-        </div>
+    <div class="mtop10 mbot10">
+        <a href="#" class="btn btn-primary btn-sm" id="custom_update_channel_add_btn">
+            <i class="fa-solid fa-plus"></i> <?= _l('custom_update_channel_add'); ?>
+        </a>
+        <a href="#" class="btn btn-default btn-sm" id="custom_update_check_all_btn">
+            <i class="fa-solid fa-rotate"></i> <?= _l('custom_update_check_all'); ?>
+        </a>
     </div>
+    <div id="custom_update_channels_container">
+        <?php get_instance()->load->view('custom_update/channels_table', ['custom_update_channels' => $custom_update_channels]); ?>
+    </div>
+    <?= form_hidden('custom_update_channel_id', ''); ?>
+
+    <div class="text-center mtop10">
+        <a href="#" class="btn btn-success disabled" id="custom_update_remote_btn">
+            <?= _l('custom_update_apply_remote'); ?>
+        </a>
+    </div>
+
+    <div id="custom_update_remote_messages" class="mtop15"></div>
+    <div id="custom_update_user_agent_warning" class="mtop15" aria-live="polite" aria-atomic="true"></div>
+    <div id="custom_update_remote_additional_data" class="mtop15"></div>
 </div>
 
 <div class="modal fade" id="custom_update_channel_modal" tabindex="-1" role="dialog">
@@ -116,15 +81,6 @@
                         <label for="custom_update_channel_form_repo"><?= _l('custom_update_github_repo'); ?></label>
                         <input type="text" class="form-control" id="custom_update_channel_form_repo" autocomplete="off" placeholder="perfex-crm-updates">
                     </div>
-                </div>
-                <div class="form-group custom-update-fields custom-update-fields-github">
-                    <label for="custom_update_channel_form_scope"><?= _l('custom_update_channel_scope'); ?></label>
-                    <select class="form-control" id="custom_update_channel_form_scope">
-                        <option value=""><?= _l('custom_update_channel_scope_all'); ?></option>
-                        <option value="core"><?= _l('custom_update_channel_scope_core'); ?></option>
-                        <option value="modules"><?= _l('custom_update_channel_scope_modules'); ?></option>
-                    </select>
-                    <p class="text-muted mtop5"><?= _l('custom_update_channel_scope_help'); ?></p>
                 </div>
                 <div class="form-group custom-update-fields custom-update-fields-github">
                     <label for="custom_update_channel_form_allowed_download_hosts"><?= _l('custom_update_channel_allowed_download_hosts'); ?></label>
@@ -217,14 +173,13 @@
                 var applicable = isApplicable(r.response);
                 var selected = applicable && String(selectedChannelId) === String(id);
                 var hasBody = r.error !== '' || (r.response && r.response.update_available);
-                var $card = $('<div class="custom-update-card"></div>')
-                    .toggleClass('custom-update-card-selected', selected)
+                var $card = $('<div class="custom-update-card tw-border tw-border-solid tw-border-neutral-200 tw-rounded-lg tw-bg-white tw-px-3 tw-py-2 tw-mb-2"></div>')
                     .attr('data-id', id);
-                var $head = $('<div class="custom-update-card-head"></div>').toggleClass('custom-update-card-toggle', hasBody);
+                var $head = $('<div class="custom-update-card-head tw-flex tw-items-center tw-flex-wrap tw-gap-2"></div>').toggleClass('custom-update-card-toggle tw-cursor-pointer', hasBody);
 
                 $head.append($('<strong></strong>').text(r.name + ':'));
-                $head.append($('<span class="text-muted"></span>').text(r.source));
-                $head.append($('<span class="custom-update-card-status"></span>').html(r.statusHtml));
+                $head.append($('<span class="text-muted tw-break-words"></span>').text(r.source));
+                $head.append($('<span class="tw-ml-auto"></span>').html(r.statusHtml));
 
                 if (selected) {
                     $head.append($('<span class="label label-success"></span>').text('<?= e(_l('custom_update_card_selected')); ?>'));
@@ -235,7 +190,7 @@
                 $card.append($head);
 
                 if (hasBody) {
-                    var $body = $('<div class="custom-update-card-body"></div>');
+                    var $body = $('<div class="custom-update-card-body tw-mt-2"></div>');
 
                     if (r.error !== '') {
                         $body.append($('<p class="text-danger mbot0"></p>').text(r.error));
@@ -260,7 +215,7 @@
 
             selectedChannelId = channelId;
             $('input[name="custom_update_channel_id"]').val(channelId);
-            $('input[name="custom_update_latest_version"]').val(r.response.latest_version);
+            $('input[name="custom_update_latest_version"]').val(r.response.update_to || '');
             $('input[name="custom_update_apply_available"]').val('1');
             $('#custom_update_remote_btn').removeClass('disabled').text(applyLabel + ' (' + r.name + ')');
             $container.find('tr').removeClass('info');
@@ -347,7 +302,6 @@
             $('#custom_update_channel_form_type').val($('#custom_update_channel_form_type option:first').val());
             $('#custom_update_channel_form_owner').val('');
             $('#custom_update_channel_form_repo').val('');
-            $('#custom_update_channel_form_scope').val('');
             $('#custom_update_channel_form_allowed_download_hosts').val('');
             $('#custom_update_channel_form_url').val('');
             $('#custom_update_channel_form_code').val('');
@@ -368,7 +322,6 @@
             $('#custom_update_channel_form_type').val($row.attr('data-type'));
             $('#custom_update_channel_form_owner').val($row.attr('data-owner'));
             $('#custom_update_channel_form_repo').val($row.attr('data-repo'));
-            $('#custom_update_channel_form_scope').val($row.attr('data-scope') || '');
             $('#custom_update_channel_form_allowed_download_hosts').val($row.attr('data-allowed-download-hosts') || '');
             $('#custom_update_channel_form_url').val($row.attr('data-url'));
             $('#custom_update_channel_form_code').val('');
@@ -388,7 +341,6 @@
                 type: $('#custom_update_channel_form_type').val(),
                 owner: $('#custom_update_channel_form_owner').val(),
                 repo: $('#custom_update_channel_form_repo').val(),
-                scope: $('#custom_update_channel_form_scope').val(),
                 allowed_download_hosts: $('#custom_update_channel_form_allowed_download_hosts').val(),
                 url: $('#custom_update_channel_form_url').val(),
                 purchase_code: $('#custom_update_channel_form_code').val(),
@@ -465,14 +417,13 @@
                     return;
                 }
 
-                $('input[name="custom_update_latest_version"]').val(response.latest_version);
                 storeResult(channelId, response, '');
 
                 if (isApplicable(response)) {
                     selectChannel(channelId);
                 } else {
                     if (response.update_available) {
-                        showMessage('#custom_update_remote_messages', 'warning', '<?= e(_l('custom_update_msg_dependency_required')); ?>');
+                        showMessage('#custom_update_remote_messages', 'warning', '<?= e(_l('custom_update_msg_no_compatible_package')); ?>');
                     }
                     renderCards();
                 }
@@ -621,6 +572,16 @@
                 return;
             }
 
+            var selected = results[channelId] && results[channelId].response ? results[channelId].response : {};
+            var confirmText = '<?= e(_l('custom_update_confirm_module_update')); ?>'
+                .replace('%1', String(selected.update_module || ''))
+                .replace('%2', String(selected.update_from || ''))
+                .replace('%3', String(selected.update_to || latestVersion));
+
+            if (!window.confirm(confirmText)) {
+                return;
+            }
+
             $btn.addClass('disabled');
 
             $('#custom_update_user_agent_warning').empty();
@@ -636,44 +597,6 @@
             }).fail(function(xhr) {
                 showUserAgentWarning(xhr.responseJSON);
                 showMessage('#custom_update_remote_messages', 'danger', parseError(xhr, '<?= e(_l('custom_update_msg_remote_failed')); ?>'));
-            }).always(function() {
-                $btn.removeClass('disabled');
-            });
-        });
-
-        $('#custom_update_upload_btn').on('click', function(e) {
-            e.preventDefault();
-
-            var $btn = $(this);
-            var input = document.getElementById('custom_update_zip');
-
-            if (!input.files || input.files.length === 0) {
-                showMessage('#custom_update_upload_messages', 'warning', '<?= e(_l('custom_update_msg_select_zip')); ?>');
-                return;
-            }
-
-            var formData = new FormData();
-            formData.append('custom_update_zip', input.files[0]);
-
-            if (typeof csrfData !== 'undefined') {
-                formData.append(csrfData.token_name, csrfData.hash);
-            }
-
-            $btn.addClass('disabled');
-
-            $.ajax({
-                url: admin_url + 'custom_update/apply_uploaded_zip',
-                method: 'POST',
-                data: formData,
-                processData: false,
-                contentType: false
-            }).done(function(response) {
-                showMessage('#custom_update_upload_messages', 'success', response.message || '<?= e(_l('custom_update_msg_zip_applied')); ?>');
-                if (response.reload) {
-                    navigateAfterApply(response);
-                }
-            }).fail(function(xhr) {
-                showMessage('#custom_update_upload_messages', 'danger', parseError(xhr, '<?= e(_l('custom_update_msg_zip_failed')); ?>'));
             }).always(function() {
                 $btn.removeClass('disabled');
             });
@@ -696,12 +619,3 @@
         initCustomUpdateBindings(window.jQuery);
     })();
 </script>
-<style>
-    .custom-update-card { border: 1px solid #e5e7eb; border-radius: 4px; margin-bottom: 10px; background: #fff; }
-    .custom-update-card-selected { border-color: #3b82f6; box-shadow: 0 0 0 1px #3b82f6; }
-    .custom-update-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 12px; }
-    .custom-update-card-toggle { cursor: pointer; }
-    .custom-update-card-status { margin-left: auto; }
-    .custom-update-card-body { padding: 0 12px 12px; }
-    .custom-update-card-body .alert { margin-bottom: 8px; }
-</style>

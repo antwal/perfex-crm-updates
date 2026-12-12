@@ -75,15 +75,6 @@ class Custom_update_channel_factory
                     $input['allowed_download_hosts'] ?? ($existingConfig['allowed_download_hosts'] ?? [])
                 ),
             ];
-            $scope  = trim((string) ($input['scope'] ?? ''));
-
-            if ($scope !== '' && $scope !== 'all') {
-                if (!in_array($scope, Custom_update_github_provider::SCOPES, true)) {
-                    throw new Exception('Scope must be core or modules.');
-                }
-
-                $config['scope'] = $scope;
-            }
 
             return $config;
         }
@@ -127,9 +118,7 @@ class Custom_update_channel_factory
         $config = self::decodeConfig($config);
 
         if ($type === self::TYPE_GITHUB) {
-            $label = trim(($config['owner'] ?? '') . '/' . ($config['repo'] ?? ''), '/');
-
-            return empty($config['scope']) ? $label : $label . ' (' . $config['scope'] . ')';
+            return trim(($config['owner'] ?? '') . '/' . ($config['repo'] ?? ''), '/');
         }
 
         if ($type === self::TYPE_HTTP || $type === self::TYPE_LICENSE) {
@@ -160,7 +149,6 @@ class Custom_update_channel_factory
                 $repo,
                 $userAgent,
                 null,
-                (string) ($config['scope'] ?? 'all'),
                 $config['allowed_download_hosts'] ?? []
             );
         }

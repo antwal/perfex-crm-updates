@@ -19,18 +19,25 @@ function check($label, $condition)
     }
 }
 
-$now     = strtotime('2026-11-05 10:00:00');
-$payload = ['current_version' => 342, 'current_module_version' => '0.5.0', 'latest_version' => 343];
-$channel = ['last_result' => json_encode($payload), 'last_checked_at' => '2026-11-05 09:55:00', 'last_status' => 'update_available'];
+$now       = strtotime('2026-11-05 10:00:00');
+$installed = ['custom_update' => '0.8.9'];
+$payload   = ['installed_modules' => $installed, 'update_available' => true];
+$channel   = ['last_result' => json_encode($payload), 'last_checked_at' => '2026-11-05 09:55:00', 'last_status' => 'update_available'];
 
-check('fresh cache hit', Custom_update_check_cache::get($channel, 342, '0.5.0', 900, $now) === $payload);
-check('expired cache miss', Custom_update_check_cache::get($channel, 342, '0.5.0', 120, $now) === null);
-check('core version changed', Custom_update_check_cache::get($channel, 343, '0.5.0', 900, $now) === null);
-check('module version changed', Custom_update_check_cache::get($channel, 342, '0.4.0', 900, $now) === null);
-check('error status never cached', Custom_update_check_cache::get(['last_status' => 'error'] + $channel, 342, '0.5.0', 900, $now) === null);
-check('empty result miss', Custom_update_check_cache::get(['last_result' => null] + $channel, 342, '0.5.0', 900, $now) === null);
-check('invalid json miss', Custom_update_check_cache::get(['last_result' => '{bad'] + $channel, 342, '0.5.0', 900, $now) === null);
-check('future timestamp miss', Custom_update_check_cache::get(['last_checked_at' => '2026-11-05 12:00:00'] + $channel, 342, '0.5.0', 900, $now) === null);
+check('fresh cache hit', Custom_update_check_cache::get($channel, $installed, 900, $now) === $payload);
+check('expired cache miss', Custom_update_check_cache::get($channel, $installed, 120, $now) === null);
+check('module version changed', Custom_update_check_cache::get($channel, ['custom_update' => '0.9.0'], 900, $now) === null);
+check('module list changed', Custom_update_check_cache::get($channel, $installed + ['sysinfo' => '1.0.0'], 900, $now) === null);
+check('0.8.8 payload without installed_modules misses', Custom_update_check_cache::get(
+    ['last_result' => json_encode(['current_version' => 342, 'current_module_version' => '0.8.9'])] + $channel,
+    $installed,
+    900,
+    $now
+) === null);
+check('error status never cached', Custom_update_check_cache::get(['last_status' => 'error'] + $channel, $installed, 900, $now) === null);
+check('empty result miss', Custom_update_check_cache::get(['last_result' => null] + $channel, $installed, 900, $now) === null);
+check('invalid json miss', Custom_update_check_cache::get(['last_result' => '{bad'] + $channel, $installed, 900, $now) === null);
+check('future timestamp miss', Custom_update_check_cache::get(['last_checked_at' => '2026-11-05 12:00:00'] + $channel, $installed, 900, $now) === null);
 check('prepare keeps small payload', Custom_update_check_cache::prepare($payload) === $payload);
 check('prepare drops oversized payload', Custom_update_check_cache::prepare(['additional_data' => str_repeat('x', 70000)]) === null);
 

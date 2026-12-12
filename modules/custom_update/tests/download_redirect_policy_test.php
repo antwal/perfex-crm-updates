@@ -50,7 +50,6 @@ namespace {
         'repo',
         'test',
         null,
-        'all',
         ['cdn.example.com']
     );
 

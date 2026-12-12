@@ -51,185 +51,138 @@ class Custom_update_resolver
         return (int) $digitsOnly;
     }
 
-    public static function manifestHasCore($manifest)
-    {
-        return is_array($manifest)
-            && (isset($manifest['core_packages']) || isset($manifest['packages']) || isset($manifest['package']) || isset($manifest['core_latest_version']));
-    }
+    /**
+     * Top-level manifest keys that described core packages before 0.8.9. They are ignored.
+     */
+    public const CORE_MANIFEST_KEYS = [
+        'core_latest_version',
+        'latest_version',
+        'core_packages',
+        'packages',
+        'package',
+        'core_history',
+        'depends_on',
+        'core_patch',
+    ];
 
     public static function manifestHasModule($manifest)
     {
         return is_array($manifest) && (isset($manifest['module_packages']) || isset($manifest['module_package']));
     }
 
-    public function resolve(array $context, $currentVersion, $currentModuleVersion)
+    public static function manifestHasCoreData($manifest)
+    {
+        if (!is_array($manifest)) {
+            return false;
+        }
+
+        foreach (self::CORE_MANIFEST_KEYS as $key) {
+            if (array_key_exists($key, $manifest)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Resolve the module packages offered by a channel.
+     *
+     * @param array<string, string|null> $installedModules Module system name => installed version (X.Y.Z)
+     *
+     * @return array{targets: array, package: array, target: string, target_module: string, modules: array, update_available: bool, core_data_ignored: bool}
+     */
+    public function resolve(array $context, array $installedModules)
     {
         $manifest = isset($context['manifest']) && is_array($context['manifest']) ? $context['manifest'] : [];
-        $scope    = (string) ($context['scope'] ?? 'all');
 
-        // Core and module data may come from different releases of the same channel.
-        $coreContext = $context;
-        if (!self::manifestHasCore($manifest) && !empty($context['core_context']['manifest'])) {
-            $coreContext = $context['core_context'] + ['scope' => $scope];
-        }
-        $coreManifest = isset($coreContext['manifest']) && is_array($coreContext['manifest']) ? $coreContext['manifest'] : [];
-
+        // Module data may come from an older release of the same channel.
         $moduleContext = $context;
         if (!self::manifestHasModule($manifest) && !empty($context['module_context']['manifest'])) {
-            $moduleContext = $context['module_context'] + ['scope' => $scope];
+            $moduleContext = $context['module_context'];
         }
         $moduleManifest = isset($moduleContext['manifest']) && is_array($moduleContext['manifest']) ? $moduleContext['manifest'] : [];
 
-        if ($scope === 'modules') {
-            $latestVersion = (int) $currentVersion;
-        } else {
-            $latestVersion = $this->resolveLatestVersion($coreContext, $coreManifest, $currentVersion);
-        }
+        $targets = [];
+        $modules = [];
+        $updateAvailable = false;
 
-        $moduleLatestVersion   = $scope === 'core' ? $this->resolveModuleLatestVersion([], $currentModuleVersion) : $this->resolveModuleLatestVersion($moduleManifest, $currentModuleVersion);
-        $moduleLatestNumeric   = self::normalizeVersion($moduleLatestVersion);
-        $currentModuleNumeric  = $scope === 'core' ? null : self::normalizeVersion($currentModuleVersion);
-        $package               = [];
-        $corePackage           = [];
-        $modulePackage         = [];
-        $dependency            = [];
-        $target                = 'none';
+        foreach ($installedModules as $moduleName => $currentVersion) {
+            $moduleName     = (string) $moduleName;
+            $currentDisplay = is_string($currentVersion) ? trim($currentVersion) : '';
+            $currentNumeric = self::normalizeVersion($currentDisplay === '' ? null : $currentDisplay);
+            $latestDisplay  = $this->resolveModuleLatestVersion($moduleName, $moduleManifest, $currentDisplay);
+            $package        = [];
 
-        if ($latestVersion > $currentVersion) {
-            $corePackage = $this->findPackageFromManifest($coreContext, $coreManifest, $currentVersion, $latestVersion);
+            if (is_int($currentNumeric)) {
+                $package = $this->findModulePackageFromManifest($moduleContext, $moduleManifest, $moduleName, $currentNumeric);
 
-            if (empty($corePackage) && !array_key_exists('core_packages', $coreManifest)) {
-                $corePackage = $this->provider->findCorePackageInLatest($coreContext, $currentVersion, $latestVersion);
+                if (empty($package)) {
+                    $package = $this->provider->findModulePackageInLatest($context, $moduleName, $currentNumeric);
+                }
+
+                if (empty($package)) {
+                    $package = $this->provider->findModulePackageInHistory($context, $moduleName, $currentNumeric);
+                }
             }
 
-            if (empty($corePackage)) {
-                [$corePackage, $dependency] = $this->resolvePackageFromManifestDependency($coreManifest, $currentVersion, $latestVersion);
+            if (!empty($package)) {
+                if (!empty($package['download_url'])) {
+                    $this->provider->validateDownloadUrl($package['download_url']);
+                }
+
+                $package['module'] = $moduleName;
+                if (empty($package['to_version_display']) && is_int($package['to_version'] ?? null)) {
+                    $package['to_version_display'] = $latestDisplay !== '' && self::normalizeVersion($latestDisplay) === $package['to_version']
+                        ? $latestDisplay
+                        : (string) $package['to_version'];
+                }
+                $latestDisplay = (string) $package['to_version_display'];
+                $targets[]     = $package;
             }
 
-            if (empty($corePackage)) {
-                $corePackage = $this->provider->findCorePackageInHistory($context, $currentVersion, $latestVersion);
-            }
-        }
+            $latestNumeric = self::normalizeVersion($latestDisplay === '' ? null : $latestDisplay);
+            $hasNewer      = !empty($package) || (is_int($latestNumeric) && is_int($currentNumeric) && $latestNumeric > $currentNumeric);
+            $updateAvailable = $updateAvailable || $hasNewer;
 
-        if (is_int($currentModuleNumeric)) {
-            $modulePackage = $this->findModulePackageFromManifest($moduleContext, $moduleManifest, $currentModuleNumeric);
-
-            if (empty($modulePackage)) {
-                $modulePackage = $this->provider->findModulePackageInLatest($context, $currentModuleNumeric);
+            $note = $package['additional_data'] ?? '';
+            if ($note === '' && $moduleName === 'custom_update' && isset($moduleManifest['module_additional_data']) && is_string($moduleManifest['module_additional_data'])) {
+                $note = $moduleManifest['module_additional_data'];
             }
 
-            if (empty($modulePackage)) {
-                $modulePackage = $this->provider->findModulePackageInHistory($context, $currentModuleNumeric);
-            }
-
-            if (!empty($modulePackage) && isset($modulePackage['to_version'])) {
-                $moduleLatestVersion = $modulePackage['to_version_display'] ?? $moduleLatestVersion;
-                $moduleLatestNumeric = $modulePackage['to_version'];
-            }
+            $modules[$moduleName] = [
+                'current'    => $currentDisplay,
+                'latest'     => $hasNewer ? $latestDisplay : $currentDisplay,
+                'has_newer'  => $hasNewer,
+                'package'    => $package,
+                'note'       => $note,
+            ];
         }
 
-        foreach ([$corePackage, $modulePackage] as $resolvedPackage) {
-            if (!empty($resolvedPackage['download_url'])) {
-                $this->provider->validateDownloadUrl($resolvedPackage['download_url']);
-            }
-        }
+        $package = $targets[0] ?? [];
 
-        $requiredModule = null;
-        if ($scope === 'all' && !empty($coreManifest['core_packages']) && !empty($coreManifest['module_packages'])) {
-            $requiredModule = self::normalizeVersion($coreManifest['module_latest_version'] ?? null);
-            if (!is_int($requiredModule)) {
-                throw new Exception('A core and module manifest requires a valid module_latest_version.');
-            }
-        }
-        $moduleRequired = !empty($corePackage) && $requiredModule !== null
-            && (!is_int($currentModuleNumeric) || $currentModuleNumeric < $requiredModule);
-
-        if ($moduleRequired && !empty($modulePackage)) {
-            $package = $modulePackage;
-            $target  = 'module';
-        } elseif (!$moduleRequired && !empty($corePackage)) {
-            $package = $corePackage;
-            $target  = 'core';
-        } elseif (!$moduleRequired && !empty($modulePackage)) {
-            $package = $modulePackage;
-            $target  = 'module';
-        }
-
-        $moduleUpdateAvailable = !empty($modulePackage);
-        if (!$moduleUpdateAvailable && is_int($moduleLatestNumeric) && is_int($currentModuleNumeric)) {
-            $moduleUpdateAvailable = $moduleLatestNumeric > $currentModuleNumeric;
-        }
-
-        $coreUpdateAvailable = $latestVersion > $currentVersion;
-
-        $latestVersionDisplay = wordwrap((string) $latestVersion, 1, '.', true);
-        if ($target === 'module' && is_string($moduleLatestVersion) && $moduleLatestVersion !== '') {
-            $latestVersionDisplay .= ' / module ' . $moduleLatestVersion;
-        }
-
-        $result = [
-            'latest_version'         => $latestVersion,
-            'latest_version_display' => $latestVersionDisplay,
-            'core_package'           => $corePackage,
-            'module_package'         => $modulePackage,
-            'package'                => $package,
-            'target'                 => $target,
-            'update_available'       => $coreUpdateAvailable || $moduleUpdateAvailable,
-            'dependency'             => $dependency,
-            'manifest'               => $manifest,
-            'module_latest_version'  => $moduleLatestVersion,
-            'scope'                  => $scope,
+        return [
+            'targets'           => $targets,
+            'package'           => $package,
+            'target'            => empty($package) ? 'none' : 'module',
+            'target_module'     => $package['module'] ?? '',
+            'modules'           => $modules,
+            'update_available'  => $updateAvailable,
+            'core_data_ignored' => self::manifestHasCoreData($manifest) || self::manifestHasCoreData($moduleManifest),
         ];
-        if ($requiredModule !== null && !empty($corePackage)) {
-            $result['required_module_version'] = (string) $coreManifest['module_latest_version'];
-            $result['module_dependency_pending'] = $moduleRequired;
-        }
-
-        return $result;
     }
 
-    private function resolveLatestVersion(array $context, $manifest, $currentVersion)
+    private function resolveModuleLatestVersion($moduleName, $manifest, $currentModuleVersion)
     {
-        if (!empty($context['empty_http_manifest']) && $manifest === []) {
-            return (int) $currentVersion;
-        }
-
-        if (is_array($manifest) && (isset($manifest['core_latest_version']) || isset($manifest['latest_version']))) {
-            $manifestLatest = self::normalizeVersion($manifest['core_latest_version'] ?? $manifest['latest_version']);
-            if (is_int($manifestLatest)) {
-                return $manifestLatest;
-            }
-        }
-
-        if (isset($manifest['module_packages']) && !isset($manifest['core_packages'])) {
-            return (int) $currentVersion;
-        }
-
-        $hint = $this->provider->getLatestVersionHint($context);
-        if ($hint !== null) {
-            $tagVersion = self::normalizeVersion($hint);
-            if (is_int($tagVersion)) {
-                return $tagVersion;
-            }
-        }
-
-        throw new Exception('Unable to determine the latest version from the update channel data.');
-    }
-
-    private function resolveModuleLatestVersion($manifest, $currentModuleVersion)
-    {
-        if (is_array($manifest) && isset($manifest['module_latest_version'])) {
+        // module_latest_version describes the custom_update module only.
+        if ($moduleName === 'custom_update' && is_array($manifest) && isset($manifest['module_latest_version'])) {
             $value = trim((string) $manifest['module_latest_version']);
             if ($value !== '') {
                 return $value;
             }
         }
 
-        if (is_string($currentModuleVersion) && trim($currentModuleVersion) !== '') {
-            return trim($currentModuleVersion);
-        }
-
-        return '';
+        return $currentModuleVersion;
     }
 
     public static function releaseUrl($release)
@@ -239,7 +192,7 @@ class Custom_update_resolver
         return preg_match('#^https?://#i', $url) ? $url : '';
     }
 
-    public function findModulePackageFromManifest(array $context, $manifest, $currentModuleVersion)
+    public function findModulePackageFromManifest(array $context, $manifest, $moduleName, $currentModuleVersion)
     {
         if (!is_array($manifest)) {
             return [];
@@ -260,8 +213,9 @@ class Custom_update_resolver
         }
 
         foreach ($entries as $entry) {
-            // Only the updater module itself is handled; entries for other modules are ignored.
-            if (isset($entry['module']) && (string) $entry['module'] !== 'custom_update') {
+            // Entries without "module" describe the updater itself.
+            $entryModule = isset($entry['module']) ? (string) $entry['module'] : 'custom_update';
+            if ($entryModule !== (string) $moduleName) {
                 continue;
             }
 
@@ -306,141 +260,41 @@ class Custom_update_resolver
         return [];
     }
 
-    public function findPackageFromManifest(array $context, $manifest, $currentVersion, $latestVersion)
-    {
-        if (!is_array($manifest)) {
-            return [];
-        }
-
-        $entries = [];
-
-        if (isset($manifest['package']) && is_array($manifest['package'])) {
-            $entries[] = $manifest['package'];
-        }
-
-        $coreEntries = $manifest['core_packages'] ?? ($manifest['packages'] ?? []);
-        if (is_array($coreEntries)) {
-            foreach ($coreEntries as $packageEntry) {
-                if (is_array($packageEntry)) {
-                    $entries[] = $packageEntry;
-                }
-            }
-        }
-
-        foreach ($entries as $entry) {
-            $fromVersion = isset($entry['from_version']) ? self::normalizeVersion($entry['from_version']) : null;
-            $toVersion   = isset($entry['to_version']) ? self::normalizeVersion($entry['to_version']) : $latestVersion;
-            $assetName   = isset($entry['asset_name']) ? trim((string) $entry['asset_name']) : '';
-            $downloadUrl = isset($entry['url']) ? trim((string) $entry['url']) : '';
-
-            if ($downloadUrl === '' && isset($entry['download_url'])) {
-                $downloadUrl = trim((string) $entry['download_url']);
-            }
-
-            if (!is_int($toVersion)) {
-                continue;
-            }
-
-            if (array_key_exists('from_version', $entry) && (!is_int($fromVersion) || $fromVersion !== $currentVersion)) {
-                continue;
-            }
-
-            if ($currentVersion >= $toVersion || $toVersion > $latestVersion) {
-                continue;
-            }
-
-            $downloadUrl = $this->provider->resolveManifestDownloadUrl($context, $assetName, $downloadUrl);
-
-            if ($downloadUrl === '') {
-                continue;
-            }
-
-            return [
-                'download_url' => $downloadUrl,
-                'name'         => $assetName !== '' ? $assetName : basename(parse_url($downloadUrl, PHP_URL_PATH)),
-                'from_version' => $fromVersion,
-                'to_version'   => $toVersion,
-                'release_url'  => self::releaseUrl($context['latest_release'] ?? null),
-            ] + self::integrityFields($entry);
-        }
-
-        return [];
-    }
-
     /**
-     * Renders separate blocks for the core and the custom_update module (current version, new version,
-     * package and release note), followed by a priority notice when both have a pending package.
+     * Renders one block per checked module (current version, new version, package and release note),
+     * preceded by a notice when the channel manifest also carries ignored core data.
      */
-    public static function renderUpdateBlocks(array $resolution, $currentVersion, $currentModuleVersion)
+    public static function renderUpdateBlocks(array $resolution)
     {
-        $manifest      = isset($resolution['manifest']) && is_array($resolution['manifest']) ? $resolution['manifest'] : [];
-        $corePackage   = !empty($resolution['core_package']) && is_array($resolution['core_package']) ? $resolution['core_package'] : [];
-        $modulePackage = !empty($resolution['module_package']) && is_array($resolution['module_package']) ? $resolution['module_package'] : [];
+        $html = '';
 
-        $latestCore   = isset($resolution['latest_version']) ? (int) $resolution['latest_version'] : 0;
-        $coreNew      = !empty($corePackage['to_version']) ? (int) $corePackage['to_version'] : $latestCore;
-        $coreHasNewer = $coreNew > (int) $currentVersion;
-
-        $moduleCurrent = is_string($currentModuleVersion) ? trim($currentModuleVersion) : '';
-        $moduleNew     = '';
-
-        if (!empty($modulePackage['to_version_display'])) {
-            $moduleNew = (string) $modulePackage['to_version_display'];
-        } elseif (!empty($resolution['module_latest_version']) && is_string($resolution['module_latest_version'])) {
-            $moduleNew = trim($resolution['module_latest_version']);
+        if (!empty($resolution['core_data_ignored'])) {
+            $html .= '<div class="alert alert-info mtop10">'
+                . html_escape(self::text('custom_update_msg_core_data_ignored', 'This channel also publishes core data, which is ignored.'))
+                . '</div>';
         }
 
-        $moduleCurrentNum = self::normalizeVersion($moduleCurrent);
-        $moduleNewNum     = self::normalizeVersion($moduleNew);
-        $moduleHasNewer   = !empty($modulePackage) || (is_int($moduleCurrentNum) && is_int($moduleNewNum) && $moduleNewNum > $moduleCurrentNum);
+        $modules = isset($resolution['modules']) && is_array($resolution['modules']) ? $resolution['modules'] : [];
 
-        $scope = isset($resolution['scope']) ? (string) $resolution['scope'] : 'all';
-        $html  = '';
+        foreach ($modules as $moduleName => $module) {
+            $title = $moduleName === 'custom_update'
+                ? self::text('custom_update_block_module', 'custom_update module')
+                : (string) $moduleName;
 
-        if ($scope !== 'modules') {
             $html .= self::renderBlock(
-            self::text('custom_update_block_core', 'Core'),
-            wordwrap((string) $currentVersion, 1, '.', true),
-            $coreHasNewer ? wordwrap((string) $coreNew, 1, '.', true) : '',
-            $coreHasNewer,
-            $corePackage,
-            $corePackage['additional_data'] ?? (isset($manifest['additional_data']) && is_string($manifest['additional_data']) ? $manifest['additional_data'] : ''),
-            !empty($resolution['dependency']) ? $resolution['dependency'] : null
+                $title,
+                (string) ($module['current'] ?? ''),
+                !empty($module['has_newer']) ? (string) ($module['latest'] ?? '') : '',
+                !empty($module['has_newer']),
+                is_array($module['package'] ?? null) ? $module['package'] : [],
+                (string) ($module['note'] ?? '')
             );
-        }
-
-        if ($scope !== 'core') {
-            $html .= self::renderBlock(
-            self::text('custom_update_block_module', 'custom_update module'),
-            $moduleCurrent,
-            $moduleHasNewer ? $moduleNew : '',
-            $moduleHasNewer,
-            $modulePackage,
-            $modulePackage['additional_data'] ?? (isset($manifest['module_additional_data']) && is_string($manifest['module_additional_data']) ? $manifest['module_additional_data'] : ''),
-            null
-            );
-        }
-
-        if (!empty($resolution['required_module_version'])) {
-            $html .= '<div class="alert alert-warning mtop10"><strong>' . html_escape(self::text('custom_update_dependency_label', 'Dependency:')) . '</strong> '
-                . html_escape(sprintf(self::text('custom_update_dependency_required', 'core requires custom_update %s or newer.'), $resolution['required_module_version'])) . ' ';
-            if (!empty($resolution['module_dependency_pending'])) {
-                $html .= html_escape(!empty($modulePackage)
-                    ? self::text('custom_update_dependency_update_module', 'Update the module first, then check again.')
-                    : self::text('custom_update_dependency_no_module', 'No compatible module package is available.'));
-            } else {
-                $html .= html_escape(self::text('custom_update_dependency_satisfied', 'The installed module satisfies this requirement.'));
-            }
-            $html .= '</div>';
-        } elseif ($scope === 'all' && !empty($corePackage) && !empty($modulePackage)) {
-            $html .= '<div class="alert alert-warning mtop10"><strong>' . html_escape(self::text('custom_update_priority_label', 'Priority:')) . '</strong> '
-                . html_escape(self::text('custom_update_priority_text', 'the core update is applied first. Check for updates again after it completes to apply the custom_update module update.')) . '</div>';
         }
 
         return $html;
     }
 
-    private static function renderBlock($title, $current, $new, $hasNewer, array $package, $note, $dependency)
+    private static function renderBlock($title, $current, $new, $hasNewer, array $package, $note)
     {
         $releaseUrl = $hasNewer && !empty($package['release_url']) ? (string) $package['release_url'] : '';
         $class = !$hasNewer ? 'alert-success' : (!empty($package) ? 'alert-info' : 'alert-warning');
@@ -466,16 +320,7 @@ class Custom_update_resolver
                     $html .= '<div class="mbot0"><strong>' . html_escape(self::text('custom_update_notes', 'Notes:')) . '</strong>' . self::renderReleaseNote($note) . '</div>';
                 }
             } else {
-                $html .= '<p class="mbot0">' . html_escape(self::text('custom_update_no_package_found', 'No compatible package was found for your current version.'));
-
-                if (is_array($dependency)) {
-                    $encoded = json_encode($dependency);
-                    if (is_string($encoded)) {
-                        $html .= ' ' . html_escape(self::text('custom_update_dependency_hint', 'Dependency hint:')) . ' <code>' . html_escape($encoded) . '</code>';
-                    }
-                }
-
-                $html .= '</p>';
+                $html .= '<p class="mbot0">' . html_escape(self::text('custom_update_no_package_found', 'No compatible package was found for your current version.')) . '</p>';
             }
         }
 
@@ -566,44 +411,5 @@ class Custom_update_resolver
         }
 
         return $fields;
-    }
-
-    private function resolvePackageFromManifestDependency($manifest, $currentVersion, $latestVersion)
-    {
-        if (!is_array($manifest) || !isset($manifest['depends_on'])) {
-            return [[], []];
-        }
-
-        $dependency = $manifest['depends_on'];
-        $info       = [];
-
-        if (is_array($dependency)) {
-            $info = $dependency;
-        } else {
-            $normalized = self::normalizeVersion($dependency);
-            if (is_int($normalized)) {
-                $info['version'] = $normalized;
-            }
-        }
-
-        $packageUrl = '';
-        if (isset($info['url'])) {
-            $packageUrl = trim((string) $info['url']);
-        } elseif (isset($info['download_url'])) {
-            $packageUrl = trim((string) $info['download_url']);
-        }
-
-        if ($packageUrl !== '') {
-            $this->provider->validateDownloadUrl($packageUrl);
-
-            return [[
-                'download_url' => $packageUrl,
-                'name'         => basename(parse_url($packageUrl, PHP_URL_PATH)),
-                'from_version' => $currentVersion,
-                'to_version'   => isset($info['version']) ? self::normalizeVersion($info['version']) : null,
-            ], $info];
-        }
-
-        return [$this->provider->resolveDependencyPackage($info, $currentVersion, $latestVersion), $info];
     }
 }

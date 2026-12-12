@@ -97,18 +97,18 @@ $portProvider = Custom_update_channel_factory::createProvider([
 $portProvider->validateDownloadUrl('https://example.com:443/package.zip');
 
 $externalResolver = new Custom_update_resolver($provider);
-$externalPackage = $externalResolver->findPackageFromManifest(
+$externalPackage = $externalResolver->findModulePackageFromManifest(
     ['latest_release' => ['assets' => []]],
     [
-        'core_latest_version' => 2,
-        'core_packages' => [[
-            'from_version' => 1,
-            'to_version'   => 2,
+        'module_latest_version' => '0.9.0',
+        'module_packages' => [[
+            'from_version' => '0.8.9',
+            'to_version'   => '0.9.0',
             'url'          => 'https://pub-abc123.r2.dev:8443/package.zip?signature=abc',
         ]],
     ],
-    1,
-    2
+    'custom_update',
+    89
 );
 expect_policy(
     $externalPackage['download_url'] === 'https://pub-abc123.r2.dev:8443/package.zip?signature=abc',
@@ -131,43 +131,43 @@ expect_rejected_url(
 $github = new Custom_update_github_provider('owner', 'repo', 'test');
 $release = [
     'assets' => [[
-        'name'                 => 'core.zip',
-        'browser_download_url' => 'https://github.com/owner/repo/releases/download/v1/core.zip',
+        'name'                 => 'custom_update-0.9.0.zip',
+        'browser_download_url' => 'https://github.com/owner/repo/releases/download/v1/custom_update-0.9.0.zip',
     ]],
 ];
 $resolver = new Custom_update_resolver($github);
-$package = $resolver->findPackageFromManifest(
+$package = $resolver->findModulePackageFromManifest(
     ['latest_release' => $release],
     [
-        'core_latest_version' => 2,
-        'core_packages' => [[
-            'from_version' => 1,
-            'to_version'   => 2,
-            'asset_name'   => 'core.zip',
+        'module_latest_version' => '0.9.0',
+        'module_packages' => [[
+            'from_version' => '0.8.9',
+            'to_version'   => '0.9.0',
+            'asset_name'   => 'custom_update-0.9.0.zip',
             'url'          => 'https://evil.example/override.zip',
         ]],
     ],
-    1,
-    2
+    'custom_update',
+    89
 );
 expect_policy(
-    $package['download_url'] === 'https://github.com/owner/repo/releases/download/v1/core.zip',
+    $package['download_url'] === 'https://github.com/owner/repo/releases/download/v1/custom_update-0.9.0.zip',
     'GitHub release assets must take precedence over a direct URL when the asset exists.'
 );
 
-$fallback = $resolver->findPackageFromManifest(
+$fallback = $resolver->findModulePackageFromManifest(
     ['latest_release' => ['assets' => []]],
     [
-        'core_latest_version' => 2,
-        'core_packages' => [[
-            'from_version' => 1,
-            'to_version'   => 2,
+        'module_latest_version' => '0.9.0',
+        'module_packages' => [[
+            'from_version' => '0.8.9',
+            'to_version'   => '0.9.0',
             'asset_name'   => 'missing.zip',
             'url'          => 'https://github.com/owner/repo/fallback.zip?token=abc',
         ]],
     ],
-    1,
-    2
+    'custom_update',
+    89
 );
 expect_policy(
     $fallback['download_url'] === 'https://github.com/owner/repo/fallback.zip?token=abc',
@@ -176,18 +176,18 @@ expect_policy(
 
 expect_rejected_url(
     function () use ($resolver) {
-        $resolver->findPackageFromManifest(
+        $resolver->findModulePackageFromManifest(
             ['latest_release' => []],
             [
-                'core_latest_version' => 2,
-                'core_packages' => [[
-                    'from_version' => 1,
-                    'to_version'   => 2,
+                'module_latest_version' => '0.9.0',
+                'module_packages' => [[
+                    'from_version' => '0.8.9',
+                    'to_version'   => '0.9.0',
                     'url'          => 'https://evil.example/package.zip',
                 ]],
             ],
-            1,
-            2
+            'custom_update',
+            89
         );
     },
     'Direct package URLs must be validated during resolution.'
@@ -197,17 +197,17 @@ expect_rejected_url(
     function () use ($resolver) {
         $resolver->resolve(
             ['latest_release' => [], 'manifest' => [
-                'latest_version' => 2,
-                'depends_on' => [
-                    'version' => 2,
-                    'url'     => 'https://evil.example/dependency.zip',
-                ],
+                'module_latest_version' => '0.9.0',
+                'module_packages' => [[
+                    'from_version' => '0.8.9',
+                    'to_version'   => '0.9.0',
+                    'url'          => 'https://evil.example/module.zip',
+                ]],
             ]],
-            1,
-            '0.8.3'
+            ['custom_update' => '0.8.9']
         );
     },
-    'depends_on.url must be validated during resolution.'
+    'Module package URLs must be validated during resolution.'
 );
 
 echo "Download URL policy checks passed.\n";

@@ -1,20 +1,14 @@
 <?php
 
 /**
- * Characterization tests for the custom_update resolver/provider/installer.
+ * Module-only regression tests for the custom_update resolver, GitHub provider and package policy.
  *
- * Usage (from the module directory):
- *   php tests/run.php                                  compare current code with tests/golden.json
- *   php tests/run.php --generate /path/Original.php    regenerate golden.json from a legacy monolithic controller
+ * Usage (from the module directory): php tests/run.php
  *
  * This folder is a development aid and is excluded from release ZIPs.
  */
 
 define('BASEPATH', __DIR__);
-
-class AdminController
-{
-}
 
 if (!function_exists('html_escape')) {
     function html_escape($value)
@@ -23,27 +17,22 @@ if (!function_exists('html_escape')) {
     }
 }
 
-$allowedModules = ['surveys', 'theme_style', 'goals'];
-
-if (!function_exists('uninstallable_modules')) {
-    function uninstallable_modules()
-    {
-        return ['surveys', 'theme_style', 'goals'];
-    }
-}
-
 require_once dirname(__DIR__) . '/libraries/custom_update/bootstrap.php';
 
 $scenarios = require __DIR__ . '/scenarios.php';
+$failures  = 0;
 
-$pathCases = [
-    'pipe.php', 'application', 'assets', 'system', 'modules', 'application/config/migration.php',
-    'assets/js/app.js', 'system/core/CodeIgniter.php', 'modules/custom_update', 'modules/custom_update/libraries/x.php',
-    'modules/surveys/surveys.php', 'modules/other/other.php', 'modules/', 'index.php', 'uploads/shell.php',
-    '/etc/passwd', 'C:/x.php', '../evil.php', 'application/../../evil.php', 'application\\x.php',
-];
+function check($label, $condition, $detail, &$failures)
+{
+    if ($condition) {
+        echo "PASS  {$label}\n";
 
-$result = ['scenarios' => [], 'paths' => [], 'zips' => []];
+        return;
+    }
+
+    $failures++;
+    echo "FAIL  {$label}\n  {$detail}\n";
+}
 
 function route_http(array $routes, $url)
 {
@@ -54,7 +43,7 @@ function route_http(array $routes, $url)
     return ['body' => is_string($routes[$url]) ? $routes[$url] : json_encode($routes[$url]), 'status_code' => 200];
 }
 
-function run_new(array $scenario)
+function run_scenario(array $scenario)
 {
     $routes   = $scenario['routes'];
     $provider = new Custom_update_github_provider('o', 'r', 'ua', function ($url) use ($routes) {
@@ -63,40 +52,45 @@ function run_new(array $scenario)
 
     try {
         $context    = $provider->fetchContext();
-        $resolution = (new Custom_update_resolver($provider))->resolve($context, $scenario['current'], $scenario['module']);
+        $resolution = (new Custom_update_resolver($provider))->resolve($context, ['custom_update' => $scenario['module']]);
+        $provider->describe($context, $resolution);
 
         return [
-            'resolution' => $resolution,
-            'html'       => $provider->describe($context, $resolution, $scenario['current'], $scenario['module']),
+            'package'           => (string) ($resolution['package']['download_url'] ?? ''),
+            'update_available'  => $resolution['update_available'],
+            'core_data_ignored' => $resolution['core_data_ignored'],
         ];
     } catch (Exception $e) {
-        return ['error' => $e->getMessage()];
+        return ['error' => true, 'message' => $e->getMessage()];
     }
 }
 
-function run_old($controller, array $scenario)
-{
-    $GLOBALS['__http_routes'] = $scenario['routes'];
-    $call = function ($method, ...$args) use ($controller) {
-        $reflection = new ReflectionMethod($controller, $method);
-        $reflection->setAccessible(true);
-
-        return $reflection->invoke($controller, ...$args);
-    };
-
-    try {
-        $latest     = $call('requestGithubLatestRelease', 'o', 'r');
-        $list       = $call('requestGithubReleaseList', 'o', 'r', 4, 1);
-        $manifest   = $call('fetchReleaseManifest', $latest);
-        $resolution = $call('resolveGithubPackage', 'o', 'r', $scenario['current'], $scenario['module'], $latest, $manifest, $list);
-
-        return [
-            'resolution' => $resolution,
-            'html'       => $call('buildGithubAdditionalData', 'o', 'r', $resolution, $list, $scenario['current'], $scenario['module']),
-        ];
-    } catch (Exception $e) {
-        return ['error' => $e->getMessage()];
+foreach ($scenarios as $name => $scenario) {
+    $actual = run_scenario($scenario);
+    if (isset($scenario['expect']['error'])) {
+        $actual = array_intersect_key($actual, ['error' => true]);
     }
+    check('scenario ' . $name, $actual === $scenario['expect'], 'expected ' . json_encode($scenario['expect']) . ', got ' . json_encode($actual), $failures);
+}
+
+$pathCases = [
+    'modules'                                  => true,
+    'modules/custom_update'                    => true,
+    'modules/custom_update/custom_update.php'  => true,
+    'modules/custom_update/libraries/x.php'    => true,
+    'modules/custom_update_extra/x.php'        => false,
+    'modules/sysinfo/sysinfo.php'              => false,
+    'modules/surveys/surveys.php'              => false,
+    'application/config/migration.php'         => false,
+    'assets/js/app.js'                         => false,
+    'system/core/CodeIgniter.php'              => false,
+    'pipe.php'                                 => false,
+    'index.php'                                => false,
+    'META-INF/custom-update-patch.json'        => false,
+];
+
+foreach ($pathCases as $path => $expected) {
+    check('path ' . $path, Custom_update_package_installer::isAllowedModulePath($path, 'custom_update') === $expected, 'expected ' . var_export($expected, true), $failures);
 }
 
 function build_zip(array $entries)
@@ -104,11 +98,11 @@ function build_zip(array $entries)
     $file = tempnam(sys_get_temp_dir(), 'cu');
     $zip  = new ZipArchive();
     $zip->open($file, ZipArchive::OVERWRITE);
-    foreach ($entries as $name) {
+    foreach ($entries as $name => $contents) {
         if (substr($name, -1) === '/') {
             $zip->addEmptyDir(rtrim($name, '/'));
         } else {
-            $zip->addFromString($name, 'x');
+            $zip->addFromString($name, $contents);
         }
     }
     $zip->close();
@@ -116,113 +110,83 @@ function build_zip(array $entries)
     return $file;
 }
 
+$main      = 'modules/custom_update/custom_update.php';
+$header090 = "<?php\n/*\nModule Name: Custom Update Channel\nVersion: 0.9.0\n*/\n";
+
 $zipCases = [
-    'valid_core'      => ['application/config/migration.php', 'assets/a.js'],
-    'valid_module'    => ['modules/custom_update/custom_update.php', 'modules/custom_update/libraries/a.php'],
-    'disallowed_root' => ['application/a.php', 'uploads/shell.php'],
-    'disallowed_mod'  => ['modules/other/o.php'],
-    'only_junk'       => ['__MACOSX/x', 'application/.DS_Store'],
-    'traversal'       => ['application/../../x.php'],
-    'empty_dirs'      => ['application/', 'assets/'],
+    'valid_package' => [
+        [$main => $header090, 'modules/custom_update/libraries/a.php' => 'x'],
+        'ok',
+    ],
+    'valid_with_directory_entries_and_junk' => [
+        ['modules/' => '', 'modules/custom_update/' => '', $main => $header090, '__MACOSX/x' => 'x', 'modules/custom_update/.DS_Store' => 'x'],
+        'ok',
+    ],
+    'ds_store_outside_module' => [
+        [$main => $header090, 'application/config/.DS_Store' => 'x'],
+        'Disallowed path found in module package: application/config/.DS_Store',
+    ],
+    'only_ds_store_in_module' => [
+        ['modules/custom_update/.DS_Store' => 'x'],
+        'Package does not contain modules/custom_update/custom_update.php.',
+    ],
+    'core_file' => [
+        [$main => $header090, 'application/config/migration.php' => 'x'],
+        'Disallowed path found in module package: application/config/migration.php',
+    ],
+    'other_module' => [
+        [$main => $header090, 'modules/sysinfo/sysinfo.php' => 'x'],
+        'Disallowed path found in module package: modules/sysinfo/sysinfo.php',
+    ],
+    'prefix_lookalike_module' => [
+        [$main => $header090, 'modules/custom_update_extra/x.php' => 'x'],
+        'Disallowed path found in module package: modules/custom_update_extra/x.php',
+    ],
+    'meta_inf_descriptor' => [
+        [$main => $header090, 'META-INF/custom-update-patch.json' => '{}'],
+        'Disallowed path found in module package: META-INF/custom-update-patch.json',
+    ],
+    'traversal' => [
+        [$main => $header090, 'modules/custom_update/../../index.php' => 'x'],
+        'Disallowed path found in module package: modules/custom_update/../../index.php',
+    ],
+    'missing_main_file' => [
+        ['modules/custom_update/libraries/a.php' => 'x'],
+        'Package does not contain modules/custom_update/custom_update.php.',
+    ],
+    'empty_zip' => [
+        ['modules/custom_update/' => ''],
+        'Package does not contain modules/custom_update/custom_update.php.',
+    ],
+    'version_mismatch' => [
+        [$main => "<?php\n/*\nVersion: 0.8.9\n*/\n"],
+        'Package version 0.8.9 does not match the manifest version 0.9.0.',
+    ],
+    'version_missing' => [
+        [$main => "<?php\n"],
+        'Package version unknown does not match the manifest version 0.9.0.',
+    ],
 ];
 
-function new_zip_result($file)
-{
-    try {
-        Custom_update_package_installer::validateZipForCoreFilesOnly($file, uninstallable_modules());
-
-        return 'ok';
-    } catch (Exception $e) {
-        return $e->getMessage();
-    }
-}
-
-$generate = isset($argv[1]) && $argv[1] === '--generate';
-
-if ($generate) {
-    $source = file_get_contents($argv[2]);
-    $source = preg_replace('/^<\?php/', '', $source);
-    $source = str_replace('class Custom_update extends', 'class Original_custom_update extends', $source);
-    $source = str_replace(
-        "private function requestHttpResponse(\$url)\n    {",
-        "private function requestHttpResponse(\$url)\n    {\n        return route_http(\$GLOBALS['__http_routes'], \$url);",
-        $source
-    );
-    eval($source);
-
-    $controller = (new ReflectionClass('Original_custom_update'))->newInstanceWithoutConstructor();
-
-    foreach ($scenarios as $name => $scenario) {
-        $result['scenarios'][$name] = run_old($controller, $scenario);
-    }
-
-    $isAllowed = new ReflectionMethod($controller, 'isAllowedCorePath');
-    $isAllowed->setAccessible(true);
-    $isValid = new ReflectionMethod($controller, 'isValidZipPath');
-    $isValid->setAccessible(true);
-
-    foreach ($pathCases as $path) {
-        $result['paths'][$path] = [
-            'valid'   => $isValid->invoke($controller, $path),
-            'allowed' => $isAllowed->invoke($controller, $path, $allowedModules),
-        ];
-    }
-
-    $validate = new ReflectionMethod($controller, 'validateZipForCoreFilesOnly');
-    $validate->setAccessible(true);
-
-    foreach ($zipCases as $name => $entries) {
-        $file = build_zip($entries);
-        try {
-            $validate->invoke($controller, $file);
-            $result['zips'][$name] = 'ok';
-        } catch (Exception $e) {
-            $result['zips'][$name] = $e->getMessage();
-        }
-        unlink($file);
-    }
-
-    file_put_contents(__DIR__ . '/golden.json', json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
-    echo "golden.json generated (" . count($result['scenarios']) . " scenarios)\n";
-    exit(0);
-}
-
-$golden   = json_decode(file_get_contents(__DIR__ . '/golden.json'), true);
-$failures = 0;
-
-function check($label, $expected, $actual, &$failures)
-{
-    if (json_encode($expected) === json_encode($actual)) {
-        echo "PASS  {$label}\n";
-
-        return;
-    }
-
-    $failures++;
-    echo "FAIL  {$label}\n  expected: " . json_encode($expected) . "\n  actual:   " . json_encode($actual) . "\n";
-}
-
-foreach ($scenarios as $name => $scenario) {
-    $actual = json_decode(json_encode(run_new($scenario)), true);
-    $expected = $golden['scenarios'][$name];
-    // The HTML layout was redesigned on purpose; it is covered by release_note_test.php.
-    unset($actual['html'], $expected['html']);
-    check('scenario ' . $name, $expected, $actual, $failures);
-}
-
-foreach ($pathCases as $path) {
-    $actual = [
-        'valid'   => Custom_update_package_installer::isValidZipPath($path),
-        'allowed' => Custom_update_package_installer::isAllowedCorePath($path, $allowedModules),
-    ];
-    check('path ' . $path, $golden['paths'][$path], $actual, $failures);
-}
-
-foreach ($zipCases as $name => $entries) {
+foreach ($zipCases as $name => [$entries, $expected]) {
     $file = build_zip($entries);
-    check('zip ' . $name, $golden['zips'][$name], new_zip_result($file), $failures);
+    try {
+        Custom_update_package_installer::validateModulePackage($file, 'custom_update', '0.9.0');
+        $actual = 'ok';
+    } catch (Exception $e) {
+        $actual = $e->getMessage();
+    }
     unlink($file);
+    check('zip ' . $name, $actual === $expected, 'expected "' . $expected . '", got "' . $actual . '"', $failures);
 }
+
+$invalidName = null;
+try {
+    Custom_update_package_installer::validateModulePackage(__FILE__, '../custom_update', '0.9.0');
+} catch (Exception $e) {
+    $invalidName = $e->getMessage();
+}
+check('invalid module name rejected', $invalidName === 'Invalid module name: ../custom_update', 'got ' . var_export($invalidName, true), $failures);
 
 echo $failures === 0 ? "\nAll checks passed.\n" : "\n{$failures} check(s) failed.\n";
 exit($failures === 0 ? 0 : 1);

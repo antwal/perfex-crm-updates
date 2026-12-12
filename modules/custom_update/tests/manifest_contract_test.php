@@ -1,5 +1,9 @@
 <?php
 
+/**
+ * Module-only manifest contract. Usage: php tests/manifest_contract_test.php
+ */
+
 define('BASEPATH', __DIR__);
 
 function html_escape($value)
@@ -16,108 +20,118 @@ function expect_contract($condition, $message)
     }
 }
 
-$latest = [
-    'core_latest_version' => 343,
-    'core_packages' => [['from_version' => 342, 'to_version' => 343, 'asset_name' => 'core-342-343.zip', 'sha256' => str_repeat('b', 64), 'additional_data' => 'Latest core']],
-    'module_latest_version' => '0.6.7',
-    'module_packages' => [['to_version' => '0.6.7', 'asset_name' => 'module.zip', 'additional_data' => 'Module note']],
+function http_resolve(array $manifest, $installed)
+{
+    $provider = new Custom_update_http_provider('https://u.test', null, 'test', fn ($url, $headers) => ['body' => json_encode($manifest), 'status_code' => 200]);
+    $context  = $provider->fetchContext();
+    $result   = (new Custom_update_resolver($provider))->resolve($context, ['custom_update' => $installed]);
+
+    return [$result, $provider->describe($context, $result)];
+}
+
+$module = [
+    'module'          => 'custom_update',
+    'from_version'    => '0.8.9',
+    'to_version'      => '0.9.0',
+    'asset_name'      => 'custom_update-0.9.0.zip',
+    'sha256'          => str_repeat('a', 64),
+    'additional_data' => "### Changed\n- Module note",
 ];
-$old = ['core_packages' => [['from_version' => 341, 'to_version' => 342, 'asset_name' => 'core-341-342.zip', 'sha256' => str_repeat('a', 64), 'additional_data' => 'Old core']]];
-$latest['core_history'] = ['core-342.json'];
-$get = function ($url, $headers) use ($latest, $old) {
-    $files = ['https://u.test/update-manifest.json' => $latest, 'https://u.test/core-342.json' => $old];
-    if (!isset($files[$url])) {
-        return ['body' => '', 'status_code' => 404];
-    }
-    return ['body' => json_encode($files[$url]), 'status_code' => 200];
-};
-$provider = new Custom_update_http_provider('https://u.test', null, 'test', $get);
-$resolver = new Custom_update_resolver($provider);
-$context = $provider->fetchContext();
-$r = $resolver->resolve($context, 341, '0.6.6');
-expect_contract($r['target'] === 'module', 'Module dependency must be installed before core.');
-expect_contract(($r['core_package']['sha256'] ?? '') === str_repeat('a', 64), 'Historic core checksum must be retained.');
-expect_contract(strpos($provider->describe($context, $r, 341, '0.6.6'), 'Old core') !== false, 'Historic package note must be displayed.');
-$r = $resolver->resolve($context, 341, '0.6.7');
-expect_contract($r['target'] === 'core' && $r['package']['to_version'] === 342, 'Historic core package must be offered after module update.');
-$r = $resolver->resolve($context, 342, '0.6.8');
-expect_contract($r['target'] === 'core' && $r['package']['to_version'] === 343, 'Newer module version must satisfy dependency.');
-expect_contract(strpos($provider->describe($context, $r, 342, '0.6.8'), 'satisfies this requirement') !== false, 'A satisfied dependency must be displayed.');
+$moduleOnly = ['module_latest_version' => '0.9.0', 'module_packages' => [$module]];
 
-$blocked = $latest;
-$blocked['module_packages'][0]['from_version'] = '0.6.5';
-$p = new Custom_update_http_provider('https://u.test', null, 'test', fn ($url, $headers) => ['body' => json_encode($blocked), 'status_code' => 200]);
-$r = (new Custom_update_resolver($p))->resolve($p->fetchContext(), 342, '0.6.6');
-expect_contract($r['target'] === 'none' && empty($r['package']), 'Core must remain blocked if the required module package is incompatible.');
-expect_contract(strpos($p->describe($p->fetchContext(), $r, 342, '0.6.6'), 'No compatible module package') !== false, 'Blocked dependency must be explained.');
+[$r, $html] = http_resolve($moduleOnly, '0.8.9');
+expect_contract($r['target'] === 'module' && $r['target_module'] === 'custom_update', 'A module-only manifest must offer the module package.');
+expect_contract($r['package']['download_url'] === 'https://u.test/custom_update-0.9.0.zip', 'asset_name must resolve against the channel URL.');
+expect_contract($r['package']['to_version_display'] === '0.9.0' && $r['package']['sha256'] === str_repeat('a', 64), 'Version and checksum must be retained.');
+expect_contract($r['core_data_ignored'] === false && strpos($html, 'core data') === false, 'A module-only manifest has no core note.');
+expect_contract(strpos($html, 'Module note') !== false, 'The package note must be displayed.');
 
-$missing = $latest;
-$missing['module_packages'] = [];
-$p = new Custom_update_http_provider('https://u.test', null, 'test', fn ($url, $headers) => ['body' => json_encode($missing), 'status_code' => 200]);
-$r = (new Custom_update_resolver($p))->resolve($p->fetchContext(), 342, '0.6.6');
-expect_contract($r['target'] === 'core', 'A manifest without a module package must not impose a dependency.');
+$combined = $moduleOnly + [
+    'core_latest_version' => '3.4.3',
+    'core_packages'       => [['from_version' => '3.4.2', 'to_version' => '3.4.3', 'asset_name' => 'core.zip']],
+    'depends_on'          => ['module_version' => '0.9.0'],
+    'core_history'        => ['core-342.json'],
+];
+[$r, $html] = http_resolve($combined, '0.8.9');
+expect_contract($r['package']['name'] === 'custom_update-0.9.0.zip' && count($r['targets']) === 1, 'Core keys must not change the module offer.');
+expect_contract($r['core_data_ignored'] === true && strpos($html, 'This channel also publishes core data, which is ignored.') !== false, 'Core keys must produce the informational note.');
 
-$moduleOnly = ['module_latest_version' => '0.6.7', 'module_packages' => $latest['module_packages']];
-$p = new Custom_update_http_provider('https://u.test', null, 'test', fn ($url, $headers) => ['body' => json_encode($moduleOnly), 'status_code' => 200]);
-$r = (new Custom_update_resolver($p))->resolve($p->fetchContext(), 342, '0.6.6');
-expect_contract($r['target'] === 'module' && $r['latest_version'] === 342, 'A module-only manifest must not require a core version.');
+foreach (['latest_version', 'packages', 'package', 'core_patch'] as $legacyCoreKey) {
+    [$r] = http_resolve($moduleOnly + [$legacyCoreKey => []], '0.8.9');
+    expect_contract($r['core_data_ignored'] === true, 'Legacy core key ' . $legacyCoreKey . ' must produce the note.');
+}
 
-$invalidFrom = ['core_latest_version' => 343, 'core_packages' => [['from_version' => 'invalid', 'to_version' => 343, 'asset_name' => 'core.zip']]];
-$p = new Custom_update_http_provider('https://u.test', null, 'test', fn ($url, $headers) => ['body' => json_encode($invalidFrom), 'status_code' => 200]);
-$r = (new Custom_update_resolver($p))->resolve($p->fetchContext(), 342, '0.6.7');
-expect_contract(empty($r['package']), 'Invalid from_version must not match every installation.');
+$legacyEntry = $module;
+unset($legacyEntry['module']);
+[$r] = http_resolve(['module_latest_version' => '0.9.0', 'module_packages' => [$legacyEntry]], '0.8.9');
+expect_contract(($r['package']['to_version'] ?? 0) === 90, 'An entry without "module" describes custom_update.');
+
+[$r] = http_resolve(['module_latest_version' => '0.9.0', 'module_package' => $module], '0.8.9');
+expect_contract(($r['package']['to_version'] ?? 0) === 90, 'The singular module_package key must be supported.');
+
+$other = ['module' => 'sysinfo'] + $module;
+[$r] = http_resolve(['module_packages' => [$other]], '0.8.9');
+expect_contract($r['package'] === [] && $r['update_available'] === false, 'Entries of other modules must be ignored.');
+
+[$r, $html] = http_resolve($moduleOnly, '0.8.8');
+expect_contract($r['package'] === [] && $r['update_available'] === true, 'A different from_version must not match; the newer version is still reported.');
+expect_contract(strpos($html, 'No compatible package') !== false, 'A newer version without a package must be explained.');
+
+[$r] = http_resolve($moduleOnly, '0.9.0');
+expect_contract($r['package'] === [] && $r['update_available'] === false, 'A to_version that is not greater must not be offered.');
+
+$invalidFrom = ['from_version' => 'invalid'] + $module;
+[$r] = http_resolve(['module_packages' => [$invalidFrom]], '0.8.9');
+expect_contract($r['package'] === [], 'An invalid from_version must not match every installation.');
+
+$noFrom = $module;
+unset($noFrom['from_version']);
+[$r] = http_resolve(['module_packages' => [$noFrom]], '0.8.7');
+expect_contract(($r['package']['to_version'] ?? 0) === 90, 'An entry without from_version applies to any older version.');
+
+$noteFallback = $module;
+unset($noteFallback['additional_data']);
+[$r, $html] = http_resolve(['module_latest_version' => '0.9.0', 'module_additional_data' => 'Top-level note', 'module_packages' => [$noteFallback]], '0.8.9');
+expect_contract(strpos($html, 'Top-level note') !== false, 'module_additional_data must be used when the entry has no note.');
 
 $githubLatest = [
-    'tag_name' => 'v343',
-    'assets' => [
+    'tag_name' => 'v0.9.1',
+    'html_url' => 'https://github.com/o/r/releases/tag/v0.9.1',
+    'assets'   => [
         ['name' => 'update-manifest.json', 'browser_download_url' => 'https://github.test/latest.json'],
-        ['name' => 'core-342-343.zip', 'browser_download_url' => 'https://github.test/core-latest.zip'],
+        ['name' => 'custom_update-0.9.1.zip', 'browser_download_url' => 'https://github.test/custom_update-0.9.1.zip'],
     ],
 ];
 $oldRelease = [
-    'tag_name' => 'v342',
-    'assets' => [
+    'tag_name' => 'v0.9.0',
+    'assets'   => [
         ['name' => 'update-manifest.json', 'browser_download_url' => 'https://github.test/old.json'],
-        ['name' => 'core-341-342.zip', 'browser_download_url' => 'https://github.test/core-old.zip'],
+        ['name' => 'custom_update-0.9.0.zip', 'browser_download_url' => 'https://github.test/custom_update-0.9.0.zip'],
     ],
 ];
 $routes = [
-    'https://api.github.com/repos/o/r/releases/latest' => $githubLatest,
+    'https://api.github.com/repos/o/r/releases/latest'           => $githubLatest,
     'https://api.github.com/repos/o/r/releases?per_page=4&page=1' => [$githubLatest, ['tag_name' => 'x1'], ['tag_name' => 'x2'], ['tag_name' => 'x3']],
     'https://api.github.com/repos/o/r/releases?per_page=4&page=2' => [$oldRelease],
-    'https://github.test/latest.json' => array_diff_key($latest, ['core_history' => true]),
-    'https://github.test/old.json' => $old,
+    'https://github.test/latest.json' => ['module_latest_version' => '0.9.1', 'module_packages' => [[
+        'from_version' => '0.9.0', 'to_version' => '0.9.1', 'asset_name' => 'custom_update-0.9.1.zip',
+    ]]],
+    'https://github.test/old.json' => $moduleOnly,
 ];
 $gh = new Custom_update_github_provider('o', 'r', 'test', function ($url) use ($routes) {
     if (!isset($routes[$url])) {
         throw new Exception('Unexpected URL: ' . $url);
     }
+
     return ['body' => json_encode($routes[$url]), 'status_code' => 200];
-}, 'all', ['github.test']);
+}, ['github.test']);
 $ctx = $gh->fetchContext();
-$r = (new Custom_update_resolver($gh))->resolve($ctx, 341, '0.6.7');
-expect_contract(($r['package']['download_url'] ?? '') === 'https://github.test/core-old.zip', 'GitHub must paginate historical manifests.');
+$r = (new Custom_update_resolver($gh))->resolve($ctx, ['custom_update' => '0.8.9']);
+expect_contract(($r['package']['download_url'] ?? '') === 'https://github.test/custom_update-0.9.0.zip', 'GitHub must paginate historical module manifests.');
 expect_contract(($r['package']['sha256'] ?? '') === str_repeat('a', 64), 'GitHub history must retain the checksum.');
-expect_contract(($r['package']['additional_data'] ?? '') === 'Old core', 'GitHub history must retain package notes.');
+expect_contract(strpos($r['package']['additional_data'] ?? '', 'Module note') !== false, 'GitHub history must retain package notes.');
 
-$legacy = $old['core_packages'][0];
-unset($legacy['additional_data']);
-$routes['https://github.test/old.json'] = ['packages' => [$legacy], 'additional_data' => 'Legacy core note'];
-$gh = new Custom_update_github_provider('o', 'r', 'test', function ($url) use ($routes) {
-    if (!isset($routes[$url])) {
-        throw new Exception('Unexpected URL: ' . $url);
-    }
-    return ['body' => json_encode($routes[$url]), 'status_code' => 200];
-}, 'all', ['github.test']);
-$ctx = $gh->fetchContext();
-$r = (new Custom_update_resolver($gh))->resolve($ctx, 341, '0.6.7');
-expect_contract(($r['package']['additional_data'] ?? '') === 'Legacy core note', 'Historic legacy notes must follow the package.');
-
-$linked = Custom_update_resolver::renderUpdateBlocks(
-    ['latest_version' => 342, 'core_package' => ['name' => 'a.zip', 'release_url' => 'https://github.com/o/r/releases/tag/v342']],
-    341,
-    '0.6.7'
-);
-expect_contract(strpos($linked, '<a href="https://github.com/o/r/releases/tag/v342"') !== false, 'New version must link to the release of its package.');
+$r = (new Custom_update_resolver($gh))->resolve($ctx, ['custom_update' => '0.9.0']);
+expect_contract(strpos($gh->describe($ctx, $r), '<a href="https://github.com/o/r/releases/tag/v0.9.1"') !== false, 'New version must link to the release of its package.');
 
 echo "Manifest contract checks passed.\n";

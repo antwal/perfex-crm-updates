@@ -9,7 +9,7 @@ if ($argc === 1) {
     foreach (['github', 'http', 'license', 'github_previous', 'http_previous', 'license_previous',
         'file_fallback', 'invalid_metadata', 'prerelease_metadata', 'file_missing',
         'fallback', 'check_fresh', 'check_cached', 'check_error', 'apply_success',
-        'apply_error', 'apply_no_package', 'apply_recovered', 'dashboard', 'dashboard_nonadmin'] as $case) {
+        'apply_error', 'apply_no_package', 'apply_recovered', 'apply_locked', 'dashboard', 'dashboard_nonadmin'] as $case) {
         passthru(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' ' . escapeshellarg($case), $status);
         if ($status !== 0) {
             exit($status);
@@ -46,6 +46,8 @@ function uninstallable_modules() { return ['surveys']; }
 function &get_instance() { return $GLOBALS['controller']; }
 function register_activation_hook($module, $callback) {}
 function register_language_files($module, $files) {}
+function log_activity($message) { $GLOBALS['activity_log'][] = $message; }
+$GLOBALS['activity_log'] = [];
 function hooks()
 {
     static $hooks;
@@ -107,12 +109,12 @@ if (!$realFactory) {
                     }
                     return [];
                 }
-                public function describe($context, $resolution, $coreVersion, $moduleVersion) { return 'Synthetic result'; }
+                public function describe($context, $resolution) { return 'Synthetic result'; }
                 public function download($url, $file)
                 {
                     $zip = new ZipArchive();
                     expect_agent($zip->open($file, ZipArchive::CREATE) === true, 'Unable to create synthetic ZIP.');
-                    $zip->addFromString('application/synthetic.txt', 'synthetic');
+                    $zip->addFromString('modules/custom_update/custom_update.php', "<?php\n/*\nVersion: 0.8.9\n*/\n");
                     $zip->close();
                 }
             };
@@ -121,7 +123,7 @@ if (!$realFactory) {
 
     class Custom_update_check_cache
     {
-        public static function get($channel, $coreVersion, $moduleVersion, $ttl)
+        public static function get($channel, $installedModules, $ttl)
         {
             return $GLOBALS['case'] === 'check_cached' ? ['update_available' => false] : null;
         }
@@ -131,12 +133,20 @@ if (!$realFactory) {
     class Custom_update_resolver
     {
         public function __construct($provider) {}
-        public function resolve($context, $coreVersion, $moduleVersion)
+        public static function normalizeVersion($version)
         {
+            return (int) str_replace('.', '', (string) $version);
+        }
+        public function resolve($context, $installedModules)
+        {
+            $package = $GLOBALS['case'] === 'apply_no_package' ? [] : [
+                'name' => 'synthetic.zip', 'download_url' => 'https://updates.example/package.zip',
+                'module' => 'custom_update', 'to_version_display' => '0.8.9',
+            ];
             return [
-                'latest_version' => 344, 'latest_version_display' => '3.4.4',
-                'update_available' => true, 'target' => 'core',
-                'package' => $GLOBALS['case'] === 'apply_no_package' ? [] : ['name' => 'synthetic.zip', 'download_url' => 'https://updates.example/package.zip'],
+                'update_available' => true, 'targets' => $package ? [$package] : [],
+                'target' => $package ? 'module' : 'none', 'target_module' => $package ? 'custom_update' : '',
+                'package' => $package, 'modules' => [], 'core_data_ignored' => false,
             ];
         }
     }
@@ -147,7 +157,7 @@ expect_agent(mkdir($fixture, 0700), 'Unable to create owned fixture.');
 define('FCPATH', $fixture . '/');
 
 try {
-    foreach (['controllers', 'libraries/custom_update'] as $directory) {
+    foreach (['controllers', 'libraries/custom_update', 'modules/custom_update'] as $directory) {
         expect_agent(mkdir($fixture . '/' . $directory, 0700, true), 'Unable to create fixture directory.');
     }
     $source = $moduleRoot . '/controllers/Custom_update.php';
@@ -244,9 +254,18 @@ try {
             expect_agent($html === '' && isset($controller->session->data[$key]), 'Non-admin rendering must not consume the admin warning.');
         }
     } else {
+        $heldLock = null;
+        if ($case === 'apply_locked') {
+            $heldLock = fopen(FCPATH . 'custom_update.lock', 'c');
+            expect_agent($heldLock !== false && flock($heldLock, LOCK_EX | LOCK_NB), 'Unable to hold the synthetic update lock.');
+        }
         if (strpos($case, 'apply_') === 0) {
             if ($case === 'apply_recovered') { $controller->session->data[$key] = true; }
             $controller->apply_remote_update();
+            if ($heldLock !== null) {
+                flock($heldLock, LOCK_UN);
+                fclose($heldLock);
+            }
         } else {
             $controller->check_update_info();
         }
@@ -255,8 +274,19 @@ try {
         if ($unreadable) {
             expect_agent($body['user_agent_warning'] === _l('custom_update_msg_user_agent_version_unavailable'), 'Use the localized warning.');
         }
-        $error = in_array($case, ['check_error', 'apply_error', 'apply_no_package'], true);
+        $error = in_array($case, ['check_error', 'apply_error', 'apply_no_package', 'apply_locked'], true);
         expect_agent($body['success'] === !$error, 'The warning must not change success/error semantics.');
+        if ($case === 'apply_locked') {
+            expect_agent($controller->output->status === 409 && $body['message'] === $lang['custom_update_msg_update_in_progress'], 'A held lock must refuse a concurrent update.');
+            expect_agent($GLOBALS['activity_log'] === [], 'A refused concurrent update is not logged.');
+        }
+        if ($case === 'apply_success' || $case === 'apply_recovered') {
+            expect_agent(count($GLOBALS['activity_log']) === 1 && strpos($GLOBALS['activity_log'][0], 'custom_update: module custom_update updated from') === 0, 'A successful update must be logged.');
+            expect_agent(glob(FCPATH . 'custom-update-*.zip') === [], 'The temporary ZIP must be removed after a successful update.');
+        }
+        if ($case === 'apply_error') {
+            expect_agent(count($GLOBALS['activity_log']) === 1 && strpos($GLOBALS['activity_log'][0], 'failed: Synthetic network error') !== false, 'A failed update must be logged.');
+        }
         if ($case === 'check_error' || $case === 'apply_error') {
             expect_agent($body['message'] === 'Synthetic network error', 'Preserve the actual error alongside the warning.');
         }
