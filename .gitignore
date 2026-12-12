@@ -40,6 +40,9 @@ htmlcov/
 # Local scratch space
 /.tmp/
 
+# Local editor workspace files
+*.code-workspace
+
 # Captured evidence from manually run browser tests
 /test-artifacts/
 
