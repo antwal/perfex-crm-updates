@@ -172,7 +172,7 @@
                 var r = results[id];
                 var applicable = isApplicable(r.response);
                 var selected = applicable && String(selectedChannelId) === String(id);
-                var hasBody = r.error !== '' || (r.response && r.response.update_available);
+                var hasBody = r.error !== '' || (r.response && (r.response.update_available || r.response.core_data_ignored));
                 var $card = $('<div class="custom-update-card tw-border tw-border-solid tw-border-neutral-200 tw-rounded-lg tw-bg-white tw-px-3 tw-py-2 tw-mb-2"></div>')
                     .attr('data-id', id);
                 var $head = $('<div class="custom-update-card-head tw-flex tw-items-center tw-flex-wrap tw-gap-2"></div>').toggleClass('custom-update-card-toggle tw-cursor-pointer', hasBody);

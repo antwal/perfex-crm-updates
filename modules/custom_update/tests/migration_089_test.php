@@ -62,6 +62,7 @@ function channel($id, array $config, $enabled = 1)
     return [
         'id' => $id, 'config' => json_encode($config), 'enabled' => $enabled,
         'last_status' => 'update_available', 'last_message' => 'x', 'last_result' => '{"core_package":{}}',
+        'last_checked_at' => '2026-12-01 10:00:00',
     ];
 }
 
@@ -89,7 +90,7 @@ check('disabled HTTP channel untouched apart from cache', $db->rows[4]['enabled'
 
 $cleared = true;
 foreach ($db->rows as $row) {
-    $cleared = $cleared && $row['last_status'] === null && $row['last_message'] === null && $row['last_result'] === null;
+    $cleared = $cleared && $row['last_status'] === null && $row['last_message'] === null && $row['last_result'] === null && $row['last_checked_at'] === null;
 }
 check('cached check results cleared on every channel', $cleared);
 

@@ -157,6 +157,7 @@ class Custom_update extends AdminController
             $result = [
                 'installed_modules' => $installedModules,
                 'update_available'  => $resolution['update_available'],
+                'core_data_ignored' => !empty($resolution['core_data_ignored']),
                 'apply_available'   => !empty($package),
                 'package_label'     => $package['name'] ?? '',
                 'update_target'     => $resolution['target'],

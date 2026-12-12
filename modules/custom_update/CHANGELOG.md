@@ -14,7 +14,7 @@ All notable changes to this module are documented in this file.
 - Restrict every package to the folder of the module it updates (`modules/custom_update/`) and require its `Version:` header to match the manifest `to_version`.
 - Check write permissions only inside the module folder.
 - Show the update panel without tabs and with native Perfex classes only, and confirm the module, current and target version before installing.
-- Clear cached channel check results during the upgrade, because they may describe core packages.
+- Clear cached channel check results and the last check time during the upgrade, because they may describe core packages.
 
 ### Added
 - Refuse a concurrent installation with a non-blocking lock in the temporary folder.

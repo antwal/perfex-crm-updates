@@ -23,9 +23,10 @@ class Migration_Version_089
 
         foreach ($channels as $channel) {
             $update = [
-                'last_status'  => null,
-                'last_message' => null,
-                'last_result'  => null,
+                'last_status'     => null,
+                'last_message'    => null,
+                'last_result'     => null,
+                'last_checked_at' => null,
             ];
 
             $config = json_decode((string) $channel['config'], true);
