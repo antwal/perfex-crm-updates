@@ -4,7 +4,7 @@ This module extends the Perfex system update page (`admin/settings?group=update`
 
 Since 0.8.9 the module updates **modules only** (currently the `custom_update` module itself). Perfex core updates and the manual ZIP upload were removed: core files installed by earlier versions are left unchanged; use the official Perfex update for the core.
 
-After **Check all channels**, a card per channel shows its details (versions, package and release notes); the **New version** of an available update links to the GitHub release that carries its package. The first channel by priority with an applicable update is selected; **Select** on another card changes the selection without installing. Use **Download and Install** separately to apply the selected update.
+After **Check all channels**, a card per channel shows its details (versions, package and release notes); the **New version** of an available update links to the GitHub release that carries its package. The first channel by priority with an applicable update is selected; The selected channel has a blue card border and a highlighted row in the channel table. **Select** on another card changes the selection without installing. Use **Download and Install** separately to apply the selected update.
 
 ## GitHub Remote Channel Contract
 

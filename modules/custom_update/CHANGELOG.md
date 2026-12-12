@@ -13,7 +13,7 @@ All notable changes to this module are documented in this file.
 - Read only `module_latest_version`, `module_packages` and `module_package` from manifests; core keys are ignored and the result card shows an informational note.
 - Restrict every package to the folder of the module it updates (`modules/custom_update/`) and require its `Version:` header to match the manifest `to_version`.
 - Check write permissions only inside the module folder.
-- Show the update panel without tabs and with native Perfex classes only, and confirm the module, current and target version before installing.
+- Show the update panel without tabs and with native Perfex classes only, highlight the selected channel with a blue card border and a highlighted table row, and confirm the module, current and target version before installing.
 - Clear cached channel check results and the last check time during the upgrade, because they may describe core packages.
 
 ### Added
