@@ -44,6 +44,39 @@ class UploadTests(unittest.TestCase):
             self.assertIn("custom_update-0.6.8.zip", upload)
             self.assertNotIn("core.zip", upload)
             self.assertRegex(upload, r"release create v1 .* --latest")
+            self.assertIn("--title Custom Update Channel v1", upload)
+            calls.unlink()
+
+            result = subprocess.run([script, "--module-only-manifest", "o/r", "v1"], env=env, capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("requires --only module", result.stderr)
+            self.assertFalse(calls.exists())
+
+            gh.write_text(
+                '#!/bin/sh\n'
+                'printf "%s\\n" "$*" >> "$CALLS"\n'
+                'if [ "$1" = "release" ] && [ "$2" = "view" ]; then exit 1; fi\n'
+                'if [ "$1" = "release" ] && [ "$2" = "upload" ]; then\n'
+                '  for arg in "$@"; do case "$arg" in */update-manifest.json) cp "$arg" "$UPLOADED_MANIFEST";; esac; done\n'
+                'fi\n'
+            )
+            uploaded = root / "uploaded-manifest.json"
+            env["UPLOADED_MANIFEST"] = str(uploaded)
+            manifest.write_text(json.dumps({
+                "core_latest_version": 343,
+                "core_packages": [{"asset_name": "core.zip"}],
+                "core_history": ["core-history-342.json"],
+                "module_latest_version": "0.6.8",
+                "module_packages": [{"asset_name": "custom_update-0.6.8-update.zip"}],
+            }))
+            result = subprocess.run([script, "--only", "module", "--module-only-manifest", "o/r", "v1"], env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(json.loads(uploaded.read_text()), {
+                "module_latest_version": "0.6.8",
+                "module_packages": [{"asset_name": "custom_update-0.6.8-update.zip"}],
+            })
+            self.assertIn("core_packages", manifest.read_text())
+            self.assertNotIn("core.zip", calls.read_text())
             calls.unlink()
             manifest.write_text("{bad")
             result = subprocess.run([script, "o/r", "v1"], env=env, capture_output=True, text=True)

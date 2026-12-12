@@ -7,21 +7,31 @@ usage() {
 Upload release assets referenced by dist/update-manifest.json to GitHub Releases.
 
 Usage:
-  ./scripts/upload-github-release-assets.sh [--only all|core|module] <owner/repo> <tag>
+  ./scripts/upload-github-release-assets.sh [--only all|core|module] [--module-only-manifest] <owner/repo> <tag>
+
+Options:
+  --module-only-manifest  Upload update-manifest.json with the module keys only
+                          (requires --only module). custom_update 0.8.9 and later
+                          ignore core keys; this also hides core offers from 0.8.8.
 
 Example:
   ./scripts/upload-github-release-assets.sh antwal/perfex-crm-updates v3.4.2
-  ./scripts/upload-github-release-assets.sh --only module antwal/perfex-crm-updates v0.2.8
+  ./scripts/upload-github-release-assets.sh --only module --module-only-manifest antwal/perfex-crm-updates v0.8.9
 USAGE
 }
 
 ONLY_SCOPE="all"
+MODULE_ONLY_MANIFEST=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --only)
       ONLY_SCOPE="${2:-}"
       shift 2
+      ;;
+    --module-only-manifest)
+      MODULE_ONLY_MANIFEST=1
+      shift
       ;;
     -h|--help)
       usage
@@ -35,6 +45,11 @@ done
 
 if [[ "${ONLY_SCOPE}" != "all" && "${ONLY_SCOPE}" != "core" && "${ONLY_SCOPE}" != "module" ]]; then
   echo "Invalid --only value '${ONLY_SCOPE}'. Expected one of: all, core, module." >&2
+  exit 1
+fi
+
+if [[ "${MODULE_ONLY_MANIFEST}" == "1" && "${ONLY_SCOPE}" != "module" ]]; then
+  echo "--module-only-manifest requires --only module." >&2
   exit 1
 fi
 
@@ -65,7 +80,18 @@ while IFS= read -r line; do
   [[ -n "${line}" ]] && MANIFEST_ASSET_NAMES+=("${line}")
 done <<< "${ASSET_LINES}"
 
-ASSETS_TO_UPLOAD=("${MANIFEST_ASSET}")
+UPLOAD_MANIFEST="${MANIFEST_ASSET}"
+
+if [[ "${MODULE_ONLY_MANIFEST}" == "1" ]]; then
+  MANIFEST_TMP_DIR="$(mktemp -d)"
+  trap 'rm -rf "${MANIFEST_TMP_DIR}"' EXIT
+  UPLOAD_MANIFEST="${MANIFEST_TMP_DIR}/update-manifest.json"
+  python3 "${ROOT_DIR}/scripts/lib/release_assets.py" \
+    --manifest "${MANIFEST_ASSET}" \
+    --write-module-manifest "${UPLOAD_MANIFEST}"
+fi
+
+ASSETS_TO_UPLOAD=("${UPLOAD_MANIFEST}")
 
 for asset_name in "${MANIFEST_ASSET_NAMES[@]}"; do
   asset_path=""
@@ -94,10 +120,15 @@ for asset_name in "${MANIFEST_ASSET_NAMES[@]}"; do
   fi
 done
 
+RELEASE_TITLE="Perfex CRM ${TAG}"
+if [[ "${ONLY_SCOPE}" == "module" ]]; then
+  RELEASE_TITLE="Custom Update Channel ${TAG}"
+fi
+
 if ! gh release view "${TAG}" --repo "${REPO}" >/dev/null 2>&1; then
   gh release create "${TAG}" \
     --repo "${REPO}" \
-    --title "Perfex CRM ${TAG}" \
+    --title "${RELEASE_TITLE}" \
     --notes "Automated release assets upload." \
     --latest
 fi
