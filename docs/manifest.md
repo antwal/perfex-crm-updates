@@ -61,7 +61,8 @@ asset is not present. Direct GitHub package URLs must use
 HTTPS and an exact host allowed by that channel. `github.com`,
 `objects.githubusercontent.com`, and `release-assets.githubusercontent.com`
 are always allowed; add other exact host names in the channel settings to use
-external package storage. Wildcards and URL credentials are not supported, and
+external package storage such as Cloudflare R2 (see
+[channels.md](channels.md#cloudflare-r2-package-storage)). Wildcards and URL credentials are not supported, and
 explicit ports must be listed as `host:port`.
 Query strings are allowed for signed URLs. Redirects are limited to five HTTPS
 hops, and each destination must also match the channel allowlist.

@@ -31,6 +31,30 @@ signed URL query strings are allowed. A matching release asset named by
 Allowlisting a host does not verify package contents; prefer SHA-256 checksums
 or signatures for packages served from external storage.
 
+### Cloudflare R2 package storage
+
+Large packages can be stored in a Cloudflare R2 bucket while the manifest stays
+in the GitHub release. Expose the bucket through its public `r2.dev` host (for
+example `pub-1a2b3c.r2.dev`) or a custom domain, add that exact host to
+**Additional package download hosts**, and reference the package with `url`:
+
+```json
+{
+  "module": "custom_update",
+  "from_version": "0.8.8",
+  "to_version": "0.8.9",
+  "url": "https://pub-1a2b3c.r2.dev/custom_update/custom_update-0.8.9-update.zip",
+  "sha256": "<64 hex characters>"
+}
+```
+
+No GitHub or purchase-code credentials are sent to the storage host. A release
+manifest is static, so avoid presigned URLs that expire before customers check
+for updates. If the entry also has an `asset_name` that exists in the release,
+the release asset is downloaded instead of the R2 file. R2 and other external hosts are
+supported only on GitHub channels; HTTPS server channels accept package URLs on
+their own host and port only.
+
 Without a manifest, ZIP assets named `<module>-from-<from>-to-<to>.zip` are matched by name, but such packages
 have no checksum and are refused on channels that require one.
 
