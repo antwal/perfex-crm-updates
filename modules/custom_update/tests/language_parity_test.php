@@ -31,10 +31,23 @@ $removedCoreKeys = [
     'custom_update_tab_manual_core', 'custom_update_upload_description_core', 'custom_update_apply_zip',
     'custom_update_block_core', 'custom_update_channel_scope', 'custom_update_priority_text',
     'custom_update_dependency_required', 'custom_update_target_core', 'custom_update_msg_dependency_required',
+    'custom_update_msg_core_data_ignored',
 ];
 foreach (array_intersect($removedCoreKeys, $englishKeys) as $key) {
     echo 'FAIL  english still defines removed core key ' . $key . "\n";
     $failures++;
+}
+
+$lang = [];
+require $languageDir . '/english/custom_update_lang.php';
+$englishText = $lang;
+
+function placeholders($text)
+{
+    preg_match_all('/%(?:[0-9]+\$)?[sd]|%[0-9]/', (string) $text, $matches);
+    sort($matches[0]);
+
+    return $matches[0];
 }
 
 foreach ($languageFiles as $path) {
@@ -56,6 +69,12 @@ foreach ($languageFiles as $path) {
 
     $lang = [];
     require $path;
+    foreach ($englishText as $key => $text) {
+        if (isset($lang[$key]) && placeholders($lang[$key]) !== placeholders($text)) {
+            echo 'FAIL  ' . basename(dirname($path)) . ' placeholders differ from English for ' . $key . "\n";
+            $failures++;
+        }
+    }
     $message = $lang['custom_update_msg_write_permissions'] ?? '';
     preg_match_all('/%(?:[0-9]+\$)?[a-zA-Z%]/', $message, $placeholders);
     sort($placeholders[0]);

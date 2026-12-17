@@ -96,22 +96,19 @@ $portProvider = Custom_update_channel_factory::createProvider([
 ]);
 $portProvider->validateDownloadUrl('https://example.com:443/package.zip');
 
-$externalResolver = new Custom_update_resolver($provider);
-$externalPackage = $externalResolver->findModulePackageFromManifest(
-    ['latest_release' => ['assets' => []]],
-    [
-        'module_latest_version' => '0.9.0',
-        'module_packages' => [[
-            'from_version' => '0.8.9',
-            'to_version'   => '0.9.0',
-            'url'          => 'https://pub-abc123.r2.dev:8443/package.zip?signature=abc',
-        ]],
-    ],
-    'custom_update',
-    89
-);
+function resolve_entries($provider, array $release, array $entries)
+{
+    return (new Custom_update_resolver($provider))->resolve(
+        ['latest_release' => $release, 'manifest' => ['module_packages' => $entries]],
+        ['custom_update' => '0.8.9']
+    );
+}
+
+$entry = ['module' => 'custom_update', 'from_version' => '0.8.9', 'to_version' => '0.9.0'];
+
+$external = resolve_entries($provider, ['assets' => []], [$entry + ['url' => 'https://pub-abc123.r2.dev:8443/package.zip?signature=abc']]);
 expect_policy(
-    $externalPackage['download_url'] === 'https://pub-abc123.r2.dev:8443/package.zip?signature=abc',
+    ($external['offers'][0]['download_url'] ?? '') === 'https://pub-abc123.r2.dev:8443/package.zip?signature=abc',
     'An exact allowlisted external host and signed query string must be accepted.'
 );
 
@@ -135,79 +132,38 @@ $release = [
         'browser_download_url' => 'https://github.com/owner/repo/releases/download/v1/custom_update-0.9.0.zip',
     ]],
 ];
-$resolver = new Custom_update_resolver($github);
-$package = $resolver->findModulePackageFromManifest(
-    ['latest_release' => $release],
-    [
-        'module_latest_version' => '0.9.0',
-        'module_packages' => [[
-            'from_version' => '0.8.9',
-            'to_version'   => '0.9.0',
-            'asset_name'   => 'custom_update-0.9.0.zip',
-            'url'          => 'https://evil.example/override.zip',
-        ]],
-    ],
-    'custom_update',
-    89
-);
+
+$package = resolve_entries($github, $release, [$entry + ['asset_name' => 'custom_update-0.9.0.zip', 'url' => 'https://evil.example/override.zip']]);
 expect_policy(
-    $package['download_url'] === 'https://github.com/owner/repo/releases/download/v1/custom_update-0.9.0.zip',
+    ($package['offers'][0]['download_url'] ?? '') === 'https://github.com/owner/repo/releases/download/v1/custom_update-0.9.0.zip',
     'GitHub release assets must take precedence over a direct URL when the asset exists.'
 );
 
-$fallback = $resolver->findModulePackageFromManifest(
-    ['latest_release' => ['assets' => []]],
-    [
-        'module_latest_version' => '0.9.0',
-        'module_packages' => [[
-            'from_version' => '0.8.9',
-            'to_version'   => '0.9.0',
-            'asset_name'   => 'missing.zip',
-            'url'          => 'https://github.com/owner/repo/fallback.zip?token=abc',
-        ]],
-    ],
-    'custom_update',
-    89
-);
+$fallback = resolve_entries($github, ['assets' => []], [$entry + ['asset_name' => 'missing.zip', 'url' => 'https://github.com/owner/repo/fallback.zip?token=abc']]);
 expect_policy(
-    $fallback['download_url'] === 'https://github.com/owner/repo/fallback.zip?token=abc',
+    ($fallback['offers'][0]['download_url'] ?? '') === 'https://github.com/owner/repo/fallback.zip?token=abc',
     'A validated direct URL must be used when the named GitHub asset is absent.'
 );
 
-expect_rejected_url(
-    function () use ($resolver) {
-        $resolver->findModulePackageFromManifest(
-            ['latest_release' => []],
-            [
-                'module_latest_version' => '0.9.0',
-                'module_packages' => [[
-                    'from_version' => '0.8.9',
-                    'to_version'   => '0.9.0',
-                    'url'          => 'https://evil.example/package.zip',
-                ]],
-            ],
-            'custom_update',
-            89
-        );
-    },
-    'Direct package URLs must be validated during resolution.'
+$missing = resolve_entries($github, ['assets' => []], [$entry + ['asset_name' => 'missing.zip']]);
+expect_policy(
+    $missing['offers'] === [] && array_column($missing['skipped'], 'reason') === ['download_source'],
+    'A named asset missing from the release without a direct URL must be reported as having no download source.'
 );
 
-expect_rejected_url(
-    function () use ($resolver) {
-        $resolver->resolve(
-            ['latest_release' => [], 'manifest' => [
-                'module_latest_version' => '0.9.0',
-                'module_packages' => [[
-                    'from_version' => '0.8.9',
-                    'to_version'   => '0.9.0',
-                    'url'          => 'https://evil.example/module.zip',
-                ]],
-            ]],
-            ['custom_update' => '0.8.9']
-        );
-    },
-    'Module package URLs must be validated during resolution.'
+$rejected = resolve_entries($github, [], [$entry + ['url' => 'https://evil.example/module.zip']]);
+expect_policy(
+    $rejected['offers'] === [] && array_column($rejected['skipped'], 'reason') === ['download_url_policy'],
+    'Direct package URLs must be validated during resolution and discard only their entry.'
+);
+
+$isolated = resolve_entries($github, $release, [
+    ['module' => 'custom_update', 'from_version' => '0.8.9', 'to_version' => '0.9.1', 'url' => 'https://evil.example/module.zip'],
+    $entry + ['asset_name' => 'custom_update-0.9.0.zip'],
+]);
+expect_policy(
+    count($isolated['offers']) === 1 && $isolated['offers'][0]['to_version'] === '0.9.0',
+    'A rejected URL must not hide the other valid packages of the channel (B17).'
 );
 
 echo "Download URL policy checks passed.\n";

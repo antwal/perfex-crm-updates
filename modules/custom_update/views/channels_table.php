@@ -34,6 +34,12 @@ $total = count($custom_update_channels);
             $status  = $channel['last_status'];
             $result  = $channel['last_result'] ? json_decode($channel['last_result'], true) : null;
             $isUpdate = $enabled && $status === 'update_available' && is_array($result);
+            $available = 0;
+            foreach (is_array($result['offers'] ?? null) ? $result['offers'] : [] as $offer) {
+                $available += empty($offer['blocked']) ? 1 : 0;
+            }
+            $skipped = is_array($result['skipped'] ?? null) ? count($result['skipped']) : 0;
+            $statusTitle = $status === 'error' ? (string) $channel['last_message'] : ($skipped > 0 ? sprintf(_l('custom_update_channel_skipped_title'), $skipped) : '');
             ?>
             <tr class="custom-update-channel-row<?= $enabled ? '' : ' text-muted'; ?>"
                 data-id="<?= (int) $channel['id']; ?>"
@@ -61,8 +67,8 @@ $total = count($custom_update_channels);
                         <span class="label label-default"><?= _l('custom_update_channel_disabled'); ?></span>
                     <?php } elseif ($status) { ?>
                         <span class="label label-<?= $statusClasses[$status] ?? 'default'; ?>"
-                            <?= $status === 'error' && $channel['last_message'] ? 'title="' . html_escape($channel['last_message']) . '"' : ''; ?>>
-                            <?= _l('custom_update_channel_status_' . $status); ?>
+                            <?= $statusTitle !== '' ? 'title="' . html_escape($statusTitle) . '"' : ''; ?>>
+                            <?= $status === 'update_available' && $available > 1 ? html_escape(sprintf(_l('custom_update_channel_status_updates_available'), $available)) : _l('custom_update_channel_status_' . $status); ?>
                         </span>
                     <?php } else { ?>
                         <span class="label label-default"><?= _l('custom_update_channel_never'); ?></span>

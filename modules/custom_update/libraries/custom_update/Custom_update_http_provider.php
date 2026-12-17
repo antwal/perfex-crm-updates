@@ -116,25 +116,9 @@ class Custom_update_http_provider implements Custom_update_provider_interface
         return $assetUrl;
     }
 
-    public function findModulePackageInLatest(array $context, $moduleName, $currentModuleVersion)
+    public function fetchHistoryContexts(array $context)
     {
         return [];
-    }
-
-    public function findModulePackageInHistory(array $context, $moduleName, $currentModuleVersion)
-    {
-        return [];
-    }
-
-    public function describe(array $context, array $resolution)
-    {
-        $html  = '<div class="alert alert-info">';
-        $html .= '<p class="bold mbot10">' . html_escape(Custom_update_resolver::text('custom_update_server', 'Server:')) . ' ' . html_escape($this->baseUrl) . '</p>';
-        $html .= '</div>';
-
-        $html .= Custom_update_resolver::renderUpdateBlocks($resolution);
-
-        return $html;
     }
 
     public function download($url, $zipFile)

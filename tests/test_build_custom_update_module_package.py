@@ -27,7 +27,8 @@ class ModulePackageTests(unittest.TestCase):
                 "additional_data": "Core note",
             }))
             env = dict(os.environ, MODULE_ANY_FROM="1")
-            command = [str(root / "scripts/build-custom-update-module-package.sh"), "--from-version", "0.6.9"]
+            # The source version comes from modules/custom_update/release.json.
+            command = [str(root / "scripts/build-custom-update-module-package.sh")]
             result = subprocess.run(command, env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             manifest = json.loads((dist / "update-manifest.json").read_text())
@@ -48,6 +49,9 @@ class ModulePackageTests(unittest.TestCase):
             with zipfile.ZipFile(archive) as z:
                 self.assertIn("modules/custom_update/migrations/070_version_070.php", z.namelist())
                 self.assertFalse(any("/tests/" in name for name in z.namelist()))
+            for path in (install, archive):
+                with zipfile.ZipFile(path) as z:
+                    self.assertFalse(any(name.endswith("/release.json") for name in z.namelist()))
             before = archive.read_bytes()
             second = subprocess.run(command, env=env, capture_output=True, text=True)
             self.assertNotEqual(second.returncode, 0)
@@ -86,12 +90,55 @@ class ModulePackageTests(unittest.TestCase):
             self.assertEqual(removed_sections, 1)
             changelog.write_text(changelog_text)
             result = subprocess.run(
-                [str(root / "scripts/build-custom-update-module-package.sh"), "--from-version", "0.0.0"],
+                [str(root / "scripts/build-custom-update-module-package.sh")],
                 capture_output=True, text=True,
             )
             self.assertNotEqual(result.returncode, 0)
             self.assertIn(f"Missing CHANGELOG.md section for module version {module_version}", result.stderr)
             self.assertFalse((root / "dist/modules").exists())
+
+    def test_release_descriptor_conflicts_stop_before_packaging(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            shutil.copytree(ROOT / "scripts", root / "scripts")
+            shutil.copytree(ROOT / "modules/custom_update", root / "modules/custom_update")
+            script = str(root / "scripts/build-custom-update-module-package.sh")
+            descriptor = root / "modules/custom_update/release.json"
+            data = json.loads(descriptor.read_text())
+
+            result = subprocess.run([script, "--from-version", "0.0.1"], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("differs from", result.stderr)
+
+            descriptor.write_text(json.dumps(dict(data, to_version="9.9.9")))
+            result = subprocess.run([script], capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("to_version must match", result.stderr)
+            self.assertFalse((root / "dist/modules").exists())
+
+    def test_other_module_builds_without_latest_version(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            shutil.copytree(ROOT / "scripts", root / "scripts")
+            module = root / "modules/sysinfo"
+            (module / "migrations").mkdir(parents=True)
+            (module / "sysinfo.php").write_text("<?php\n/*\nModule Name: Sysinfo\nVersion: 1.2.6\n*/\n")
+            (module / "migrations/126_version_126.php").write_text("<?php\n")
+            (module / "CHANGELOG.md").write_text("# Changelog\n\n## [1.2.6]\n\n### Fixed\n- Sysinfo fix.\n")
+            (module / "release.json").write_text(json.dumps({"module": "sysinfo", "any_from": True, "to_version": "1.2.6"}))
+            result = subprocess.run([str(root / "scripts/build-custom-update-module-package.sh"), "--module", "sysinfo"],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            manifest = json.loads((root / "dist/update-manifest.json").read_text())
+            self.assertEqual(set(manifest), {"module_packages"})
+            entry = manifest["module_packages"][0]
+            self.assertEqual((entry["module"], entry["to_version"], entry["asset_name"]),
+                             ("sysinfo", "1.2.6", "sysinfo-1.2.6-update.zip"))
+            self.assertNotIn("from_version", entry)
+            with zipfile.ZipFile(root / "dist/modules/sysinfo-1.2.6-update.zip") as z:
+                self.assertEqual(sorted(z.namelist()), [
+                    "modules/", "modules/sysinfo/", "modules/sysinfo/CHANGELOG.md", "modules/sysinfo/migrations/",
+                    "modules/sysinfo/migrations/126_version_126.php", "modules/sysinfo/sysinfo.php"])
 
 
 if __name__ == "__main__":

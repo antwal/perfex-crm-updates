@@ -52,8 +52,9 @@ and will be rejected during module resolution.
 
 At startup the server reads `dist/update-manifest.json` without rewriting it,
 including release notes, source versions, checksums and signatures.
-The manifest must contain only module keys. Each entry must specify a
-`custom_update` ZIP `asset_name` under `dist/modules/` and a matching SHA-256
+The manifest must contain only `module_latest_version` (`X.Y.Z`) and a
+non-empty `module_packages` list. Each entry must name its `module` and a
+`<module>-*.zip` `asset_name` under `dist/modules/` with a matching SHA-256
 checksum. Missing assets, symbolic links and explicit package download URLs
 stop startup.
 Only the manifest and its referenced ZIPs are exposed, not the whole directory.

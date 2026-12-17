@@ -7,7 +7,8 @@ from pathlib import Path
 import re
 
 
-MODULE_KEYS = ("module_latest_version", "module_packages", "module_package", "module_additional_data")
+MODULE_KEYS = ("module_latest_version", "module_packages")
+MODULE = re.compile(r"[A-Za-z0-9_-]{1,100}")
 
 
 def list_assets(manifest_path):
@@ -19,13 +20,14 @@ def list_assets(manifest_path):
     entries = data.get("module_packages", [])
     if not isinstance(entries, list):
         raise ValueError("module_packages must be an array")
-    if "module_package" in data:
-        entries = entries + [data["module_package"]]
     for entry in entries:
         if not isinstance(entry, dict):
             raise ValueError("Invalid module package entry")
+        module = entry.get("module")
+        if not isinstance(module, str) or not MODULE.fullmatch(module):
+            raise ValueError("Invalid module name in module package")
         asset = entry.get("asset_name")
-        if not isinstance(asset, str) or not re.fullmatch(r"custom_update-[A-Za-z0-9][A-Za-z0-9._-]*\.zip", asset):
+        if not isinstance(asset, str) or not re.fullmatch(re.escape(module) + r"-[A-Za-z0-9][A-Za-z0-9._-]*\.zip", asset):
             raise ValueError("Invalid asset name in module package")
         names.add(asset)
     if not names:
@@ -40,7 +42,7 @@ def write_module_manifest(manifest_path, output_path):
         raise ValueError("Manifest must be a JSON object")
 
     module_only = {key: data[key] for key in MODULE_KEYS if key in data}
-    if not module_only.get("module_packages") and not module_only.get("module_package"):
+    if not module_only.get("module_packages"):
         raise ValueError("Manifest has no module package entry")
 
     output_path.write_text(json.dumps(module_only, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

@@ -1,0 +1,5 @@
+{
+  "module": "custom_update",
+  "from_version": "0.8.9",
+  "to_version": "0.9.0"
+}

@@ -2,6 +2,31 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.9.0] - Unreleased
+
+### Added
+- Offer updates for every installed Perfex module, including disabled ones, from the existing channels: each channel card lists one row per module with its versions, notes and its own install button.
+- Preselect the offer of the highest-priority channel for each module and show which other channels offer the same version.
+- Support the optional `requires` field of a manifest entry (`min_version` included, `max_version_exclusive` excluded): an unmet requirement blocks that offer with a translated reason; a disabled dependency only shows a warning. Mutual requirements are not resolved.
+- Block the offers of a module that still needs its database upgrade, and the offers that require such a module.
+- Check the `Requires at least:` header of the downloaded module against the Perfex version before extraction (`X.Y.Z` or `X.Y.*`); an invalid header blocks the installation. The header stays optional.
+- List discarded manifest entries of installed modules in the channel card with a translated reason, and count the entries without a valid module name.
+- Validate the optional release descriptor `modules/<module>/release.json` in the package builder and never package it; the builder accepts `--module` for other modules.
+- Add migration file `090` to match module version `0.9.0`.
+
+### Changed
+- Require a non-empty `module_packages` list and an explicit `module` name in every entry; an invalid entry discards only that package (versions, checksum, field types, `requires`, asset name, download source or URL policy) instead of the whole channel.
+- Versions must use `X.Y.Z` with one digit per component, in manifests and in the package builder.
+- Show the release notes of an offer only from the `additional_data` of its own entry.
+- Install exactly the confirmed module, source and target version, resolved again under the lock; a changed or blocked offer is refused without downloading.
+- Report a failed module database migration as a failed update.
+- Search older GitHub releases only for installed modules that still have no offer, and stop as soon as none is missing.
+- Clear cached channel checks during the upgrade, because they describe a single package.
+
+### Removed
+- Retire the legacy manifest forms: the singular `module_package`, entries implicitly attributed to `custom_update`, numeric versions, top-level release notes and the package lookup by release asset filename without a manifest.
+- Remove the recognition of core manifest keys and the informational note about ignored core data.
+
 ## [0.8.9] - Unreleased
 
 ### Removed

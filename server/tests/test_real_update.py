@@ -26,7 +26,7 @@ class RealUpdateTests(unittest.TestCase):
         manifest = {
             "module_latest_version": "0.8.0",
             "module_packages": [{
-                "from_version": "0.7.9", "to_version": "0.8.0",
+                "module": "custom_update", "from_version": "0.7.9", "to_version": "0.8.0",
                 "asset_name": "custom_update-0.8.0-update.zip",
                 "sha256": hashlib.sha256(data).hexdigest(),
             }],
@@ -47,7 +47,8 @@ class RealUpdateTests(unittest.TestCase):
         self.assertEqual(release["files"]["custom_update-0.8.0-update.zip"], data)
 
     def test_invalid_assets_are_rejected(self):
-        for case in ("missing", "checksum", "traversal", "url", "symlink", "mixed", "core_asset"):
+        for case in ("missing", "checksum", "traversal", "url", "symlink", "mixed", "core_asset", "singular",
+                     "no_module", "other_module_asset", "numeric_version"):
             with self.subTest(case=case):
                 root = get_run().directory("real-update", case)
                 manifest, _ = self.fixture(root)
@@ -63,6 +64,14 @@ class RealUpdateTests(unittest.TestCase):
                     entry["url"] = "https://example.com/package.zip"
                 elif case == "mixed":
                     manifest["core_packages"] = []
+                elif case == "singular":
+                    manifest["module_package"] = dict(entry)
+                elif case == "no_module":
+                    del entry["module"]
+                elif case == "other_module_asset":
+                    entry["module"] = "sysinfo"
+                elif case == "numeric_version":
+                    manifest["module_latest_version"] = 80
                 elif case == "core_asset":
                     entry["asset_name"] = "core.zip"
                     package.rename(root / "modules/core.zip")

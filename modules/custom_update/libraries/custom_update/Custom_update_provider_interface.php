@@ -6,7 +6,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
  * Contract implemented by every update source (channel).
  *
  * The "context" is an opaque array returned by fetchContext() and handed back to the
- * other methods. Resolver code only relies on the key "manifest" (array).
+ * other methods. Resolver code only relies on the keys "manifest" and "latest_release".
  */
 interface Custom_update_provider_interface
 {
@@ -33,19 +33,12 @@ interface Custom_update_provider_interface
     public function validateDownloadUrl($url);
 
     /**
-     * Fallback lookup of a package for $moduleName in the latest source release (no manifest entry).
+     * Older releases of the same source, newest first, as contexts ['latest_release' => array, 'manifest' => array].
+     * Releases whose manifest is missing or unreadable are skipped. Sources without history return [].
+     *
+     * @return iterable<array>
      */
-    public function findModulePackageInLatest(array $context, $moduleName, $currentModuleVersion);
-
-    /**
-     * Fallback lookup of a package for $moduleName in older source releases.
-     */
-    public function findModulePackageInHistory(array $context, $moduleName, $currentModuleVersion);
-
-    /**
-     * HTML shown below the remote update controls.
-     */
-    public function describe(array $context, array $resolution);
+    public function fetchHistoryContexts(array $context);
 
     /**
      * Download a package to $zipFile. Throws Exception on failure.

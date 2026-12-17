@@ -9,13 +9,15 @@ class Custom_update_package_installer
 {
     /**
      * A module package may write only inside modules/<module>/ and must ship the module's main file
-     * whose "Version:" header equals the version announced by the channel.
+     * whose "Version:" header equals the version announced by the channel. When that file declares
+     * "Requires at least", the running Perfex CRM version must satisfy it.
      *
-     * @param string $zipFile
-     * @param string $moduleName      Module system name (folder under modules/)
-     * @param string $expectedVersion Version announced by the channel (X.Y.Z)
+     * @param string      $zipFile
+     * @param string      $moduleName      Module system name (folder under modules/)
+     * @param string      $expectedVersion Version announced by the channel (X.Y.Z)
+     * @param string|null $perfexVersion   Running Perfex CRM version (X.Y.Z); null skips the minimum check
      */
-    public static function validateModulePackage($zipFile, $moduleName, $expectedVersion)
+    public static function validateModulePackage($zipFile, $moduleName, $expectedVersion, $perfexVersion = null)
     {
         $moduleName = (string) $moduleName;
 
@@ -71,13 +73,47 @@ class Custom_update_package_installer
         }
 
         $packageVersion = is_string($contents) ? self::readVersionHeader($contents) : null;
-        $expected       = Custom_update_resolver::normalizeVersion((string) $expectedVersion);
+        $expected       = Custom_update_resolver::parseVersion((string) $expectedVersion);
 
-        if ($packageVersion === null || !is_int($expected) || Custom_update_resolver::normalizeVersion($packageVersion) !== $expected) {
+        if ($packageVersion === null || $expected === null || $packageVersion !== $expected) {
             throw new Exception(sprintf(
                 'Package version %s does not match the manifest version %s.',
                 $packageVersion ?? 'unknown',
                 (string) $expectedVersion
+            ));
+        }
+
+        if ($perfexVersion !== null) {
+            self::checkMinimumPerfexVersion((string) $contents, $moduleName, (string) $perfexVersion);
+        }
+    }
+
+    /**
+     * Optional "Requires at least" header, read like Perfex does: X.Y.Z or X.Y.* (any revision of the series).
+     * A missing header means no constraint; any other value blocks the installation.
+     */
+    public static function checkMinimumPerfexVersion($contents, $moduleName, $perfexVersion)
+    {
+        if (!preg_match('/Requires at least:(.*)$/mi', (string) $contents, $matches)) {
+            return;
+        }
+
+        $required = trim($matches[1]);
+
+        if (!preg_match('/^[0-9]+\.[0-9]+\.(?:[0-9]+|\*)$/D', $required)) {
+            throw new Exception(sprintf(
+                Custom_update_resolver::text('custom_update_msg_requires_perfex_invalid', 'The package of %1$s declares an invalid "Requires at least" header: %2$s. Use X.Y.Z or X.Y.*.'),
+                $moduleName,
+                $required
+            ));
+        }
+
+        if (!version_compare((string) $perfexVersion, $required, '>=')) {
+            throw new Exception(sprintf(
+                Custom_update_resolver::text('custom_update_msg_requires_perfex', '%1$s requires Perfex CRM %2$s or later; detected version: %3$s.'),
+                $moduleName,
+                $required,
+                $perfexVersion
             ));
         }
     }

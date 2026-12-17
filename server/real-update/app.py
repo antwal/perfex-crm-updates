@@ -20,24 +20,25 @@ def load_release(dist):
     manifest = json.loads(manifest_bytes)
     if not isinstance(manifest, dict):
         raise ValueError("update-manifest.json must contain an object.")
-    if manifest.keys() - {"module_latest_version", "module_packages", "module_package", "module_additional_data"}:
-        raise ValueError("update-manifest.json must contain module keys only.")
+    if manifest.keys() - {"module_latest_version", "module_packages"}:
+        raise ValueError("update-manifest.json must contain module_latest_version and module_packages only.")
 
     files = {"update-manifest.json": manifest_bytes}
     entries = manifest.get("module_packages", [])
     if not isinstance(entries, list):
         raise ValueError("module_packages must be an array.")
-    if "module_package" in manifest:
-        entries = entries + [manifest["module_package"]]
     if not entries:
         raise ValueError("The manifest must reference at least one package.")
 
     for entry in entries:
         if not isinstance(entry, dict):
             raise ValueError("Package entries must be objects.")
+        module = entry.get("module", "")
+        if not isinstance(module, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", module):
+            raise ValueError("Each package requires a valid module name.")
         name = entry.get("asset_name", "")
-        if not isinstance(name, str) or not re.fullmatch(r"custom_update-[A-Za-z0-9][A-Za-z0-9._-]*\.zip", name):
-            raise ValueError("Each package requires a safe custom_update ZIP asset_name.")
+        if not isinstance(name, str) or not re.fullmatch(re.escape(module) + r"-[A-Za-z0-9][A-Za-z0-9._-]*\.zip", name):
+            raise ValueError("Each package requires a safe <module>-*.zip asset_name.")
         if entry.get("url") or entry.get("download_url"):
             raise ValueError("Package URLs are not supported: use asset_name for local downloads.")
         asset = dist / "modules" / name
@@ -52,9 +53,7 @@ def load_release(dist):
         files[name] = content
 
     version = manifest.get("module_latest_version")
-    if isinstance(version, int) and not isinstance(version, bool):
-        version = ".".join(str(version))
-    if not isinstance(version, str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
+    if not isinstance(version, str) or not re.fullmatch(r"[0-9]\.[0-9]\.[0-9]", version):
         raise ValueError("A valid latest version is required for the release tag.")
     release = github_release("v" + version, files)
     return {"real-update": GitHubScenario(

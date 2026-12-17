@@ -10,7 +10,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
 /*
 Module Name: Custom Update Channel
 Description: Adds update channels for module updates to the system update page.
-Version: 0.8.9
+Version: 0.9.0
 Requires at least: 3.4.*
 */
 

@@ -24,7 +24,7 @@ class UploadTests(unittest.TestCase):
             manifest = dist / "update-manifest.json"
             manifest.write_text(json.dumps({
                 "core_packages": [{"asset_name": "core.zip"}],
-                "module_packages": [{"asset_name": "custom_update-0.6.8-update.zip"}],
+                "module_packages": [{"module": "custom_update", "asset_name": "custom_update-0.6.8-update.zip"}],
             }))
             bin_dir = root / "bin"
             bin_dir.mkdir()
@@ -68,13 +68,13 @@ class UploadTests(unittest.TestCase):
                 "core_packages": [{"asset_name": "core.zip"}],
                 "core_history": ["core-history-342.json"],
                 "module_latest_version": "0.6.8",
-                "module_packages": [{"asset_name": "custom_update-0.6.8-update.zip"}],
+                "module_packages": [{"module": "custom_update", "asset_name": "custom_update-0.6.8-update.zip"}],
             }))
             result = subprocess.run([script, "o/r", "v1"], env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(json.loads(uploaded.read_text()), {
                 "module_latest_version": "0.6.8",
-                "module_packages": [{"asset_name": "custom_update-0.6.8-update.zip"}],
+                "module_packages": [{"module": "custom_update", "asset_name": "custom_update-0.6.8-update.zip"}],
             })
             self.assertIn("core_packages", manifest.read_text())
             self.assertNotIn("core.zip", calls.read_text())

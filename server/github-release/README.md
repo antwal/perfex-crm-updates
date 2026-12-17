@@ -63,16 +63,17 @@ Releases are returned newest first. The owner is ignored.
 |---|---|---|
 | `module-history` | newer and older module releases | The next compatible module package found across releases |
 | `module-only` | module only | Module update |
-| `other-module` | newer module announced, but only packages of other modules / other versions | "No compatible package": entries for other modules and incompatible versions are ignored |
+| `other-module` | newer module announced, but only packages of other modules / other versions | "Up to date": entries for modules that are not installed and incompatible versions are ignored |
 | `module-chain` | chained custom_update upgrades plus an ignored other module | The upgrade for the installed version is offered, then the next one |
-| `up-to-date` | nothing newer | "Up to date" |
-| `legacy-assets` | no manifest, module ZIP name with version range | Compatible module update resolved from the asset name |
+| `multi-module` | one manifest for `custom_update` and `other_module`, plus an entry without `module` and one with a malformed checksum | Offers for every installed module; the malformed entry is listed as discarded and the unnamed one is only counted |
+| `up-to-date` | the only entry targets the installed version | "Up to date" |
+| `no-manifest` | module ZIP without `update-manifest.json` | Channel error: release asset filenames are no longer used (0.9.0) |
 | `deep-history` | module package about 18 releases back | Found within 5 pages of 4 releases |
 | `too-deep-history` | module package 23 releases back | Not found (search limit) |
-| `no-package` | newer module release targets another installed version | Module update reported, no compatible package |
-| `additional-download-host` | module package has a direct URL on `downloads.example.com` | Rejected with only the server's asset host allowlisted; offered after the exact `downloads.example.com` host is added; check-only, no package request |
-| `foreign-url` | manifest module package URL points to `evil.example.org` | Package resolution rejected because the host is not allowlisted |
-| `http-url` | manifest module package URL uses plain HTTP | Package resolution rejected because package URLs must use HTTPS |
+| `no-package` | newer module release targets another installed version | "Up to date": nothing applies to the installed version |
+| `additional-download-host` | module package has a direct URL on `downloads.example.com` | Discarded with only the server's asset host allowlisted; offered after the exact `downloads.example.com` host is added; check-only, no package request |
+| `foreign-url` | manifest module package URL points to `evil.example.org` | Entry discarded and listed in the channel card: the host is not allowlisted |
+| `http-url` | manifest module package URL uses plain HTTP | Entry discarded and listed in the channel card: package URLs must use HTTPS |
 | `rate-limited` | HTTP 403 | Rate-limit error |
 | `no-releases` | HTTP 404 | "No releases" error |
 

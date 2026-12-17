@@ -100,7 +100,8 @@ def build_scenarios(module_current, public_base):
     other_module = build_zip(dict(module_files(module_to), **{"modules/sysinfo/TEST_MARKER.txt": "other module"}))
     version_mismatch = module_package(str(module_current))
 
-    module_entry = {"from_version": module_current, "to_version": module_to, "asset_name": module_name,
+    module_entry = {"module": "custom_update", "from_version": module_current, "to_version": module_to,
+                    "asset_name": module_name,
                     "additional_data": "Fake module release for testing."}
 
     def module_manifest(**entry):
@@ -117,10 +118,10 @@ def build_scenarios(module_current, public_base):
             manifest=module_manifest(asset_name=None, url=public_base + "/absolute-url/" + module_name),
             files={module_name: fake_module}),
         "up-to-date": Scenario(
-            "Manifest equals the installed module version: nothing to update.",
-            manifest={"module_latest_version": str(module_current), "module_packages": []}),
+            "The only entry targets the installed module version: nothing to update.",
+            manifest=module_manifest(from_version="0.0.1", to_version=str(module_current), asset_name="unused.zip")),
         "no-package": Scenario(
-            "Newer module version announced but no package for the installed version.",
+            "Newer module version announced but no package for the installed version: nothing to offer.",
             manifest=module_manifest(from_version="0.0.1", asset_name="unrelated.zip")),
         "foreign-url": Scenario(
             "Module package URL on another host: the module must refuse to download it.",
@@ -156,7 +157,7 @@ def build_scenarios(module_current, public_base):
             manifest=module_manifest(),
             files={module_name: version_mismatch}),
         "invalid-json": Scenario("Manifest body is not valid JSON.", raw_manifest=b"{ this is not json"),
-        "empty-manifest": Scenario("Manifest is an empty JSON object.", manifest={}),
+        "empty-manifest": Scenario("Manifest is an empty JSON object: the channel reports an error.", manifest={}),
         "server-error": Scenario("Manifest request answers HTTP 500.", raw_manifest=b"Internal Server Error", manifest_status=500),
         "not-found": Scenario("Manifest request answers HTTP 404.", raw_manifest=b"Not Found", manifest_status=404),
         "slow": Scenario(
@@ -165,7 +166,7 @@ def build_scenarios(module_current, public_base):
             files={module_name: fake_module}),
         "oversized": Scenario(
             "Manifest larger than 1 MiB: must be rejected.",
-            manifest=dict(module_manifest(), module_additional_data="x" * 1_200_000)),
+            manifest=module_manifest(additional_data="x" * 1_200_000)),
         "redirect": Scenario(
             "Manifest answers 302 to another host: the module must not follow it.",
             raw_manifest=b"", manifest_status=302, redirect_to="https://evil.example.org/" + MANIFEST_NAME),
@@ -197,7 +198,7 @@ def build_github_scenarios(module_current):
         return "custom_update-%s-update.zip" % version
 
     def module_entry(frm, to):
-        return {"from_version": frm, "to_version": to, "asset_name": module_name(to),
+        return {"module": "custom_update", "from_version": frm, "to_version": to, "asset_name": module_name(to),
                 "sha256": hashlib.sha256(module_package(to)).hexdigest(),
                 "additional_data": "### Changed\n- Fake module release %s for testing." % to}
 
@@ -229,7 +230,7 @@ def build_github_scenarios(module_current):
                 "module_packages": [
                     dict(module_entry("9.0.0", "9.1.0"), module="other_module", asset_name="other-1.zip"),
                     dict(module_entry("9.1.0", "9.2.0"), module="other_module", asset_name="other-2.zip"),
-                    dict(module_entry("0.0.1", "0.0.2"), module="custom_update")]})]),
+                    module_entry("0.0.1", "0.0.2")]})]),
         "module-chain": GitHubScenario(
             "Module upgrades chained over two releases (installed -> next -> next), plus an ignored other module.",
             [github_release("v%s" % module_2, {module_name(module_1): module_package(module_1),
@@ -238,14 +239,27 @@ def build_github_scenarios(module_current):
                 "module_latest_version": module_2,
                 "module_packages": [
                     dict(module_entry("9.0.0", "9.1.0"), module="other_module", asset_name="other-1.zip"),
-                    dict(module_entry(module_current, module_1), module="custom_update"),
-                    dict(module_entry(module_1, module_2), module="custom_update")]})]),
+                    module_entry(module_current, module_1),
+                    module_entry(module_1, module_2)]})]),
+        "multi-module": GitHubScenario(
+            "One manifest offers custom_update and other_module; an entry without a module name is only counted "
+            "and an entry with a malformed checksum is listed as discarded.",
+            [github_release("v%s" % module_1, {module_name(module_1): module_package(module_1),
+                                                "other_module-9.1.0.zip": module_package("9.1.0")}, {
+                "module_latest_version": module_1,
+                "module_packages": [
+                    module_entry(module_current, module_1),
+                    dict(module_entry("9.0.0", "9.1.0"), module="other_module", asset_name="other_module-9.1.0.zip"),
+                    dict(module_entry("9.0.0", "9.2.0"), module="other_module", sha256="bad"),
+                    {key: value for key, value in module_entry("9.0.0", "9.1.0").items() if key != "module"}]})]),
         "up-to-date": GitHubScenario(
-            "Latest manifest equals the installed module version.",
+            "The latest manifest only targets the installed module version.",
             [github_release("v%s" % module_current, {}, {
-                "module_latest_version": str(module_current), "module_packages": []})]),
-        "legacy-assets": GitHubScenario(
-            "No manifest: resolve the update from a module asset with an explicit version range.",
+                "module_latest_version": str(module_current),
+                "module_packages": [dict(module_entry("0.0.1", str(module_current)), asset_name="unused.zip")]})]),
+        "no-manifest": GitHubScenario(
+            "The latest release has a module ZIP but no update-manifest.json: the channel reports an error "
+            "(the asset filename lookup was retired in 0.9.0).",
             [github_release("v%s" % module_1, {
                 "custom_update-from-%s-to-%s.zip" % (module_current, module_1): module_package(module_1)})]),
         "deep-history": GitHubScenario(

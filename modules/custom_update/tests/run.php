@@ -51,25 +51,25 @@ function run_scenario(array $scenario)
     });
 
     try {
-        $context    = $provider->fetchContext();
-        $resolution = (new Custom_update_resolver($provider))->resolve($context, ['custom_update' => $scenario['module']]);
-        $provider->describe($context, $resolution);
-
-        return [
-            'package'           => (string) ($resolution['package']['download_url'] ?? ''),
-            'update_available'  => $resolution['update_available'],
-            'core_data_ignored' => $resolution['core_data_ignored'],
-        ];
+        $resolution = (new Custom_update_resolver($provider))->resolve($provider->fetchContext(), $scenario['installed']);
     } catch (Exception $e) {
-        return ['error' => true, 'message' => $e->getMessage()];
+        return ['error' => true];
     }
+
+    return [
+        'offers'           => array_map(function ($offer) {
+            return $offer['module'] . ' ' . $offer['from_version'] . '>' . $offer['to_version'] . ' ' . $offer['download_url'];
+        }, $resolution['offers']),
+        'skipped'          => array_map(function ($skipped) {
+            return $skipped['module'] . ':' . $skipped['reason'];
+        }, $resolution['skipped']),
+        'unattributed'     => $resolution['unattributed'],
+        'update_available' => $resolution['update_available'],
+    ];
 }
 
 foreach ($scenarios as $name => $scenario) {
     $actual = run_scenario($scenario);
-    if (isset($scenario['expect']['error'])) {
-        $actual = array_intersect_key($actual, ['error' => true]);
-    }
     check('scenario ' . $name, $actual === $scenario['expect'], 'expected ' . json_encode($scenario['expect']) . ', got ' . json_encode($actual), $failures);
 }
 
@@ -172,6 +172,31 @@ foreach ($zipCases as $name => [$entries, $expected]) {
     $file = build_zip($entries);
     try {
         Custom_update_package_installer::validateModulePackage($file, 'custom_update', '0.9.0');
+        $actual = 'ok';
+    } catch (Exception $e) {
+        $actual = $e->getMessage();
+    }
+    unlink($file);
+    check('zip ' . $name, $actual === $expected, 'expected "' . $expected . '", got "' . $actual . '"', $failures);
+}
+
+$requiresCases = [
+    'requires_absent'          => ['', '3.4.0', 'ok'],
+    'requires_exact_met'       => ["Requires at least: 3.4.2\n", '3.4.2', 'ok'],
+    'requires_exact_newer'     => ["Requires at least: 3.4.2\n", '4.0.0', 'ok'],
+    'requires_exact_below'     => ["Requires at least: 3.4.2\n", '3.4.1', 'custom_update requires Perfex CRM 3.4.2 or later; detected version: 3.4.1.'],
+    'requires_series_met'      => ["Requires at least: 3.4.*\n", '3.4.0', 'ok'],
+    'requires_series_later'    => ["Requires at least: 3.4.*\n", '3.5.0', 'ok'],
+    'requires_series_below'    => ["Requires at least: 3.4.*\n", '3.3.9', 'custom_update requires Perfex CRM 3.4.* or later; detected version: 3.3.9.'],
+    'requires_invalid_short'   => ["Requires at least: 3.4\n", '3.4.3', 'The package of custom_update declares an invalid "Requires at least" header: 3.4. Use X.Y.Z or X.Y.*.'],
+    'requires_invalid_operator'=> ["Requires at least: >=3.4.0\n", '3.4.3', 'The package of custom_update declares an invalid "Requires at least" header: >=3.4.0. Use X.Y.Z or X.Y.*.'],
+    'requires_invalid_empty'   => ["Requires at least:\n", '3.4.3', 'The package of custom_update declares an invalid "Requires at least" header: . Use X.Y.Z or X.Y.*.'],
+];
+
+foreach ($requiresCases as $name => [$header, $perfex, $expected]) {
+    $file = build_zip([$main => "<?php\n/*\nModule Name: Custom Update Channel\nVersion: 0.9.0\n" . $header . "*/\n"]);
+    try {
+        Custom_update_package_installer::validateModulePackage($file, 'custom_update', '0.9.0', $perfex);
         $actual = 'ok';
     } catch (Exception $e) {
         $actual = $e->getMessage();

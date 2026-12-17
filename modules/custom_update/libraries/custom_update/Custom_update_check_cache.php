@@ -10,9 +10,9 @@ class Custom_update_check_cache
     public const MAX_PAYLOAD_BYTES = 60000;
 
     /**
-     * @param array<string, string> $installedModules Module system name => installed version
+     * @param array $installedModules Installed-module inventory (see Custom_update_resolver::normalizeInventory())
      *
-     * @return array|null The cached payload when fresh and matching the installed module versions, otherwise null
+     * @return array|null The cached payload when fresh and matching the installed modules, otherwise null
      */
     public static function get(array $channel, array $installedModules, $ttl, $now = null)
     {
@@ -33,12 +33,23 @@ class Custom_update_check_cache
         if (
             !is_array($cached)
             || !isset($cached['installed_modules'])
-            || $cached['installed_modules'] !== $installedModules
+            || !is_array($cached['installed_modules'])
+            || !isset($cached['offers'])
+            || !is_array($cached['offers'])
+            || self::fingerprint($cached['installed_modules']) !== self::fingerprint($installedModules)
         ) {
             return null;
         }
 
         return $cached;
+    }
+
+    /**
+     * Order-independent representation of the inventory: the map order alone never invalidates the cache.
+     */
+    public static function fingerprint(array $installedModules)
+    {
+        return json_encode(Custom_update_resolver::normalizeInventory($installedModules));
     }
 
     /**

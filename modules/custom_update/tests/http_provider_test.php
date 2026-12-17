@@ -38,10 +38,8 @@ function throwsMessage(callable $fn)
 }
 
 $manifest = [
-    'latest_version'        => 343,
-    'packages'              => [['from_version' => 342, 'to_version' => 343, 'asset_name' => 'core-342-343.zip']],
     'module_latest_version' => '0.4.0',
-    'module_packages'       => [['from_version' => '0.3.0', 'to_version' => '0.4.0', 'url' => 'https://u.example.com/p/custom_update-0.4.0.zip']],
+    'module_packages'       => [['module' => 'custom_update', 'from_version' => '0.3.0', 'to_version' => '0.4.0', 'url' => 'https://u.example.com/p/custom_update-0.4.0.zip']],
 ];
 
 $seen = [];
@@ -58,12 +56,8 @@ check('bearer header sent', ($seen[0][1]['Authorization'] ?? '') === 'Bearer cod
 check('site header sent', ($seen[0][1]['X-Site-Url'] ?? '') === 'https://crm.test/');
 
 $resolution = (new Custom_update_resolver($provider))->resolve($context, ['custom_update' => '0.3.0']);
-check('module package resolved via url', ($resolution['package']['download_url'] ?? '') === 'https://u.example.com/p/custom_update-0.4.0.zip');
-check('core package ignored', count($resolution['targets']) === 1 && $resolution['target_module'] === 'custom_update');
-check('core data flagged as ignored', $resolution['core_data_ignored'] === true);
-$describe = $provider->describe($context, $resolution);
-check('describe shows core data note', strpos($describe, 'This channel also publishes core data, which is ignored.') !== false);
-check('describe shows server', strpos($describe, 'https://u.example.com/p') !== false);
+check('module package resolved via url', ($resolution['offers'][0]['download_url'] ?? '') === 'https://u.example.com/p/custom_update-0.4.0.zip');
+check('HTTP channels have no release history', $provider->fetchHistoryContexts($context) === []);
 
 $public = new Custom_update_http_provider('https://u.example.com', null, 'UA', $get, 'https://private-crm.example/');
 $public->fetchContext();
@@ -83,16 +77,9 @@ check('invalid manifest rejected', throwsMessage(fn () => $invalid->fetchContext
 
 foreach ([null, 'fake-code'] as $code) {
     $empty = new Custom_update_http_provider('https://u.example.com', $code, 'UA', fn ($u, $h) => ['body' => '{}', 'status_code' => 200]);
-    $emptyResult = null;
-    $error = throwsMessage(function () use ($empty, &$emptyResult) {
-        $emptyResult = (new Custom_update_resolver($empty))->resolve($empty->fetchContext(), ['custom_update' => '0.8.9']);
-    });
+    $error = throwsMessage(fn () => (new Custom_update_resolver($empty))->resolve($empty->fetchContext(), ['custom_update' => '0.8.9']));
     $label = $code === null ? 'public' : 'purchase-code';
-    check("$label empty object offers no update", $error === null
-        && $emptyResult['update_available'] === false
-        && $emptyResult['target'] === 'none'
-        && $emptyResult['package'] === []
-        && $emptyResult['core_data_ignored'] === false);
+    check("$label empty object is a channel error", $error !== null && strpos($error, 'module_packages') !== false);
 }
 
 foreach (['[]', '"text"', '42'] as $body) {
@@ -100,14 +87,13 @@ foreach (['[]', '"text"', '42'] as $body) {
     check("manifest $body that is not a JSON object is an error", throwsMessage(fn () => $badManifest->fetchContext()) === 'The server returned an invalid update-manifest.json.');
 }
 
-$coreOnly = new Custom_update_http_provider('https://u.example.com', null, 'UA', fn ($u, $h) => ['body' => json_encode([
-    'core_latest_version' => '3.4.3',
-    'core_packages'       => [['from_version' => '3.4.2', 'to_version' => '3.4.3', 'asset_name' => 'core.zip']],
-]), 'status_code' => 200]);
-$coreOnlyResult = (new Custom_update_resolver($coreOnly))->resolve($coreOnly->fetchContext(), ['custom_update' => '0.8.9']);
-check('core-only manifest offers no update and sets the note', $coreOnlyResult['update_available'] === false
-    && $coreOnlyResult['package'] === []
-    && $coreOnlyResult['core_data_ignored'] === true);
+$offHost = new Custom_update_http_provider('https://u.example.com', null, 'UA', fn ($u, $h) => ['body' => json_encode(['module_packages' => [
+    ['module' => 'custom_update', 'from_version' => '0.8.9', 'to_version' => '0.9.0', 'url' => 'https://cdn.example.com/custom_update-0.9.0.zip'],
+    ['module' => 'sysinfo', 'from_version' => '1.0.0', 'to_version' => '1.0.1', 'asset_name' => 'sysinfo-1.0.1.zip'],
+]]), 'status_code' => 200]);
+$offHostResult = (new Custom_update_resolver($offHost))->resolve($offHost->fetchContext(), ['custom_update' => '0.8.9', 'sysinfo' => '1.0.0']);
+check('an off-host URL discards only its entry', array_column($offHostResult['skipped'], 'reason') === ['download_url_policy']
+    && array_column($offHostResult['offers'], 'download_url') === ['https://u.example.com/sysinfo-1.0.1.zip']);
 
 check('download from other host rejected', throwsMessage(fn () => $provider->download('https://evil.example.org/x.zip', sys_get_temp_dir() . '/x.zip')) !== null);
 check('download over http rejected', throwsMessage(fn () => $provider->download('http://u.example.com/x.zip', sys_get_temp_dir() . '/x.zip')) !== null);

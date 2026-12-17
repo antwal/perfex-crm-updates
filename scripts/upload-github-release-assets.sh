@@ -62,12 +62,12 @@ while IFS= read -r asset_name; do
 
   ASSETS_TO_UPLOAD+=("${asset_path}")
 
-  # Also publish the first-install package (custom_update-X.zip) next to the updater package (custom_update-X-update.zip).
+  # Also publish the first-install package (<module>-X.zip) next to the updater package (<module>-X-update.zip).
   if [[ "${asset_name}" == *-update.zip ]]; then
     install_name="${asset_name%-update.zip}.zip"
     install_path="$(dirname "${asset_path}")/${install_name}"
 
-    if [[ "${install_name}" == custom_update-* && -f "${install_path}" && ! -L "${install_path}" ]]; then
+    if [[ -f "${install_path}" && ! -L "${install_path}" ]]; then
       ASSETS_TO_UPLOAD+=("${install_path}")
     fi
   fi

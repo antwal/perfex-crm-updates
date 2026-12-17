@@ -20,14 +20,24 @@ function check($label, $condition)
 }
 
 $now       = strtotime('2026-11-05 10:00:00');
-$installed = ['custom_update' => '0.8.9'];
-$payload   = ['installed_modules' => $installed, 'update_available' => true];
+$installed = Custom_update_resolver::normalizeInventory(['custom_update' => '0.9.0', 'sysinfo' => ['version' => '1.2.5', 'active' => false]]);
+$payload   = ['installed_modules' => $installed, 'update_available' => true, 'offers' => []];
 $channel   = ['last_result' => json_encode($payload), 'last_checked_at' => '2026-11-05 09:55:00', 'last_status' => 'update_available'];
 
 check('fresh cache hit', Custom_update_check_cache::get($channel, $installed, 900, $now) === $payload);
 check('expired cache miss', Custom_update_check_cache::get($channel, $installed, 120, $now) === null);
-check('module version changed', Custom_update_check_cache::get($channel, ['custom_update' => '0.9.0'], 900, $now) === null);
-check('module list changed', Custom_update_check_cache::get($channel, $installed + ['sysinfo' => '1.0.0'], 900, $now) === null);
+check('map order does not invalidate the cache', Custom_update_check_cache::get($channel, array_reverse($installed, true), 900, $now) === $payload);
+check('module version changed', Custom_update_check_cache::get($channel, ['custom_update' => '0.9.1'] + $installed, 900, $now) === null);
+check('module list changed', Custom_update_check_cache::get($channel, $installed + ['surveys' => '2.0.0'], 900, $now) === null);
+check('module removed', Custom_update_check_cache::get($channel, ['custom_update' => $installed['custom_update']], 900, $now) === null);
+check('activation state changed', Custom_update_check_cache::get($channel, ['sysinfo' => ['version' => '1.2.5', 'active' => true]] + $installed, 900, $now) === null);
+check('incomplete state changed', Custom_update_check_cache::get($channel, ['sysinfo' => ['version' => '1.2.5', 'active' => false, 'incomplete' => true]] + $installed, 900, $now) === null);
+check('0.8.9 payload without offers misses', Custom_update_check_cache::get(
+    ['last_result' => json_encode(['installed_modules' => ['custom_update' => '0.9.0'], 'update_available' => false])] + $channel,
+    ['custom_update' => '0.9.0'],
+    900,
+    $now
+) === null);
 check('0.8.8 payload without installed_modules misses', Custom_update_check_cache::get(
     ['last_result' => json_encode(['current_version' => 342, 'current_module_version' => '0.8.9'])] + $channel,
     $installed,

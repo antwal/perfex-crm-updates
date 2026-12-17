@@ -151,16 +151,16 @@ result with the documented behavior rather than treating every error as a defect
 | `module-update` | `custom_update` module update available |
 | `absolute-url` | Same-host absolute package URL is resolved |
 | `up-to-date` | Up to date |
-| `no-package` | Update announced, no compatible package |
-| `foreign-url` | Inspect check result only; cross-host download refusal is Not executed |
-| `http-url` | Inspect check result only; plain-HTTP download refusal is Not executed |
+| `no-package` | Up to date: nothing applies to the installed version |
+| `foreign-url` | Entry discarded and listed in the channel card warning (other host) |
+| `http-url` | Entry discarded and listed in the channel card warning (plain HTTP) |
 | `missing-asset` | Check result only; package 404 is Not executed |
 | `empty-zip` | Check result only; empty-package rejection is Not executed |
 | `corrupt-zip` | Check result only; invalid-ZIP rejection is Not executed |
 | `traversal-zip` | Check result only; traversal rejection is Not executed |
 | `disallowed-zip` | Check result only; disallowed-path rejection is Not executed |
 | `invalid-json` | Manifest parse error is shown |
-| `empty-manifest` | Up to date / nothing offered |
+| `empty-manifest` | Channel error: `module_packages` missing or empty |
 | `server-error` | Server error is shown |
 | `not-found` | Not-found error is shown |
 | `slow` | Timeout error is shown; the server's delayed response is expected |
@@ -171,16 +171,17 @@ result with the documented behavior rather than treating every error as a defect
 |---|---|
 | `module-history` | Compatible module package resolved across releases |
 | `module-only` | Module update available |
-| `other-module` | Incompatible/other-module packages ignored; no compatible package |
+| `other-module` | Entries for modules that are not installed and incompatible versions ignored; up to date |
 | `module-chain` | First compatible module upgrade is offered; applying the chain is Not executed |
 | `up-to-date` | Up to date |
-| `legacy-assets` | Module package resolved from a legacy asset name |
+| `multi-module` | `custom_update` offered; entries for modules that are not installed are ignored; the entry without `module` is counted in the channel card warning |
+| `no-manifest` | Channel error: the latest release has no `update-manifest.json` |
 | `deep-history` | Module package found within the release search limit |
 | `too-deep-history` | Package outside the search limit is not found |
-| `no-package` | Update announced, no compatible package |
-| `foreign-url` | Package resolution fails because `evil.example.org` is not allowlisted |
-| `http-url` | Package resolution fails because the direct package URL is not HTTPS |
-| `additional-download-host` | Rejected with only the server's asset host allowlisted; module update offered after exact `downloads.example.com` is added; package request is Not executed |
+| `no-package` | Up to date: nothing applies to the installed version |
+| `foreign-url` | Entry discarded and listed in the channel card warning: `evil.example.org` is not allowlisted |
+| `http-url` | Entry discarded and listed in the channel card warning: the direct package URL is not HTTPS |
+| `additional-download-host` | Entry discarded with only the server's asset host allowlisted; module update offered after exact `downloads.example.com` is added; package request is Not executed |
 | `rate-limited` | GitHub API rate-limit error is shown |
 | `no-releases` | No-releases error is shown |
 

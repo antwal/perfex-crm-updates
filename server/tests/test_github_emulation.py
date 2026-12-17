@@ -24,10 +24,13 @@ $allowedHosts = isset($argv[5]) && $argv[5] !== '' ? explode(',', $argv[5]) : []
 $provider = new Custom_update_github_provider('fake', $argv[3], 'test', null, $allowedHosts);
 
 try {
-    $r = (new Custom_update_resolver($provider))->resolve($provider->fetchContext(), ['custom_update' => $argv[4]]);
+    $inventory = json_decode($argv[4], true) ?: ['custom_update' => $argv[4]];
+    $r = (new Custom_update_resolver($provider))->resolve($provider->fetchContext(), $inventory);
     echo json_encode([
-        'module' => $r['package']['to_version_display'] ?? null,
-        'target' => $r['target'],
+        'module' => $r['offers'][0]['to_version'] ?? null,
+        'offers' => array_map(fn ($o) => $o['module'] . ' ' . $o['to_version'], $r['offers']),
+        'skipped' => array_map(fn ($s) => $s['module'] . ' ' . $s['reason'], $r['skipped']),
+        'unattributed' => $r['unattributed'],
         'update_available' => $r['update_available'],
     ]);
 } catch (Exception $e) {
@@ -201,32 +204,32 @@ class GitHubEmulationTests(unittest.TestCase):
             self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
             return json.loads(out.stdout)
 
-        result = resolve("module-history", "0.6.7")
-        self.assertEqual((result["module"], result["target"]), ("0.7.0", "module"))
-        self.assertEqual(resolve("module-history", "0.8.0")["target"], "none")
+        self.assertEqual(resolve("module-history", "0.6.7")["offers"], ["custom_update 0.7.0"])
+        self.assertEqual(resolve("module-history", "0.8.0")["offers"], [])
         self.assertEqual(resolve("deep-history", "0.6.7")["module"], "0.7.0")
         self.assertIsNone(resolve("too-deep-history", "0.6.7")["module"])
         self.assertIsNone(resolve("other-module", "0.6.7")["module"])
         self.assertIsNone(resolve("other-module", "0.7.8")["module"])
         self.assertEqual(resolve("module-chain", "0.6.7")["module"], "0.7.0")
         self.assertEqual(resolve("module-chain", "0.7.0")["module"], "0.8.0")
-        self.assertEqual(resolve("legacy-assets", "0.6.7")["module"], "70")
-        self.assertEqual(resolve("up-to-date", "0.6.7")["target"], "none")
-        incompatible = resolve("no-package", "0.6.7")
-        self.assertEqual((incompatible["module"], incompatible["target"], incompatible["update_available"]),
-                         (None, "none", True))
+        multi = resolve("multi-module", json.dumps({"custom_update": "0.6.7", "other_module": "9.0.0"}))
+        self.assertEqual(multi["offers"], ["custom_update 0.7.0", "other_module 9.1.0"])
+        self.assertEqual((multi["skipped"], multi["unattributed"], multi["update_available"]),
+                         (["other_module checksum_format"], 1, True))
+        self.assertEqual(resolve("multi-module", "0.6.7")["offers"], ["custom_update 0.7.0"])
+        self.assertIn("does not include update-manifest.json", resolve("no-manifest", "0.6.7")["error"])
+        for repo in ("up-to-date", "no-package"):
+            result = resolve(repo, "0.6.7")
+            self.assertEqual((result["offers"], result["skipped"], result["update_available"]), ([], [], False))
         self.assertIn(
             "GitHub API request failed",
             resolve("module-history", "0.6.7", trust_certificate=False)["error"])
-        self.assertIn("not allowed", resolve("foreign-url", "0.6.7")["error"])
-        self.assertIn("https URL", resolve("http-url", "0.6.7")["error"])
-        self.assertIn(
-            "not allowed",
-            resolve("additional-download-host", "0.6.7")["error"])
-        self.assertIn(
-            "not allowed",
-            resolve("additional-download-host", "0.6.7",
-                    allowed_hosts=["example.com"])["error"])
+        for repo in ("foreign-url", "http-url", "additional-download-host"):
+            result = resolve(repo, "0.6.7")
+            self.assertEqual((result["offers"], result["skipped"]), ([], ["custom_update download_url_policy"]))
+        self.assertEqual(
+            resolve("additional-download-host", "0.6.7", allowed_hosts=["example.com"])["skipped"],
+            ["custom_update download_url_policy"])
         self.assertEqual(
             resolve("additional-download-host", "0.6.7",
                     allowed_hosts=["downloads.example.com"])["module"],

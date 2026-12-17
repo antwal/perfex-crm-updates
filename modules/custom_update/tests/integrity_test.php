@@ -111,13 +111,15 @@ if ($signsDir !== null) {
     check('signed artifact verified from --signs-dir', $artifactVerified);
 }
 
-$manifest = ['latest_version' => 343, 'packages' => [['from_version' => 342, 'to_version' => 343, 'url' => 'https://u.example.com/c.zip', 'sha256' => $sha]],
-    'module_latest_version' => '0.6.0', 'module_packages' => [['from_version' => '0.5.0', 'to_version' => '0.6.0', 'url' => 'https://u.example.com/m.zip', 'sha256' => $sha, 'signature' => $sig]]];
+$manifest = ['module_latest_version' => '0.6.0', 'module_packages' => [
+    ['module' => 'custom_update', 'from_version' => '0.5.0', 'to_version' => '0.6.0', 'url' => 'https://u.example.com/m.zip', 'sha256' => $sha, 'signature' => $sig],
+    ['module' => 'sysinfo', 'from_version' => '1.0.0', 'to_version' => '1.0.1', 'url' => 'https://u.example.com/s.zip'],
+]];
 $provider = new Custom_update_http_provider('https://u.example.com', null, 'UA', fn ($u, $h) => ['body' => json_encode($manifest), 'status_code' => 200]);
 $resolver = new Custom_update_resolver($provider);
-$module   = $resolver->resolve($provider->fetchContext(), ['custom_update' => '0.5.0']);
-check('resolver carries module sha256/signature', ($module['package']['sha256'] ?? '') === $sha && ($module['package']['signature'] ?? '') === $sig);
-check('core package with integrity fields is never selected', ($module['package']['download_url'] ?? '') === 'https://u.example.com/m.zip');
+$offers   = $resolver->resolve($provider->fetchContext(), ['custom_update' => '0.5.0', 'sysinfo' => '1.0.0'])['offers'];
+check('resolver carries module sha256/signature', ($offers[0]['sha256'] ?? '') === $sha && ($offers[0]['signature'] ?? '') === $sig);
+check('integrity fields are never inherited by another module entry', !isset($offers[1]['sha256']) && !isset($offers[1]['signature']));
 
 echo $failures === 0 ? PHP_EOL . 'All checks passed.' . PHP_EOL : PHP_EOL . $failures . ' failure(s).' . PHP_EOL;
 exit($failures === 0 ? 0 : 1);

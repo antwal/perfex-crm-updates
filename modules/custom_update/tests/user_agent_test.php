@@ -109,7 +109,6 @@ if (!$realFactory) {
                     }
                     return [];
                 }
-                public function describe($context, $resolution) { return 'Synthetic result'; }
                 public function download($url, $file)
                 {
                     $zip = new ZipArchive();
@@ -133,25 +132,24 @@ if (!$realFactory) {
     class Custom_update_resolver
     {
         public function __construct($provider) {}
-        public static function normalizeVersion($version)
-        {
-            return (int) str_replace('.', '', (string) $version);
-        }
+        public static function isValidModuleName($name) { return is_string($name) && $name !== ''; }
+        public static function parseVersion($version) { return is_string($version) && $version !== '' ? $version : null; }
+        public static function normalizeInventory(array $modules) { ksort($modules); return $modules; }
+        public static function renderReleaseNote($note) { return ''; }
+        public static function findOffer(array $offers, $module, $from, $to) { return $offers[0] ?? null; }
         public function resolve($context, $installedModules)
         {
-            $package = $GLOBALS['case'] === 'apply_no_package' ? [] : [
-                'name' => 'synthetic.zip', 'download_url' => 'https://updates.example/package.zip',
-                'module' => 'custom_update', 'to_version_display' => '0.8.9',
-            ];
-            return [
-                'update_available' => true, 'targets' => $package ? [$package] : [],
-                'target' => $package ? 'module' : 'none', 'target_module' => $package ? 'custom_update' : '',
-                'package' => $package, 'modules' => [], 'core_data_ignored' => false,
-            ];
+            $offers = $GLOBALS['case'] === 'apply_no_package' ? [] : [[
+                'module' => 'custom_update', 'from_version' => $installedModules['custom_update']['version'], 'to_version' => '0.8.9',
+                'name' => 'synthetic.zip', 'download_url' => 'https://updates.example/package.zip', 'release_url' => '',
+                'requires' => [], 'active' => true, 'blocked' => false, 'reasons' => [], 'warnings' => [],
+            ]];
+            return ['offers' => $offers, 'skipped' => [], 'unattributed' => 0, 'update_available' => $offers !== []];
         }
     }
 }
 
+$GLOBALS['fixtureVersion'] = $metadata;
 $fixture = sys_get_temp_dir() . '/custom-update-agent-' . bin2hex(random_bytes(8));
 expect_agent(mkdir($fixture, 0700), 'Unable to create owned fixture.');
 define('FCPATH', $fixture . '/');
@@ -179,7 +177,11 @@ try {
     require $copy;
     $controller = (new ReflectionClass('Custom_update'))->newInstanceWithoutConstructor();
     $controller->input = new class {
-        public function post($name) { return $name === 'channel_id' ? 1 : 0; }
+        public function post($name)
+        {
+            $values = ['channel_id' => 1, 'module' => 'custom_update', 'from_version' => $GLOBALS['fixtureVersion'], 'to_version' => '0.8.9'];
+            return $values[$name] ?? 0;
+        }
     };
     $controller->output = new class {
         public $body;

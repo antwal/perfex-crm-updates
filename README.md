@@ -1,7 +1,7 @@
 # Custom Update Module for Perfex CRM
 
-This independent, unofficial project provides update channels for the
-`custom_update` module. It is not affiliated with or endorsed by Perfex CRM.
+This independent, unofficial project provides update channels for Perfex CRM
+modules through the `custom_update` module. It is not affiliated with or endorsed by Perfex CRM.
 Core patch tooling has been retired. Historical patches remain in Git history;
 local copies under `security/` are ignored and are not release inputs.
 
@@ -19,19 +19,19 @@ For the current contracts and behavior, see the [manifest reference](docs/manife
 The repository includes a module at `modules/custom_update` that extends `admin/settings?group=update` with:
 
 - remote update checks from GitHub Releases (`owner/repository`) or a private HTTPS server (public access or purchase code)
-- package compatibility resolution from release assets and manifest (module keys only; core keys are ignored with an informational note)
-- module-only extraction policy: a package may write only inside `modules/custom_update/` and must carry a `Version:` header equal to the manifest `to_version`
-- `custom_update` module self-update packages; since 0.8.9 core update packages and the manual ZIP upload are no longer supported (use the official Perfex update for the core)
-- search of older GitHub releases (up to 5 pages of 4) when the latest release carries no module package
+- update offers for every installed module (active or disabled) from `update-manifest.json`, one row per module in each channel card, with optional requirements between modules
+- module-only extraction policy: a package may write only inside `modules/<module>/`, must carry a `Version:` header equal to the manifest `to_version` and may declare a minimum Perfex version with `Requires at least:`
+- since 0.8.9 core update packages and the manual ZIP upload are no longer supported (use the official Perfex update for the core)
+- search of older GitHub releases (up to 5 pages of 4) for installed modules without an offer in the latest release
 
 ## End-User Installation and Updates
 
 ### Requirements
 
-- Perfex CRM 3.4.x and a module update package compatible with the installed `custom_update` version.
+- Perfex CRM 3.4.x and module update packages compatible with the installed module versions.
 - PHP with the `curl` and `zip` extensions enabled.
 - The PHP `sodium` extension is optional; it is needed only when verifying Ed25519 package signatures.
-- The web server user must be able to write to the module folder (`modules/custom_update/`); the module checks write permissions there before applying an update.
+- The web server user must be able to write to the folder of the module being updated (`modules/<module>/`); the module checks write permissions there before applying an update.
 - Only Perfex administrators can access the module; managing or applying updates also requires permission to edit settings.
 
 ### Install the module
@@ -63,7 +63,7 @@ for release packages from `dist/`. See [server/README.md](server/README.md).
 Scripts are provided in `scripts/`:
 
 - Build module package:
-  - `./scripts/build-custom-update-module-package.sh [--from-version X.X.X] [--to-version X.X.X]`
+  - `./scripts/build-custom-update-module-package.sh [--module NAME] [--from-version X.Y.Z] [--to-version X.Y.Z]`
 - Upload release assets from manifest:
   - `./scripts/upload-github-release-assets.sh <owner/repo> <tag>`
 

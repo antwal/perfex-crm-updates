@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Module-only manifest contract. Usage: php tests/manifest_contract_test.php
+ * Canonical module manifest contract (D2c, B17, D4a). Usage: php tests/manifest_contract_test.php
  */
 
 define('BASEPATH', __DIR__);
@@ -13,125 +13,164 @@ function html_escape($value)
 
 require_once dirname(__DIR__) . '/libraries/custom_update/bootstrap.php';
 
-function expect_contract($condition, $message)
+$failures = 0;
+
+function check($label, $condition)
 {
+    global $failures;
+    echo ($condition ? 'PASS  ' : 'FAIL  ') . $label . PHP_EOL;
     if (!$condition) {
-        throw new Exception($message);
+        $failures++;
     }
 }
 
-function http_resolve(array $manifest, $installed)
+function http_resolve(array $manifest, array $installed)
 {
     $provider = new Custom_update_http_provider('https://u.test', null, 'test', fn ($url, $headers) => ['body' => json_encode($manifest), 'status_code' => 200]);
-    $context  = $provider->fetchContext();
-    $result   = (new Custom_update_resolver($provider))->resolve($context, ['custom_update' => $installed]);
 
-    return [$result, $provider->describe($context, $result)];
+    return (new Custom_update_resolver($provider))->resolve($provider->fetchContext(), $installed);
 }
 
-$module = [
+function http_error(array $manifest)
+{
+    try {
+        http_resolve($manifest, ['custom_update' => '0.8.9']);
+    } catch (Exception $e) {
+        return $e->getMessage();
+    }
+
+    return null;
+}
+
+function skipped_reasons(array $result)
+{
+    return array_map(fn ($item) => $item['module'] . ':' . $item['reason'], $result['skipped']);
+}
+
+$sha = str_repeat('a', 64);
+$cu  = [
     'module'          => 'custom_update',
     'from_version'    => '0.8.9',
     'to_version'      => '0.9.0',
     'asset_name'      => 'custom_update-0.9.0.zip',
-    'sha256'          => str_repeat('a', 64),
+    'sha256'          => $sha,
     'additional_data' => "### Changed\n- Module note",
 ];
-$moduleOnly = ['module_latest_version' => '0.9.0', 'module_packages' => [$module]];
+$sys = ['module' => 'sysinfo', 'from_version' => '1.2.5', 'to_version' => '1.2.6', 'asset_name' => 'sysinfo-1.2.6.zip'];
+$installed = ['custom_update' => '0.8.9', 'sysinfo' => '1.2.5'];
 
-[$r, $html] = http_resolve($moduleOnly, '0.8.9');
-expect_contract($r['target'] === 'module' && $r['target_module'] === 'custom_update', 'A module-only manifest must offer the module package.');
-expect_contract($r['package']['download_url'] === 'https://u.test/custom_update-0.9.0.zip', 'asset_name must resolve against the channel URL.');
-expect_contract($r['package']['to_version_display'] === '0.9.0' && $r['package']['sha256'] === str_repeat('a', 64), 'Version and checksum must be retained.');
-expect_contract($r['core_data_ignored'] === false && strpos($html, 'core data') === false, 'A module-only manifest has no core note.');
-expect_contract(strpos($html, 'Module note') !== false, 'The package note must be displayed.');
+// Canonical offers and per-entry notes.
+$r = http_resolve(['module_latest_version' => '0.9.0', 'module_packages' => [$cu, $sys]], $installed);
+check('builder-generated canonical manifest is offered', count($r['offers']) === 2 && $r['update_available'] === true);
+check('asset_name resolves against the channel URL', $r['offers'][0]['download_url'] === 'https://u.test/custom_update-0.9.0.zip');
+check('integrity fields are kept per entry', $r['offers'][0]['sha256'] === $sha && !isset($r['offers'][1]['sha256']));
+check('notes belong only to their entry', strpos($r['offers'][0]['additional_data'], 'Module note') !== false && !isset($r['offers'][1]['additional_data']));
+check('offer identity uses installed and target versions', Custom_update_resolver::findOffer($r['offers'], 'sysinfo', '1.2.5', '1.2.6') !== null
+    && Custom_update_resolver::findOffer($r['offers'], 'sysinfo', '1.2.5', '1.3.0') === null);
 
-$combined = $moduleOnly + [
-    'core_latest_version' => '3.4.3',
-    'core_packages'       => [['from_version' => '3.4.2', 'to_version' => '3.4.3', 'asset_name' => 'core.zip']],
-    'depends_on'          => ['module_version' => '0.9.0'],
-    'core_history'        => ['core-342.json'],
+$noNote = $cu;
+unset($noNote['additional_data']);
+$r = http_resolve(['module_additional_data' => 'Top-level note', 'module_packages' => [$noNote]], $installed);
+check('top-level module_additional_data is never used', !isset($r['offers'][0]['additional_data']));
+
+// Retired legacy forms.
+$implicit = $cu;
+unset($implicit['module']);
+$r = http_resolve(['module_packages' => [$implicit]], $installed);
+check('an entry without module is not attributed to custom_update', $r['offers'] === [] && $r['unattributed'] === 1);
+
+$numeric = ['from_version' => 89, 'to_version' => 90] + $cu;
+$r = http_resolve(['module_packages' => [$numeric]], $installed);
+check('numeric manifest versions are rejected', $r['offers'] === [] && skipped_reasons($r) === ['custom_update:version_format']);
+
+check('singular module_package alone is a channel error', http_error(['module_package' => $cu]) !== null);
+check('a JSON object without module_packages is a channel error', http_error([]) !== null);
+check('legacy core keys next to module_packages are ignored silently', ($r = http_resolve(['core_latest_version' => '3.4.3', 'packages' => [], 'module_packages' => [$cu]], $installed)) && count($r['offers']) === 1 && $r['skipped'] === []);
+
+// Applicability.
+check('a different from_version is not applicable and not reported', ($r = http_resolve(['module_packages' => [$cu]], ['custom_update' => '0.8.8'])) && $r['offers'] === [] && $r['skipped'] === []);
+check('a target that is not newer is not offered', ($r = http_resolve(['module_packages' => [$cu]], ['custom_update' => '0.9.0'])) && $r['offers'] === [] && $r['update_available'] === false);
+$anyFrom = $cu;
+unset($anyFrom['from_version']);
+check('an entry without from_version applies to any older version', ($r = http_resolve(['module_packages' => [$anyFrom]], ['custom_update' => '0.8.7'])) && ($r['offers'][0]['from_version'] ?? '') === '0.8.7');
+check('multi-digit components are not supported', ($r = http_resolve(['module_packages' => [['to_version' => '1.2.10'] + $sys]], $installed)) && skipped_reasons($r) === ['sysinfo:version_format']);
+check('an invalid from_version is reported', ($r = http_resolve(['module_packages' => [['from_version' => 'invalid'] + $sys]], $installed)) && skipped_reasons($r) === ['sysinfo:version_format']);
+check('entries of modules that are not installed are ignored silently', ($r = http_resolve(['module_packages' => [['module' => 'crm_extra', 'to_version' => 'bad']]], $installed)) && $r['skipped'] === [] && $r['unattributed'] === 0);
+
+// B17: each invalid entry discards only its own package, with a reason code.
+$cases = [
+    'download_source'     => array_diff_key($sys, ['asset_name' => true]),
+    'download_url_policy' => ['url' => 'https://evil.example/sysinfo.zip'] + array_diff_key($sys, ['asset_name' => true]),
+    'asset_name_invalid'  => ['asset_name' => '../secret.zip'] + $sys,
+    'checksum_format'     => ['sha256' => 'abc'] + $sys,
+    'field_type'          => ['additional_data' => ['x']] + $sys,
+    'requires_invalid'    => ['requires' => ['custom_update' => ['max_version_exclusive' => '1.0.0']]] + $sys,
 ];
-[$r, $html] = http_resolve($combined, '0.8.9');
-expect_contract($r['package']['name'] === 'custom_update-0.9.0.zip' && count($r['targets']) === 1, 'Core keys must not change the module offer.');
-expect_contract($r['core_data_ignored'] === true && strpos($html, 'This channel also publishes core data, which is ignored.') !== false, 'Core keys must produce the informational note.');
+foreach ($cases as $reason => $entry) {
+    $r = http_resolve(['module_packages' => [$entry, $cu]], $installed);
+    check('B17 ' . $reason . ' discards only that entry', skipped_reasons($r) === ['sysinfo:' . $reason]
+        && count($r['offers']) === 1 && $r['offers'][0]['module'] === 'custom_update');
+}
+$r = http_resolve(['module_packages' => [['url' => 'https://evil.example/x.zip?token=secret'] + array_diff_key($sys, ['asset_name' => true])]], $installed);
+check('diagnostics never include the download URL', strpos(json_encode($r['skipped']), 'evil.example') === false);
 
-foreach (['latest_version', 'packages', 'package', 'core_patch'] as $legacyCoreKey) {
-    [$r] = http_resolve($moduleOnly + [$legacyCoreKey => []], '0.8.9');
-    expect_contract($r['core_data_ignored'] === true, 'Legacy core key ' . $legacyCoreKey . ' must produce the note.');
+// D4a requirements.
+$requires = function (array $requires) use ($sys) {
+    return ['requires' => $requires] + $sys;
+};
+foreach ([
+    'missing minimum'      => ['report_helper' => ['max_version_exclusive' => '2.0.0']],
+    'invalid minimum'      => ['report_helper' => ['min_version' => '1.2']],
+    'upper not above min'  => ['report_helper' => ['min_version' => '1.2.0', 'max_version_exclusive' => '1.2.0']],
+    'invalid module name'  => ['../x' => ['min_version' => '1.0.0']],
+    'self reference'       => ['sysinfo' => ['min_version' => '1.0.0']],
+    'range not an object'  => ['report_helper' => '>=1.0.0'],
+] as $label => $value) {
+    $r = http_resolve(['module_packages' => [$requires($value)]], $installed);
+    check('requires_invalid: ' . $label, skipped_reasons($r) === ['sysinfo:requires_invalid']);
+}
+check('requires as a list is a field type error', ($r = http_resolve(['module_packages' => [$requires([['min_version' => '1.0.0']])]], $installed)) && skipped_reasons($r) === ['sysinfo:field_type']);
+check('empty requires means no requirement', ($r = http_resolve(['module_packages' => [$requires([])]], $installed)) && $r['offers'][0]['blocked'] === false);
+
+$inventory = [
+    'custom_update'  => '0.9.0',
+    'sysinfo'        => '1.2.5',
+    'surveys'        => '2.0.0',
+    'invoicing_plus' => '1.0.0',
+    'report_helper'  => ['version' => '1.1.0', 'active' => false],
+    'widget_a'       => '1.0.0',
+    'widget_b'       => '1.0.0',
+    'broken'         => ['version' => '1.0.0', 'incomplete' => true],
+    'on_broken'      => '1.0.0',
+];
+$offers = [
+    $requires(['report_helper' => ['min_version' => '1.0.0', 'max_version_exclusive' => '2.0.0'], 'custom_update' => ['min_version' => '0.9.0']]),
+    ['module' => 'surveys', 'from_version' => '2.0.0', 'to_version' => '2.0.1', 'asset_name' => 's.zip', 'requires' => ['report_helper' => ['min_version' => '1.2.0']]],
+    ['module' => 'invoicing_plus', 'from_version' => '1.0.0', 'to_version' => '1.0.1', 'asset_name' => 'i.zip', 'requires' => ['crm_core' => ['min_version' => '1.0.0']]],
+    ['module' => 'report_helper', 'from_version' => '1.1.0', 'to_version' => '1.2.0', 'asset_name' => 'r.zip', 'requires' => ['custom_update' => ['min_version' => '0.8.0', 'max_version_exclusive' => '0.9.0']]],
+    ['module' => 'widget_a', 'from_version' => '1.0.0', 'to_version' => '1.1.0', 'asset_name' => 'a.zip', 'requires' => ['widget_b' => ['min_version' => '1.1.0']]],
+    ['module' => 'widget_b', 'from_version' => '1.0.0', 'to_version' => '1.1.0', 'asset_name' => 'b.zip', 'requires' => ['widget_a' => ['min_version' => '1.1.0']]],
+    ['module' => 'broken', 'from_version' => '1.0.0', 'to_version' => '1.0.1', 'asset_name' => 'x.zip'],
+    ['module' => 'on_broken', 'from_version' => '1.0.0', 'to_version' => '1.0.1', 'asset_name' => 'o.zip', 'requires' => ['broken' => ['min_version' => '1.0.0']]],
+];
+$r = http_resolve(['module_packages' => $offers], $inventory);
+$byModule = array_column($r['offers'], null, 'module');
+$codes = fn ($module) => array_column($byModule[$module]['reasons'], 'code');
+check('satisfied range with disabled dependency: available with a warning', $byModule['sysinfo']['blocked'] === false
+    && array_column($byModule['sysinfo']['warnings'], 'module') === ['report_helper']);
+check('minimum not met: blocked with installed version', $codes('surveys') === ['requires_version'] && $byModule['surveys']['reasons'][0]['installed'] === '1.1.0');
+check('dependency not installed: blocked', $codes('invoicing_plus') === ['requires_missing']);
+check('upper bound is exclusive: blocked', $codes('report_helper') === ['requires_version'] && $byModule['report_helper']['reasons'][0]['max_version_exclusive'] === '0.9.0');
+check('mutual dependencies: both blocked', $byModule['widget_a']['blocked'] && $byModule['widget_b']['blocked']);
+check('incomplete update blocks its own module (D4b)', $codes('broken') === ['incomplete']);
+check('incomplete dependency blocks dependants (D4b)', $codes('on_broken') === ['requires_incomplete']);
+check('disabled module state is reported on its offer', $byModule['report_helper']['active'] === false && $byModule['sysinfo']['active'] === true);
+check('blocked offers do not count as available', ($r = http_resolve(['module_packages' => [$offers[2]]], $inventory)) && $r['update_available'] === false && count($r['offers']) === 1);
+
+// Unusable manifests.
+foreach (['missing' => ['module_latest_version' => '0.9.0'], 'empty' => ['module_packages' => []], 'object' => ['module_packages' => ['x' => $cu]], 'scalar' => ['module_packages' => 'x']] as $label => $manifest) {
+    check('module_packages ' . $label . ' is a channel error', http_error($manifest) !== null);
 }
 
-$legacyEntry = $module;
-unset($legacyEntry['module']);
-[$r] = http_resolve(['module_latest_version' => '0.9.0', 'module_packages' => [$legacyEntry]], '0.8.9');
-expect_contract(($r['package']['to_version'] ?? 0) === 90, 'An entry without "module" describes custom_update.');
-
-[$r] = http_resolve(['module_latest_version' => '0.9.0', 'module_package' => $module], '0.8.9');
-expect_contract(($r['package']['to_version'] ?? 0) === 90, 'The singular module_package key must be supported.');
-
-$other = ['module' => 'sysinfo'] + $module;
-[$r] = http_resolve(['module_packages' => [$other]], '0.8.9');
-expect_contract($r['package'] === [] && $r['update_available'] === false, 'Entries of other modules must be ignored.');
-
-[$r, $html] = http_resolve($moduleOnly, '0.8.8');
-expect_contract($r['package'] === [] && $r['update_available'] === true, 'A different from_version must not match; the newer version is still reported.');
-expect_contract(strpos($html, 'No compatible package') !== false, 'A newer version without a package must be explained.');
-
-[$r] = http_resolve($moduleOnly, '0.9.0');
-expect_contract($r['package'] === [] && $r['update_available'] === false, 'A to_version that is not greater must not be offered.');
-
-$invalidFrom = ['from_version' => 'invalid'] + $module;
-[$r] = http_resolve(['module_packages' => [$invalidFrom]], '0.8.9');
-expect_contract($r['package'] === [], 'An invalid from_version must not match every installation.');
-
-$noFrom = $module;
-unset($noFrom['from_version']);
-[$r] = http_resolve(['module_packages' => [$noFrom]], '0.8.7');
-expect_contract(($r['package']['to_version'] ?? 0) === 90, 'An entry without from_version applies to any older version.');
-
-$noteFallback = $module;
-unset($noteFallback['additional_data']);
-[$r, $html] = http_resolve(['module_latest_version' => '0.9.0', 'module_additional_data' => 'Top-level note', 'module_packages' => [$noteFallback]], '0.8.9');
-expect_contract(strpos($html, 'Top-level note') !== false, 'module_additional_data must be used when the entry has no note.');
-
-$githubLatest = [
-    'tag_name' => 'v0.9.1',
-    'html_url' => 'https://github.com/o/r/releases/tag/v0.9.1',
-    'assets'   => [
-        ['name' => 'update-manifest.json', 'browser_download_url' => 'https://github.test/latest.json'],
-        ['name' => 'custom_update-0.9.1.zip', 'browser_download_url' => 'https://github.test/custom_update-0.9.1.zip'],
-    ],
-];
-$oldRelease = [
-    'tag_name' => 'v0.9.0',
-    'assets'   => [
-        ['name' => 'update-manifest.json', 'browser_download_url' => 'https://github.test/old.json'],
-        ['name' => 'custom_update-0.9.0.zip', 'browser_download_url' => 'https://github.test/custom_update-0.9.0.zip'],
-    ],
-];
-$routes = [
-    'https://api.github.com/repos/o/r/releases/latest'           => $githubLatest,
-    'https://api.github.com/repos/o/r/releases?per_page=4&page=1' => [$githubLatest, ['tag_name' => 'x1'], ['tag_name' => 'x2'], ['tag_name' => 'x3']],
-    'https://api.github.com/repos/o/r/releases?per_page=4&page=2' => [$oldRelease],
-    'https://github.test/latest.json' => ['module_latest_version' => '0.9.1', 'module_packages' => [[
-        'from_version' => '0.9.0', 'to_version' => '0.9.1', 'asset_name' => 'custom_update-0.9.1.zip',
-    ]]],
-    'https://github.test/old.json' => $moduleOnly,
-];
-$gh = new Custom_update_github_provider('o', 'r', 'test', function ($url) use ($routes) {
-    if (!isset($routes[$url])) {
-        throw new Exception('Unexpected URL: ' . $url);
-    }
-
-    return ['body' => json_encode($routes[$url]), 'status_code' => 200];
-}, ['github.test']);
-$ctx = $gh->fetchContext();
-$r = (new Custom_update_resolver($gh))->resolve($ctx, ['custom_update' => '0.8.9']);
-expect_contract(($r['package']['download_url'] ?? '') === 'https://github.test/custom_update-0.9.0.zip', 'GitHub must paginate historical module manifests.');
-expect_contract(($r['package']['sha256'] ?? '') === str_repeat('a', 64), 'GitHub history must retain the checksum.');
-expect_contract(strpos($r['package']['additional_data'] ?? '', 'Module note') !== false, 'GitHub history must retain package notes.');
-
-$r = (new Custom_update_resolver($gh))->resolve($ctx, ['custom_update' => '0.9.0']);
-expect_contract(strpos($gh->describe($ctx, $r), '<a href="https://github.com/o/r/releases/tag/v0.9.1"') !== false, 'New version must link to the release of its package.');
-
-echo "Manifest contract checks passed.\n";
+echo $failures === 0 ? PHP_EOL . 'Manifest contract checks passed.' . PHP_EOL : PHP_EOL . $failures . ' failure(s).' . PHP_EOL;
+exit($failures === 0 ? 0 : 1);

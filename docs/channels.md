@@ -55,8 +55,8 @@ the release asset is downloaded instead of the R2 file. R2 and other external ho
 supported only on GitHub channels; HTTPS server channels accept package URLs on
 their own host and port only.
 
-Without a manifest, ZIP assets named `<module>-from-<from>-to-<to>.zip` are matched by name, but such packages
-have no checksum and are refused on channels that require one.
+Every release used by the updater must carry `update-manifest.json`: since 0.9.0 ZIP assets are no longer
+matched by file name, and a latest release without a manifest puts the channel in error.
 
 Publishing steps: see [publishing.md](publishing.md).
 
@@ -161,10 +161,9 @@ by purchase-code channels, so the CRM URL is still transmitted in that flow.
 ## Priority and automatic selection
 
 Channels are ordered with the arrows in the table; the number in the **#** column is the priority (1 = highest).
-After **Check all channels** the highest-priority channel that offers an applicable update is selected.
-Disabled channels are skipped.
+After **Check all channels**, for each module the offer of the highest-priority channel is selected;
+blocked offers are never selected. Disabled channels are skipped.
 
-The download icon in a channel row selects its applicable result if one is already
-available on the page; otherwise it performs a non-forced check, which may reuse
-the cache. **Select** on a result card selects that channel without installing.
+The download icon in a channel row selects that channel's offers if they are already
+shown on the page; otherwise it performs a non-forced check, which may reuse the cache. **Select** on a module row of a result card selects that update without installing.
 Use **Download and Install** separately to apply the selected update.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read module release notes and update the custom_update manifest."""
+"""Read module release notes and descriptors, and write the module update manifest."""
 
 import argparse
 import json
@@ -7,6 +7,65 @@ import os
 from pathlib import Path
 import re
 import sys
+
+
+VERSION = re.compile(r"[0-9]\.[0-9]\.[0-9]")
+MODULE = re.compile(r"[A-Za-z0-9_-]{1,100}")
+
+
+def version_key(value):
+    return tuple(int(part) for part in value.split("."))
+
+
+def is_version(value):
+    return isinstance(value, str) and VERSION.fullmatch(value) is not None
+
+
+def validate_requires(requires, module):
+    """Validate the optional "requires" map (min_version included, max_version_exclusive excluded)."""
+    if not isinstance(requires, dict) or not requires:
+        raise ValueError('"requires" must be a non-empty object.')
+    for name, rule in requires.items():
+        if not MODULE.fullmatch(name) or name == module:
+            raise ValueError(f'"requires" names an invalid module: {name!r}.')
+        if not isinstance(rule, dict) or set(rule) - {"min_version", "max_version_exclusive"}:
+            raise ValueError(f'"requires.{name}" must only contain min_version and max_version_exclusive.')
+        if not is_version(rule.get("min_version")):
+            raise ValueError(f'"requires.{name}.min_version" must be X.Y.Z.')
+        if "max_version_exclusive" in rule and (
+                not is_version(rule["max_version_exclusive"])
+                or version_key(rule["max_version_exclusive"]) <= version_key(rule["min_version"])):
+            raise ValueError(f'"requires.{name}.max_version_exclusive" must be X.Y.Z and greater than min_version.')
+
+
+def read_descriptor(path, module, to_version):
+    """Read modules/<module>/release.json; it never ships inside the packages."""
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("The release descriptor must be a JSON object.")
+    unknown = set(data) - {"module", "to_version", "from_version", "any_from", "requires"}
+    if unknown:
+        raise ValueError("Unknown release descriptor fields: " + ", ".join(sorted(unknown)) + ".")
+    if data.get("module") != module:
+        raise ValueError(f"The release descriptor module must be {module!r}.")
+    if data.get("to_version") != to_version:
+        raise ValueError(f"The release descriptor to_version must match the module Version header ({to_version}).")
+    any_from = data.get("any_from", False)
+    if not isinstance(any_from, bool):
+        raise ValueError('"any_from" must be true or false.')
+    if any_from == ("from_version" in data):
+        raise ValueError('The release descriptor needs exactly one of "from_version" or "any_from": true.')
+    if not any_from and (not is_version(data["from_version"])
+                         or version_key(data["from_version"]) >= version_key(to_version)):
+        raise ValueError("The release descriptor from_version must be X.Y.Z and lower than to_version.")
+    if "requires" in data:
+        validate_requires(data["requires"], module)
+    return data
+
+
+def descriptor(args):
+    data = read_descriptor(args.descriptor, args.module, args.to_version)
+    sys.stdout.write("any\n" if data.get("any_from") else data["from_version"] + "\n")
 
 
 def read_manifest(path):
@@ -41,7 +100,7 @@ def update_manifest(args):
     notes = sys.stdin.read().strip()
 
     entry = {
-        "module": "custom_update",
+        "module": args.module,
         "from_version": args.from_version,
         "to_version": args.to_version,
         "asset_name": args.asset_name,
@@ -53,8 +112,15 @@ def update_manifest(args):
         entry["signature"] = args.signature
     if notes:
         entry["additional_data"] = notes
+    if args.descriptor is not None and args.descriptor.exists():
+        requires = read_descriptor(args.descriptor, args.module, args.to_version).get("requires")
+        if requires is not None:
+            entry["requires"] = requires
 
-    data = {"module_latest_version": args.to_version, "module_packages": [entry]}
+    data = {"module_packages": [entry]}
+    # module_latest_version only describes custom_update itself.
+    if args.module == "custom_update":
+        data = {"module_latest_version": args.to_version, **data}
     args.manifest.parent.mkdir(parents=True, exist_ok=True)
     args.manifest.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
@@ -69,8 +135,16 @@ def main():
     notes.add_argument("--version", required=True)
     notes.set_defaults(handler=release_notes)
 
+    release = commands.add_parser("descriptor", help="Validate release.json and print its source version or 'any'")
+    release.add_argument("--descriptor", type=Path, required=True)
+    release.add_argument("--module", required=True)
+    release.add_argument("--to-version", required=True)
+    release.set_defaults(handler=descriptor)
+
     update = commands.add_parser("update-manifest", help="Write the latest module manifest entry")
     update.add_argument("--manifest", type=Path, required=True)
+    update.add_argument("--module", default="custom_update")
+    update.add_argument("--descriptor", type=Path)
     update.add_argument("--from-version", required=True)
     update.add_argument("--to-version", required=True)
     update.add_argument("--asset-name", required=True)

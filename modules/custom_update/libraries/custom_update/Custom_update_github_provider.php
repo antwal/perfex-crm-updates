@@ -12,6 +12,7 @@ class Custom_update_github_provider implements Custom_update_provider_interface
     private const GITHUB_API_BASE          = 'https://api.github.com';
     private const GITHUB_RELEASES_PER_PAGE = 4;
     private const MAX_HISTORY_PAGES        = 5;
+    public const MANIFEST_FILE             = 'update-manifest.json';
 
     public const DEFAULT_DOWNLOAD_HOSTS = [
         'github.com',
@@ -97,24 +98,18 @@ class Custom_update_github_provider implements Custom_update_provider_interface
         $releaseList   = $this->requestReleaseList(self::GITHUB_RELEASES_PER_PAGE, 1);
         $manifest      = $this->fetchReleaseManifest($latestRelease);
 
-        $context = [
+        if ($manifest === null) {
+            throw new Exception('The latest release does not include ' . self::MANIFEST_FILE . '.');
+        }
+
+        return [
             'latest_release' => $latestRelease,
             'release_list'   => $releaseList,
             'manifest'       => $manifest,
         ];
-
-        // A latest release without module data must not hide module packages published earlier.
-        if (!empty($manifest) && !Custom_update_resolver::manifestHasModule($manifest)) {
-            $context['module_context'] = $this->findReleaseContext($context, [Custom_update_resolver::class, 'manifestHasModule']);
-        }
-
-        return $context;
     }
 
-    /**
-     * Newest older release whose manifest satisfies the predicate, as a resolver context.
-     */
-    private function findReleaseContext(array $context, callable $predicate)
+    public function fetchHistoryContexts(array $context)
     {
         $releases = $context['release_list'] ?? [];
         $page     = 1;
@@ -125,10 +120,15 @@ class Custom_update_github_provider implements Custom_update_provider_interface
                     continue;
                 }
 
-                $manifest = $this->fetchReleaseManifest($release);
+                try {
+                    $manifest = $this->fetchReleaseManifest($release);
+                } catch (Exception $e) {
+                    // An unreadable manifest in an older release only skips that release.
+                    continue;
+                }
 
-                if (!empty($manifest) && $predicate($manifest)) {
-                    return ['latest_release' => $release, 'manifest' => $manifest];
+                if ($manifest !== null) {
+                    yield ['latest_release' => $release, 'manifest' => $manifest];
                 }
             }
 
@@ -138,8 +138,6 @@ class Custom_update_github_provider implements Custom_update_provider_interface
 
             $releases = $this->requestReleaseList(self::GITHUB_RELEASES_PER_PAGE, ++$page);
         } while (!empty($releases));
-
-        return null;
     }
 
     private function isSkippableRelease($release, array $context)
@@ -208,48 +206,6 @@ class Custom_update_github_provider implements Custom_update_provider_interface
         if (!in_array($host, $this->allowedDownloadHosts, true)) {
             throw new Exception('Package download host is not allowed for this channel.');
         }
-    }
-
-    public function findModulePackageInLatest(array $context, $moduleName, $currentModuleVersion)
-    {
-        return $this->findModulePackageFromReleaseAssets($context['latest_release'] ?? null, $moduleName, $currentModuleVersion);
-    }
-
-    public function findModulePackageInHistory(array $context, $moduleName, $currentModuleVersion)
-    {
-        $releases = $context['release_list'] ?? [];
-        $page     = 1;
-        $resolver = new Custom_update_resolver($this);
-
-        do {
-            foreach ($releases as $release) {
-                if (!is_array($release) || !empty($release['draft']) || !empty($release['prerelease'])) {
-                    continue;
-                }
-
-                $manifest = $this->fetchReleaseManifest($release);
-                $package  = empty($manifest)
-                    ? $this->findModulePackageFromReleaseAssets($release, $moduleName, $currentModuleVersion)
-                    : $resolver->findModulePackageFromManifest(['latest_release' => $release], $manifest, $moduleName, $currentModuleVersion);
-
-                if (!empty($package)) {
-                    return $package;
-                }
-            }
-
-            if (count($releases) < self::GITHUB_RELEASES_PER_PAGE || $page >= self::MAX_HISTORY_PAGES) {
-                break;
-            }
-
-            $releases = $this->requestReleaseList(self::GITHUB_RELEASES_PER_PAGE, ++$page);
-        } while (!empty($releases));
-
-        return [];
-    }
-
-    public function describe(array $context, array $resolution)
-    {
-        return Custom_update_resolver::renderUpdateBlocks($resolution);
     }
 
     public function download($url, $zipFile)
@@ -403,35 +359,28 @@ class Custom_update_github_provider implements Custom_update_provider_interface
         return ['body' => $body, 'status_code' => $code];
     }
 
+    /**
+     * @return array|null The decoded update-manifest.json asset of the release, or null when it has none
+     *
+     * @throws Exception When the manifest cannot be downloaded or is not a JSON object
+     */
     private function fetchReleaseManifest($release)
     {
         if (!is_array($release) || !isset($release['assets']) || !is_array($release['assets'])) {
-            return [];
+            return null;
         }
-
-        $candidateNames = [
-            'update-manifest.json',
-            'perfex-update-manifest.json',
-            'custom-update-manifest.json',
-            'manifest.json',
-        ];
 
         $manifestAssetUrl = '';
 
         foreach ($release['assets'] as $asset) {
-            if (!is_array($asset) || !isset($asset['name'], $asset['browser_download_url'])) {
-                continue;
-            }
-
-            $assetName = strtolower((string) $asset['name']);
-            if (in_array($assetName, $candidateNames, true)) {
+            if (is_array($asset) && isset($asset['name'], $asset['browser_download_url']) && (string) $asset['name'] === self::MANIFEST_FILE) {
                 $manifestAssetUrl = (string) $asset['browser_download_url'];
                 break;
             }
         }
 
         if ($manifestAssetUrl === '') {
-            return [];
+            return null;
         }
 
         if (isset($this->manifestCache[$manifestAssetUrl])) {
@@ -441,102 +390,11 @@ class Custom_update_github_provider implements Custom_update_provider_interface
         $manifestResponse = $this->requestHttpResponse($manifestAssetUrl);
         $manifest         = json_decode($manifestResponse['body'], true);
 
-        if (!is_array($manifest)) {
-            throw new Exception('Release manifest exists but is not valid JSON.');
+        if (!is_array($manifest) || !(json_decode($manifestResponse['body']) instanceof stdClass)) {
+            throw new Exception('The release ' . self::MANIFEST_FILE . ' is not a valid JSON object.');
         }
 
         return $this->manifestCache[$manifestAssetUrl] = $manifest;
-    }
-
-    private function findModulePackageFromReleaseAssets($release, $moduleName, $currentModuleVersion)
-    {
-        if (!is_array($release) || !isset($release['assets']) || !is_array($release['assets'])) {
-            return [];
-        }
-
-        $candidates = [];
-
-        foreach ($release['assets'] as $asset) {
-            if (!is_array($asset) || !isset($asset['name'], $asset['browser_download_url'])) {
-                continue;
-            }
-
-            $assetName = (string) $asset['name'];
-            if (strtolower(pathinfo($assetName, PATHINFO_EXTENSION)) !== 'zip') {
-                continue;
-            }
-
-            if (!self::assetNameMatchesModule($assetName, (string) $moduleName)) {
-                continue;
-            }
-
-            $range = $this->parsePackageRangeFromAssetName($assetName);
-            if (empty($range)) {
-                continue;
-            }
-
-            if (isset($range['from_version']) && is_int($range['from_version']) && $range['from_version'] !== $currentModuleVersion) {
-                continue;
-            }
-
-            if (!isset($range['to_version']) || !is_int($range['to_version'])) {
-                continue;
-            }
-
-            if ($range['to_version'] <= $currentModuleVersion) {
-                continue;
-            }
-
-            $candidates[] = [
-                'download_url' => (string) $asset['browser_download_url'],
-                'name'         => $assetName,
-                'from_version' => $range['from_version'],
-                'to_version'   => $range['to_version'],
-                'release_url'  => Custom_update_resolver::releaseUrl($release),
-            ];
-        }
-
-        if (empty($candidates)) {
-            return [];
-        }
-
-        usort($candidates, function ($a, $b) {
-            return $a['to_version'] <=> $b['to_version'];
-        });
-
-        return $candidates[0];
-    }
-
-    /**
-     * Asset names start with the module system name, e.g. custom_update-from-0.8.8-to-0.8.9.zip.
-     */
-    private static function assetNameMatchesModule($assetName, $moduleName)
-    {
-        if ($moduleName === '') {
-            return false;
-        }
-
-        return (bool) preg_match('/^' . preg_quote($moduleName, '/') . '(?:[-.]|_(?:from|v?[0-9])|$)/i', $assetName);
-    }
-
-    private function parsePackageRangeFromAssetName($assetName)
-    {
-        $matches = [];
-        if (!preg_match('/from[-_]?v?([0-9]+(?:\.[0-9]+)*)[-_]?to[-_]?v?([0-9]+(?:\.[0-9]+)*)/i', $assetName, $matches)) {
-            return [];
-        }
-
-        $fromVersion = Custom_update_resolver::normalizeVersion($matches[1] ?? null);
-        $toVersion   = Custom_update_resolver::normalizeVersion($matches[2] ?? null);
-
-        if (!is_int($toVersion)) {
-            return [];
-        }
-
-        return [
-            'from_version' => $fromVersion,
-            'to_version'   => $toVersion,
-        ];
     }
 
     private function findAssetDownloadUrlByName($release, $assetName)

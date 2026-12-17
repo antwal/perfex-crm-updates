@@ -9,9 +9,6 @@
         <?= _l('custom_update_channel_description'); ?>
     </p>
 
-    <?= form_hidden('custom_update_latest_version', ''); ?>
-    <?= form_hidden('custom_update_apply_available', '0'); ?>
-
     <div class="mtop10 mbot10">
         <a href="#" class="btn btn-primary btn-sm" id="custom_update_channel_add_btn">
             <i class="fa-solid fa-plus"></i> <?= _l('custom_update_channel_add'); ?>
@@ -32,6 +29,7 @@
     </div>
 
     <div id="custom_update_remote_messages" class="mtop15"></div>
+    <div id="custom_update_offer_notice"></div>
     <div id="custom_update_user_agent_warning" class="mtop15" aria-live="polite" aria-atomic="true"></div>
     <div id="custom_update_remote_additional_data" class="mtop15"></div>
 </div>
@@ -109,8 +107,49 @@
     </div>
 </div>
 
+<?php
+$custom_update_js_keys = [
+    'custom_update_card_select',
+    'custom_update_card_selected',
+    'custom_update_channel_add',
+    'custom_update_channel_delete_confirm',
+    'custom_update_channel_disabled',
+    'custom_update_channel_edit',
+    'custom_update_channel_save_failed',
+    'custom_update_check_all_summary',
+    'custom_update_confirm_module_update',
+    'custom_update_msg_check_failed',
+    'custom_update_msg_check_first',
+    'custom_update_msg_no_offers',
+    'custom_update_msg_remote_applied',
+    'custom_update_msg_remote_failed',
+    'custom_update_msg_update_custom_update_first',
+    'custom_update_offer_also_offered',
+    'custom_update_offer_available_in',
+    'custom_update_offer_blocked',
+    'custom_update_offer_disabled_title',
+    'custom_update_offer_hide_notes',
+    'custom_update_offer_show_notes',
+    'custom_update_offers_module',
+    'custom_update_offers_notes',
+    'custom_update_offers_version',
+    'custom_update_skipped_title',
+    'custom_update_skipped_unattributed',
+];
+$custom_update_js_text = [];
+foreach ($custom_update_js_keys as $custom_update_js_key) {
+    $custom_update_js_text[$custom_update_js_key] = _l($custom_update_js_key);
+}
+?>
 <script>
     function initCustomUpdateBindings($) {
+        var i18n = <?= json_encode($custom_update_js_text, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE); ?>;
+        var customUpdateModule = <?= json_encode(CUSTOM_UPDATE_MODULE_NAME); ?>;
+
+        function t(key) {
+            return Object.prototype.hasOwnProperty.call(i18n, key) ? i18n[key] : key;
+        }
+
         function showMessage(container, type, message) {
             var $message = $('<div></div>').addClass('alert alert-' + type).css('white-space', 'pre-line').text(String(message));
             $(container).empty().append($message);
@@ -142,9 +181,40 @@
         var applyLabel = $('#custom_update_remote_btn').text();
         var results = {};
         var order = [];
+        var selection = null;
+        var openNotes = {};
 
-        function isApplicable(response) {
-            return !!(response && response.success && response.update_available && response.apply_available);
+        function esc(value) {
+            return String(value === undefined || value === null ? '' : value)
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+        }
+
+        function offersOf(id) {
+            var r = results[id];
+
+            return r && r.response && $.isArray(r.response.offers) ? r.response.offers : [];
+        }
+
+        function selectableOffers(id) {
+            return offersOf(id).filter(function(offer) {
+                return !offer.blocked;
+            });
+        }
+
+        function channelIds() {
+            return $container.find('tr[data-id]').map(function() {
+                return String($(this).data('id'));
+            }).get();
+        }
+
+        function priorityOf(id) {
+            return channelIds().indexOf(String(id));
+        }
+
+        function isSelected(id, offer) {
+            return !!selection && String(selection.channel) === String(id)
+                && selection.module === offer.module && selection.to === offer.to_version;
         }
 
         function storeResult(channelId, response, error) {
@@ -153,11 +223,9 @@
                 id: channelId,
                 name: String($row.data('name') || ''),
                 source: $.trim($row.children().eq(3).text()),
-                repository: String($row.data('type')) === 'github' ? $row.data('owner') + '/' + $row.data('repo') : String($row.data('url') || ''),
                 statusHtml: $row.children().eq(4).html() || '',
                 response: response || null,
-                error: error || '',
-                open: false
+                error: error || ''
             };
 
             if (order.indexOf(channelId) === -1) {
@@ -165,74 +233,205 @@
             }
         }
 
+        // A higher-priority channel that also offers the module; the choice stays free (P1).
+        function higherPriorityChannel(id, module) {
+            var found = '';
+
+            order.forEach(function(other) {
+                if (found === '' && String(other) !== String(id) && priorityOf(other) < priorityOf(id)
+                    && selectableOffers(other).some(function(offer) { return offer.module === module; })) {
+                    found = results[other].name;
+                }
+            });
+
+            return found;
+        }
+
+        // Channels whose installable offers would satisfy an unmet version requirement.
+        function requirementSources(reason) {
+            if (reason.code !== 'requires_version') {
+                return [];
+            }
+
+            var names = [];
+            order.forEach(function(id) {
+                var match = selectableOffers(id).some(function(offer) {
+                    return offer.module === reason.module && offer.to_version >= reason.min_version
+                        && (!reason.max_version_exclusive || offer.to_version < reason.max_version_exclusive);
+                });
+
+                if (match && names.indexOf(results[id].name) === -1) {
+                    names.push(results[id].name);
+                }
+            });
+
+            return names;
+        }
+
+        function offerRow(id, offer) {
+            var key = id + ':' + offer.module + ':' + offer.to_version;
+            var selected = isSelected(id, offer);
+            var better = higherPriorityChannel(id, offer.module);
+            var module = '<strong>' + esc(offer.module) + '</strong>';
+            var version = esc(offer.from_version) + ' <i class="fa-solid fa-arrow-right text-muted"></i> <strong>'
+                + (offer.release_url
+                    ? '<a href="' + esc(offer.release_url) + '" target="_blank" rel="noopener noreferrer">' + esc(offer.to_version) + '</a>'
+                    : esc(offer.to_version)) + '</strong>';
+            var action;
+
+            if (!offer.active) {
+                module += ' <span class="label label-default" title="' + esc(t('custom_update_offer_disabled_title')) + '">' + esc(t('custom_update_channel_disabled')) + '</span>';
+            }
+
+            if (better !== '') {
+                module += '<br><small class="text-muted">' + esc(t('custom_update_offer_also_offered').replace('%s', better)) + '</small>';
+            }
+
+            (offer.reasons || []).forEach(function(reason) {
+                var sources = requirementSources(reason);
+                module += '<br><small class="text-muted">' + esc(reason.text)
+                    + (sources.length ? ' ' + esc(t('custom_update_offer_available_in').replace('%s', sources.join(', '))) : '')
+                    + '</small>';
+            });
+
+            (offer.warnings || []).forEach(function(warning) {
+                module += '<br><small class="text-warning"><i class="fa-solid fa-triangle-exclamation"></i> ' + esc(warning.text) + '</small>';
+            });
+
+            if (offer.blocked) {
+                action = '<span class="label label-default">' + esc(t('custom_update_offer_blocked')) + '</span>';
+            } else if (selected) {
+                action = '<span class="label label-success">' + esc(t('custom_update_card_selected')) + '</span>';
+            } else {
+                action = '<a href="#" class="btn btn-default btn-xs custom-update-offer-select" data-module="' + esc(offer.module)
+                    + '" data-to="' + esc(offer.to_version) + '">' + esc(t('custom_update_card_select')) + '</a>';
+            }
+
+            var html = '<tr' + (selected ? ' class="info"' : '') + '><td>' + module + '</td><td class="text-nowrap">' + version + '</td><td>'
+                + (offer.note_html ? '<a href="#" class="custom-update-offer-note" data-key="' + esc(key) + '">'
+                    + (openNotes[key] ? t('custom_update_offer_hide_notes') : t('custom_update_offer_show_notes')) + '</a>' : '')
+                + '</td><td class="text-right">' + action + '</td></tr>';
+
+            if (offer.note_html && openNotes[key]) {
+                html += '<tr><td colspan="4">' + offer.note_html + '</td></tr>';
+            }
+
+            return html;
+        }
+
+        function skippedAlert(response) {
+            var skipped = $.isArray(response.skipped) ? response.skipped : [];
+            var unattributed = parseInt(response.unattributed, 10) || 0;
+
+            if (!skipped.length && !unattributed) {
+                return '';
+            }
+
+            var html = '<div class="alert alert-warning tw-mt-2 mbot0">';
+
+            if (skipped.length) {
+                html += '<p class="bold">' + esc(t('custom_update_skipped_title').replace('%s', skipped.length)) + '</p><ul class="tw-list-disc tw-pl-5">';
+                skipped.forEach(function(item) {
+                    var versions = item.from_version !== '' ? item.from_version + ' → ' + item.to_version : item.to_version;
+                    html += '<li>' + esc(item.module + (versions !== '' ? ' ' + versions : '') + ': ' + item.text) + '</li>';
+                });
+                html += '</ul>';
+            }
+
+            if (unattributed) {
+                html += '<p class="mbot0">' + esc(t('custom_update_skipped_unattributed').replace('%s', unattributed)) + '</p>';
+            }
+
+            return html + '</div>';
+        }
+
         function renderCards() {
             var $out = $('#custom_update_remote_additional_data').empty();
+            var customUpdateOffered = false;
 
             order.forEach(function(id) {
                 var r = results[id];
-                var applicable = isApplicable(r.response);
-                var selected = applicable && String(selectedChannelId) === String(id);
-                var hasBody = r.error !== '' || (r.response && (r.response.update_available || r.response.core_data_ignored));
-                var $card = $('<div class="custom-update-card tw-border-solid tw-rounded-lg tw-bg-white tw-px-3 tw-py-2 tw-mb-2"></div>')
-                    .addClass(selected ? 'tw-border-2 tw-border-primary-600' : 'tw-border tw-border-neutral-200')
-                    .attr('data-id', id);
-                var $head = $('<div class="custom-update-card-head tw-flex tw-items-center tw-flex-wrap tw-gap-2"></div>').toggleClass('custom-update-card-toggle tw-cursor-pointer', hasBody);
+                var offers = offersOf(id);
+                var selectedCard = !!selection && String(selection.channel) === String(id);
+                var head = '<div class="tw-flex tw-items-center tw-flex-wrap tw-gap-2"><strong>' + esc(r.name) + ':</strong>'
+                    + '<span class="text-muted tw-break-words">' + esc(r.source) + '</span>'
+                    + '<span class="tw-ml-auto">' + r.statusHtml + '</span></div>';
+                var body = '';
 
-                $head.append($('<strong></strong>').text(r.name + ':'));
-                $head.append($('<span class="text-muted tw-break-words"></span>').text(r.source));
-                $head.append($('<span class="tw-ml-auto"></span>').html(r.statusHtml));
-
-                if (selected) {
-                    $head.append($('<span class="label label-success"></span>').text('<?= e(_l('custom_update_card_selected')); ?>'));
-                } else if (applicable) {
-                    $head.append($('<a href="#" class="btn btn-default btn-xs custom-update-card-select"></a>').text('<?= e(_l('custom_update_card_select')); ?>'));
+                if (r.error !== '') {
+                    body = '<p class="text-danger mbot0 tw-mt-2">' + esc(r.error) + '</p>';
+                } else if (offers.length) {
+                    body = '<table class="table table-condensed tw-mt-2 mbot0"><thead><tr><th>' + esc(t('custom_update_offers_module')) + '</th>'
+                        + '<th>' + esc(t('custom_update_offers_version')) + '</th><th>' + esc(t('custom_update_offers_notes')) + '</th><th></th></tr></thead><tbody>'
+                        + offers.map(function(offer) { return offerRow(id, offer); }).join('') + '</tbody></table>';
+                } else {
+                    body = '<p class="text-muted mbot0 tw-mt-2">' + esc(t('custom_update_msg_no_offers')) + '</p>';
                 }
 
-                $card.append($head);
-
-                if (hasBody) {
-                    var $body = $('<div class="custom-update-card-body tw-mt-2"></div>');
-
-                    if (r.error !== '') {
-                        $body.append($('<p class="text-danger mbot0"></p>').text(r.error));
-                    } else {
-                        $body.html(r.response.additional_data || '');
-                    }
-
-                    $body.toggle(selected || r.open || order.length === 1);
-                    $card.append($body);
+                if (r.response) {
+                    body += skippedAlert(r.response);
                 }
 
-                $out.append($card);
+                customUpdateOffered = customUpdateOffered || selectableOffers(id).some(function(offer) {
+                    return offer.module === customUpdateModule;
+                });
+
+                $out.append($('<div class="custom-update-card tw-border-solid tw-rounded-lg tw-bg-white tw-px-3 tw-py-2 tw-mb-2"></div>')
+                    .addClass(selectedCard ? 'tw-border-2 tw-border-primary-600' : 'tw-border tw-border-neutral-200')
+                    .attr('data-id', id)
+                    .html(head + body));
             });
+
+            var $notice = $('#custom_update_offer_notice').empty();
+            if (customUpdateOffered && (!selection || selection.module !== customUpdateModule)) {
+                showMessage($notice, 'info', t('custom_update_msg_update_custom_update_first'));
+            }
         }
 
-        function selectChannel(channelId) {
-            var r = results[channelId];
+        function selectOffer(channelId, module, toVersion) {
+            var offer = selectableOffers(channelId).filter(function(item) {
+                return item.module === module && item.to_version === toVersion;
+            })[0];
 
-            if (!r || !isApplicable(r.response)) {
+            if (!offer) {
                 return;
             }
 
-            selectedChannelId = channelId;
+            selection = {channel: channelId, module: offer.module, from: offer.from_version, to: offer.to_version};
             $('input[name="custom_update_channel_id"]').val(channelId);
-            $('input[name="custom_update_latest_version"]').val(r.response.update_to || '');
-            $('input[name="custom_update_apply_available"]').val('1');
-            $('#custom_update_remote_btn').removeClass('disabled').text(applyLabel + ' (' + r.name + ')');
+            $('#custom_update_remote_btn').removeClass('disabled')
+                .text(applyLabel + ': ' + offer.module + ' ' + offer.from_version + ' → ' + offer.to_version + ' (' + results[channelId].name + ')');
             $container.find('tr').removeClass('info');
             $container.find('tr[data-id="' + channelId + '"]').addClass('info');
             renderCards();
         }
 
-        function renderRemoteAdditionalData(additionalData) {
-            var $container = $('#custom_update_remote_additional_data');
-            $container.empty();
+        // S1: custom_update first, otherwise the first installable offer of the highest-priority channel.
+        function autoSelect(ids) {
+            var ranked = ids.slice().sort(function(a, b) { return priorityOf(a) - priorityOf(b); });
+            var choice = null;
 
-            if (!additionalData) {
-                return;
+            ranked.forEach(function(id) {
+                selectableOffers(id).forEach(function(offer) {
+                    if (offer.module === customUpdateModule && (!choice || choice.offer.module !== offer.module)) {
+                        choice = {id: id, offer: offer};
+                    }
+                });
+            });
+
+            ranked.forEach(function(id) {
+                if (!choice && selectableOffers(id).length) {
+                    choice = {id: id, offer: selectableOffers(id)[0]};
+                }
+            });
+
+            if (choice) {
+                selectOffer(choice.id, choice.offer.module, choice.offer.to_version);
+            } else {
+                renderCards();
             }
 
-            $container.html(additionalData);
+            return !!choice;
         }
 
         function navigateAfterApply(response) {
@@ -247,16 +446,15 @@
 
         var $container = $('#custom_update_channels_container');
         var $modal = $('#custom_update_channel_modal').appendTo('body');
-        var selectedChannelId = '';
 
         function resetApplyState() {
-            $('input[name="custom_update_apply_available"]').val('0');
-            $('input[name="custom_update_latest_version"]').val('');
+            selection = null;
             $('input[name="custom_update_channel_id"]').val('');
             $('#custom_update_remote_btn').addClass('disabled').text(applyLabel);
             results = {};
             order = [];
-            renderRemoteAdditionalData('');
+            $('#custom_update_remote_additional_data').empty();
+            $('#custom_update_offer_notice').empty();
         }
 
         function replaceTable(html) {
@@ -266,8 +464,8 @@
 
             $container.html(html);
 
-            if (selectedChannelId) {
-                $container.find('tr[data-id="' + selectedChannelId + '"]').addClass('info');
+            if (selection) {
+                $container.find('tr[data-id="' + selection.channel + '"]').addClass('info');
             }
         }
 
@@ -278,7 +476,7 @@
                     onDone(response);
                 }
             }).fail(function(xhr) {
-                showMessage('#custom_update_remote_messages', 'danger', parseError(xhr, '<?= e(_l('custom_update_channel_save_failed')); ?>'));
+                showMessage('#custom_update_remote_messages', 'danger', parseError(xhr, t('custom_update_channel_save_failed')));
             });
         }
 
@@ -297,7 +495,7 @@
 
         $('#custom_update_channel_add_btn').on('click', function(e) {
             e.preventDefault();
-            $('#custom_update_channel_modal_title').text('<?= e(_l('custom_update_channel_add')); ?>');
+            $('#custom_update_channel_modal_title').text(t('custom_update_channel_add'));
             $('#custom_update_channel_form_id').val('0');
             $('#custom_update_channel_form_name').val('');
             $('#custom_update_channel_form_type').val($('#custom_update_channel_form_type option:first').val());
@@ -317,7 +515,7 @@
         $container.on('click', '.custom-update-channel-edit', function(e) {
             e.preventDefault();
             var $row = $(this).closest('tr');
-            $('#custom_update_channel_modal_title').text('<?= e(_l('custom_update_channel_edit')); ?>');
+            $('#custom_update_channel_modal_title').text(t('custom_update_channel_edit'));
             $('#custom_update_channel_form_id').val($row.data('id'));
             $('#custom_update_channel_form_name').val($row.attr('data-name'));
             $('#custom_update_channel_form_type').val($row.attr('data-type'));
@@ -354,7 +552,7 @@
                 replaceTable(response.channels_html);
                 $modal.modal('hide');
             }).fail(function(xhr) {
-                showMessage('#custom_update_channel_form_messages', 'danger', parseError(xhr, '<?= e(_l('custom_update_channel_save_failed')); ?>'));
+                showMessage('#custom_update_channel_form_messages', 'danger', parseError(xhr, t('custom_update_channel_save_failed')));
             }).always(function() {
                 $btn.prop('disabled', false);
             });
@@ -364,13 +562,12 @@
             e.preventDefault();
             var id = rowId($(this));
 
-            if (!window.confirm('<?= e(_l('custom_update_channel_delete_confirm')); ?>')) {
+            if (!window.confirm(t('custom_update_channel_delete_confirm'))) {
                 return;
             }
 
             channelPost('delete_channel', {id: id}, function() {
-                if (String(selectedChannelId) === String(id)) {
-                    selectedChannelId = '';
+                if (results[id]) {
                     resetApplyState();
                 }
             });
@@ -381,8 +578,7 @@
             var id = rowId($(this));
 
             channelPost('toggle_channel', {id: id}, function() {
-                if (String(selectedChannelId) === String(id)) {
-                    selectedChannelId = '';
+                if (results[id]) {
                     resetApplyState();
                 }
             });
@@ -395,12 +591,11 @@
                 return;
             }
 
-            channelPost('move_channel', {id: rowId($(this)), direction: $(this).data('direction')});
+            channelPost('move_channel', {id: rowId($(this)), direction: $(this).data('direction')}, renderCards);
         });
 
         // force=true always contacts the channel; otherwise a fresh cached result is reused.
         function checkChannel(channelId, force) {
-            selectedChannelId = channelId;
             resetApplyState();
             $('#custom_update_remote_messages').empty();
             $('#custom_update_user_agent_warning').empty();
@@ -413,27 +608,19 @@
                 replaceTable(response.channels_html);
 
                 if (!response.success) {
-                    storeResult(channelId, null, response.message || '<?= e(_l('custom_update_msg_check_failed')); ?>');
+                    storeResult(channelId, null, response.message || t('custom_update_msg_check_failed'));
                     renderCards();
                     return;
                 }
 
                 storeResult(channelId, response, '');
-
-                if (isApplicable(response)) {
-                    selectChannel(channelId);
-                } else {
-                    if (response.update_available) {
-                        showMessage('#custom_update_remote_messages', 'warning', '<?= e(_l('custom_update_msg_no_compatible_package')); ?>');
-                    }
-                    renderCards();
-                }
+                autoSelect([channelId]);
             }).fail(function(xhr) {
                 showUserAgentWarning(xhr.responseJSON);
                 if (xhr.responseJSON && xhr.responseJSON.channels_html) {
                     replaceTable(xhr.responseJSON.channels_html);
                 }
-                storeResult(channelId, null, parseError(xhr, '<?= e(_l('custom_update_msg_check_failed')); ?>'));
+                storeResult(channelId, null, parseError(xhr, t('custom_update_msg_check_failed')));
                 renderCards();
             });
         }
@@ -457,25 +644,22 @@
             e.preventDefault();
             var id = rowId($(this));
 
-            if (results[id] && isApplicable(results[id].response)) {
-                selectChannel(id);
+            if (selectableOffers(id).length) {
+                autoSelect([id]);
                 return;
             }
 
             checkChannel(id, false);
         });
 
-        $('#custom_update_remote_additional_data').on('click', '.custom-update-card-select', function(e) {
+        $('#custom_update_remote_additional_data').on('click', '.custom-update-offer-select', function(e) {
             e.preventDefault();
-            selectChannel($(this).closest('.custom-update-card').data('id'));
-        }).on('click', '.custom-update-card-toggle', function(e) {
-            if ($(e.target).closest('a').length) {
-                return;
-            }
-
-            var r = results[$(this).closest('.custom-update-card').data('id')];
-            r.open = !r.open;
-            $(this).next('.custom-update-card-body').toggle(r.open || (isApplicable(r.response) && String(selectedChannelId) === String(r.id)));
+            selectOffer($(this).closest('.custom-update-card').data('id'), String($(this).data('module')), String($(this).data('to')));
+        }).on('click', '.custom-update-offer-note', function(e) {
+            e.preventDefault();
+            var key = String($(this).data('key'));
+            openNotes[key] = !openNotes[key];
+            renderCards();
         });
 
         $('#custom_update_check_all_btn').on('click', function(e) {
@@ -497,11 +681,10 @@
 
             $btn.addClass('disabled');
             resetApplyState();
-            selectedChannelId = '';
 
             $('#custom_update_remote_messages').empty();
             $('#custom_update_user_agent_warning').empty();
-            var found = [];
+            var found = 0;
             var failed = 0;
             var chain = $.Deferred().resolve();
 
@@ -513,8 +696,8 @@
                         showUserAgentWarning(response);
                         replaceTable(response.channels_html);
                         storeResult(id, response, '');
-                        if (isApplicable(response)) {
-                            found.push(id);
+                        if (selectableOffers(id).length) {
+                            found++;
                         }
                     }).fail(function(xhr) {
                         showUserAgentWarning(xhr.responseJSON);
@@ -522,7 +705,7 @@
                         if (xhr.responseJSON && xhr.responseJSON.channels_html) {
                             replaceTable(xhr.responseJSON.channels_html);
                         }
-                        storeResult(id, null, parseError(xhr, '<?= e(_l('custom_update_msg_check_failed')); ?>'));
+                        storeResult(id, null, parseError(xhr, t('custom_update_msg_check_failed')));
                     }).always(function() {
                         d.resolve();
                     });
@@ -533,20 +716,13 @@
 
             chain.always(function() {
                 $btn.removeClass('disabled');
+                autoSelect(ids);
 
-                // Channels are listed by priority, so the first one with an applicable update is selected.
-                selectedChannelId = found.length ? found[0] : '';
-                if (found.length) {
-                    selectChannel(found[0]);
-                } else {
-                    renderCards();
-                }
-
-                var text = '<?= e(_l('custom_update_check_all_summary')); ?>'
-                    .replace('%1', found.length)
+                var text = t('custom_update_check_all_summary')
+                    .replace('%1', found)
                     .replace('%2', ids.length)
                     .replace('%3', failed);
-                showMessage('#custom_update_remote_messages', found.length ? 'warning' : (failed ? 'danger' : 'success'), text);
+                showMessage('#custom_update_remote_messages', found ? 'warning' : (failed ? 'danger' : 'success'), text);
             });
         });
 
@@ -559,25 +735,16 @@
                 return;
             }
 
-            var latestVersion = $('input[name="custom_update_latest_version"]').val();
-            var applyAvailable = $('input[name="custom_update_apply_available"]').val();
-            var channelId = $('input[name="custom_update_channel_id"]').val();
-
-            if (!channelId) {
-                showMessage('#custom_update_remote_messages', 'danger', '<?= e(_l('custom_update_msg_select_channel')); ?>');
+            if (!selection) {
+                showMessage('#custom_update_remote_messages', 'danger', t('custom_update_msg_check_first'));
                 return;
             }
 
-            if (!latestVersion || applyAvailable !== '1') {
-                showMessage('#custom_update_remote_messages', 'danger', '<?= e(_l('custom_update_msg_check_first')); ?>');
-                return;
-            }
-
-            var selected = results[channelId] && results[channelId].response ? results[channelId].response : {};
-            var confirmText = '<?= e(_l('custom_update_confirm_module_update')); ?>'
-                .replace('%1', String(selected.update_module || ''))
-                .replace('%2', String(selected.update_from || ''))
-                .replace('%3', String(selected.update_to || latestVersion));
+            var confirmText = t('custom_update_confirm_module_update')
+                .replace('%1', selection.module)
+                .replace('%2', selection.from)
+                .replace('%3', selection.to)
+                .replace('%4', results[selection.channel] ? results[selection.channel].name : '');
 
             if (!window.confirm(confirmText)) {
                 return;
@@ -587,17 +754,19 @@
 
             $('#custom_update_user_agent_warning').empty();
             $.post(admin_url + 'custom_update/apply_remote_update', {
-                latest_version: latestVersion,
-                channel_id: channelId
+                channel_id: selection.channel,
+                module: selection.module,
+                from_version: selection.from,
+                to_version: selection.to
             }).done(function(response) {
                 showUserAgentWarning(response);
-                showMessage('#custom_update_remote_messages', 'success', response.message || '<?= e(_l('custom_update_msg_remote_applied')); ?>');
+                showMessage('#custom_update_remote_messages', 'success', response.message || t('custom_update_msg_remote_applied'));
                 if (response.reload) {
                     navigateAfterApply(response);
                 }
             }).fail(function(xhr) {
                 showUserAgentWarning(xhr.responseJSON);
-                showMessage('#custom_update_remote_messages', 'danger', parseError(xhr, '<?= e(_l('custom_update_msg_remote_failed')); ?>'));
+                showMessage('#custom_update_remote_messages', 'danger', parseError(xhr, t('custom_update_msg_remote_failed')));
             }).always(function() {
                 $btn.removeClass('disabled');
             });

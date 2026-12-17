@@ -126,7 +126,7 @@ class Custom_update extends AdminController
         try {
             [$channel, $provider] = $this->resolveChannelProvider();
 
-            $installedModules = $this->getUpdatableModules();
+            $installedModules = $this->getInstalledModules();
 
             if (!$this->input->post('force')) {
                 $cached = Custom_update_check_cache::get($channel, $installedModules, self::CHECK_CACHE_TTL);
@@ -142,29 +142,22 @@ class Custom_update extends AdminController
 
             $context    = $provider->fetchContext();
             $resolution = (new Custom_update_resolver($provider))->resolve($context, $installedModules);
+            $offers     = array_map([$this, 'presentOffer'], $resolution['offers']);
 
-            if (!empty($resolution['package'])) {
+            if (!empty($resolution['update_available'])) {
                 $status = 'update_available';
-            } elseif (!empty($resolution['update_available'])) {
+            } elseif ($offers !== []) {
                 $status = 'no_package';
             } else {
                 $status = 'up_to_date';
             }
 
-            $package = $resolution['package'];
-            $module  = $resolution['target_module'];
-
             $result = [
-                'installed_modules' => $installedModules,
+                'installed_modules' => Custom_update_resolver::normalizeInventory($installedModules),
                 'update_available'  => $resolution['update_available'],
-                'core_data_ignored' => !empty($resolution['core_data_ignored']),
-                'apply_available'   => !empty($package),
-                'package_label'     => $package['name'] ?? '',
-                'update_target'     => $resolution['target'],
-                'update_module'     => $module,
-                'update_from'       => $module !== '' ? (string) ($installedModules[$module] ?? '') : '',
-                'update_to'         => (string) ($package['to_version_display'] ?? ''),
-                'additional_data'   => $provider->describe($context, $resolution),
+                'offers'            => $offers,
+                'skipped'           => array_map([$this, 'presentSkipped'], $resolution['skipped']),
+                'unattributed'      => (int) $resolution['unattributed'],
             ];
 
             $this->custom_update_channels_model->record_check($channel['id'], $status, null, Custom_update_check_cache::prepare($result));
@@ -212,19 +205,36 @@ class Custom_update extends AdminController
 
             [$channel, $provider] = $this->resolveChannelProvider();
 
-            // Never trust a cached result: resolve again right before installing.
-            $installedModules = $this->getUpdatableModules();
-            $context          = $provider->fetchContext();
-            $resolution       = (new Custom_update_resolver($provider))->resolve($context, $installedModules);
-            $package          = $resolution['package'];
-            $module           = (string) $resolution['target_module'];
+            // The browser only names the confirmed offer; everything else is resolved again under the lock.
+            $module = (string) $this->input->post('module');
+            $from   = (string) $this->input->post('from_version');
+            $to     = (string) $this->input->post('to_version');
 
-            if (empty($package) || empty($package['download_url']) || !isset($installedModules[$module])) {
-                return $this->jsonError(_l('custom_update_msg_no_package_found'));
+            if (!Custom_update_resolver::isValidModuleName($module)
+                || Custom_update_resolver::parseVersion($from) === null
+                || Custom_update_resolver::parseVersion($to) === null) {
+                $module = '';
+                $to     = '';
+
+                throw new Exception(_l('custom_update_msg_check_first'));
             }
 
-            $from = (string) $installedModules[$module];
-            $to   = (string) ($package['to_version_display'] ?? '');
+            $installedModules = $this->getInstalledModules();
+            $installed        = Custom_update_resolver::normalizeInventory($installedModules)[$module]['version'] ?? null;
+            $context          = $provider->fetchContext();
+            $resolution       = (new Custom_update_resolver($provider))->resolve($context, $installedModules);
+            $package          = $installed === $from ? Custom_update_resolver::findOffer($resolution['offers'], $module, $from, $to) : null;
+
+            if ($package === null || empty($package['download_url'])) {
+                throw new Exception(_l('custom_update_msg_offer_changed'));
+            }
+
+            if ($package['blocked']) {
+                throw new Exception(sprintf(
+                    _l('custom_update_msg_offer_blocked'),
+                    implode(' ', array_column($this->presentOffer($package)['reasons'], 'text'))
+                ));
+            }
 
             $this->checkWritePermissions(FCPATH . 'modules/' . $module);
 
@@ -238,7 +248,7 @@ class Custom_update extends AdminController
                 $this->custom_update_channels_model->reveal($channel)['config']
             );
 
-            Custom_update_package_installer::validateModulePackage($zipFile, $module, $to);
+            Custom_update_package_installer::validateModulePackage($zipFile, $module, $to, $this->getPerfexVersion());
 
             $unzip = new Unzip();
             $unzip->throwExceptionOnInvalidFileName(true);
@@ -246,7 +256,7 @@ class Custom_update extends AdminController
 
             $this->postUpdateFinalize();
 
-            $databaseNote = $this->upgradeModuleDatabase($module);
+            $this->upgradeModuleDatabase($module, $to);
 
             $this->logActivity(sprintf(
                 'custom_update: module %s updated from %s to %s via channel "%s".',
@@ -263,7 +273,7 @@ class Custom_update extends AdminController
             }
 
             return $this->jsonSuccess([
-                'message'      => html_escape(sprintf(_l('custom_update_msg_module_updated'), $module, $to)) . $databaseNote,
+                'message'      => sprintf(_l('custom_update_msg_module_updated'), $module, $to),
                 'reload'       => true,
                 'redirect_url' => admin_url() . '?custom_update_refresh=' . time(),
             ]);
@@ -272,7 +282,7 @@ class Custom_update extends AdminController
                 $this->logActivity(sprintf(
                     'custom_update: update of %s to %s via channel "%s" failed: %s',
                     $module !== '' ? $module : CUSTOM_UPDATE_MODULE_NAME,
-                    $to !== '' ? $to : _l('custom_update_unknown'),
+                    $to !== '' ? $to : '-',
                     $channel['name'] ?? '',
                     $e->getMessage()
                 ));
@@ -314,14 +324,104 @@ class Custom_update extends AdminController
     }
 
     /**
-     * Modules this version can update, as system name => installed version.
-     * Only custom_update in 0.8.9.
+     * Every module present in Perfex, activated or not, with the version of its files.
+     * A module whose files and database versions differ has an incomplete update (D4b).
      *
-     * @return array<string, string>
+     * @return array<string, array{version: string, active: bool, incomplete: bool}>
      */
-    private function getUpdatableModules()
+    private function getInstalledModules()
     {
-        return [CUSTOM_UPDATE_MODULE_NAME => (string) $this->getCurrentModuleVersion()];
+        $inventory = [];
+        $modules   = isset($this->app_modules) ? $this->app_modules->get() : [];
+
+        foreach (is_array($modules) ? $modules : [] as $module) {
+            $name = (string) ($module['system_name'] ?? '');
+
+            if (!Custom_update_resolver::isValidModuleName($name)) {
+                continue;
+            }
+
+            $incomplete = false;
+            if (($module['installed_version'] ?? false) !== false && method_exists($this->app_modules, 'is_database_upgrade_required')) {
+                $incomplete = (bool) $this->app_modules->is_database_upgrade_required($name);
+            }
+
+            $inventory[$name] = [
+                'version'    => is_string($module['headers']['version'] ?? null) ? trim($module['headers']['version']) : '',
+                'active'     => (int) ($module['activated'] ?? 0) === 1,
+                'incomplete' => $incomplete,
+            ];
+        }
+
+        if (!isset($inventory[CUSTOM_UPDATE_MODULE_NAME])) {
+            $inventory[CUSTOM_UPDATE_MODULE_NAME] = ['version' => (string) $this->getCurrentModuleVersion(), 'active' => true, 'incomplete' => false];
+        }
+
+        return Custom_update_resolver::normalizeInventory($inventory);
+    }
+
+    /**
+     * Browser-facing offer: no download URL, checksum or signature; reasons and notes ready to display.
+     */
+    private function presentOffer(array $offer)
+    {
+        $reasons = [];
+        foreach ($offer['reasons'] as $reason) {
+            $reasons[] = $reason + ['text' => $this->describeReason($reason, $offer['module'])];
+        }
+
+        $warnings = [];
+        foreach ($offer['warnings'] as $warning) {
+            $warnings[] = $warning + ['text' => sprintf(_l('custom_update_offer_warning_inactive'), $warning['module'], $offer['module'])];
+        }
+
+        return [
+            'module'       => $offer['module'],
+            'from_version' => $offer['from_version'],
+            'to_version'   => $offer['to_version'],
+            'name'         => $offer['name'],
+            'release_url'  => $offer['release_url'],
+            'note_html'    => Custom_update_resolver::renderReleaseNote($offer['additional_data'] ?? ''),
+            'active'       => $offer['active'],
+            'blocked'      => $offer['blocked'],
+            'reasons'      => $reasons,
+            'warnings'     => $warnings,
+        ];
+    }
+
+    private function describeReason(array $reason, $module)
+    {
+        switch ($reason['code']) {
+            case 'incomplete':
+                return sprintf(_l('custom_update_offer_reason_incomplete'), $module);
+            case 'requires_incomplete':
+                return sprintf(_l('custom_update_offer_reason_requires_incomplete'), $reason['module']);
+            case 'requires_missing':
+                return sprintf(_l('custom_update_offer_reason_requires_missing'), $reason['module'], $reason['min_version']);
+        }
+
+        if ($reason['max_version_exclusive'] !== null) {
+            return sprintf(_l('custom_update_offer_reason_requires_range'), $reason['module'], $reason['min_version'], $reason['max_version_exclusive'], $reason['installed']);
+        }
+
+        return sprintf(_l('custom_update_offer_reason_requires_min'), $reason['module'], $reason['min_version'], $reason['installed']);
+    }
+
+    private function presentSkipped(array $skipped)
+    {
+        return $skipped + ['text' => _l('custom_update_skip_reason_' . $skipped['reason'])];
+    }
+
+    /**
+     * Running Perfex CRM version (X.Y.Z), compared with the "Requires at least" header of a package.
+     */
+    private function getPerfexVersion()
+    {
+        if (function_exists('get_app_version')) {
+            return (string) get_app_version();
+        }
+
+        return isset($this->current_db_version) ? wordwrap((string) $this->current_db_version, 1, '.', true) : null;
     }
 
     private function logActivity($message)
@@ -486,20 +586,20 @@ class Custom_update extends AdminController
 
     /**
      * Applies the module migrations of the files that were just extracted.
-     *
-     * @return string Empty on success, a warning message otherwise
+     * A failure leaves an incomplete update (new files, old database version) and is reported as an error;
+     * Perfex then offers "Upgrade database" for the module and further updates stay blocked until it is resolved.
      */
-    private function upgradeModuleDatabase($moduleName)
+    private function upgradeModuleDatabase($moduleName, $toVersion)
     {
         if (!isset($this->app_modules)) {
-            return '';
+            return;
         }
 
         $module = $this->app_modules->get($moduleName);
 
-        // Not installed through Perfex Modules yet: nothing to upgrade.
+        // Never activated through Perfex Modules yet: its migrations run on first activation.
         if (!is_array($module) || ($module['installed_version'] ?? false) === false) {
-            return '';
+            return;
         }
 
         require_once __DIR__ . '/../libraries/custom_update/Custom_update_module_migration.php';
@@ -510,11 +610,9 @@ class Custom_update extends AdminController
             $result = $e->getMessage();
         }
 
-        if ($result === true) {
-            return ' Module database upgraded.';
+        if ($result !== true) {
+            throw new Exception(sprintf(_l('custom_update_msg_migration_failed'), $moduleName, $toVersion, (string) $result));
         }
-
-        return ' Warning: the module database upgrade failed (' . html_escape((string) $result) . '). Run "Upgrade database" from Setup > Modules.';
     }
 
     private function postUpdateFinalize()

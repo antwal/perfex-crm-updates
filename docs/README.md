@@ -1,9 +1,10 @@
 # custom_update documentation
 
 `custom_update` extends **Setup > Settings > Update** in Perfex CRM with a list of *update channels*,
-similar to the repositories of a package manager. Each channel is a source of module updates; currently
-only the `custom_update` module itself is updated. Since 0.8.9 Perfex core updates and the manual ZIP upload
-are no longer part of the module: use the official Perfex update for the core.
+similar to the repositories of a package manager. Each channel is a source of module updates: since 0.9.0
+every installed Perfex module, active or disabled, can be updated when a channel publishes a package for it.
+New modules are not installed. Since 0.8.9 Perfex core updates and the manual ZIP upload are no longer part
+of the module: use the official Perfex update for the core.
 
 | Document | Content |
 |----------|---------|
@@ -15,31 +16,30 @@ are no longer part of the module: use the official Perfex update for the core.
 ## How it works
 
 1. The administrator adds one or more channels. Their order is their priority.
-2. **Check all channels** downloads the manifest of every enabled channel, compares it with the installed
-   module version and shows which channel offers an applicable update. The first channel (by priority)
-   with an applicable update is selected automatically. Results are cached for 15 minutes.
-3. **Download and Install** asks for confirmation, then downloads the package from the selected channel under an
-   exclusive lock, verifies it (see [integrity.md](integrity.md)), validates the ZIP paths and the module `Version:`
-   header, extracts it into the module folder, runs the module migrations and records the outcome in the Perfex
-   activity log.
+2. **Check all channels** downloads the manifest of every enabled channel and compares it with the installed
+   modules. Each channel card lists one row per offered module with its versions, notes and state
+   (**Disabled**, **Blocked**, **Selected**). For each module the offer of the highest-priority channel is
+   selected automatically; other channels offering the same version say so. Results are cached for 15 minutes.
+3. **Select** on a row chooses that module update; **Download and Install** asks for confirmation of the module,
+   versions and channel, then resolves the offer again under an exclusive lock, checks module requirements,
+   downloads and verifies the package (see [integrity.md](integrity.md)), validates the ZIP paths, the module
+   `Version:` header and the optional `Requires at least:` header, extracts it into the module folder, runs the
+   module migrations and records the outcome in the Perfex activity log. One module is installed at a time.
 
-The row's download icon selects an applicable result already shown on the page, or performs a
-non-forced check that may use the cache. **Select** on a result card selects that channel.
-Neither control installs anything; **Download and Install** is a separate action.
+When an update of `custom_update` itself is offered, the page suggests installing it before other modules.
+The row's download icon in the channel table selects that channel's offers already shown on the page, or
+performs a non-forced check that may use the cache; it never installs anything.
 
 ### ZIP path policy
 
 A package may write only inside the folder of the module it updates
-(`modules/custom_update/`). Perfex core paths (`application/`, `assets/`,
+(`modules/<module>/`). Perfex core paths (`application/`, `assets/`,
 `system/`, `pipe.php`), other module folders and any other path cause the entire
 package to be rejected. The package must contain `modules/<module>/<module>.php`
 with a `Version:` header equal to the manifest `to_version`.
 
-Update resolution supports only `custom_update` module entries; entries for
-other modules are ignored.
-
 ## Version numbers
 
-Versions are compared as numbers after removing every separator: module `0.6.2` becomes `062`. In manifests
-you can write either form (`"0.6.2"` or `62`). Module versions always increase by one step (`0.8.9` → `0.9.0`,
-never `0.8.10`) because Perfex derives the migration number from the version.
+Versions use `X.Y.Z` with one digit per component and are compared component by component. Numeric forms
+such as `62` were retired in 0.9.0. Module versions always increase by one step (`0.8.9` → `0.9.0`, never
+`0.8.10`) because Perfex derives the migration number from the version.

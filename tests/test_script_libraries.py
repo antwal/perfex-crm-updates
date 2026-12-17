@@ -62,15 +62,73 @@ class ScriptLibraryTests(unittest.TestCase):
             manifest = Path(folder) / "update-manifest.json"
             manifest.write_text(json.dumps({
                 "core_packages": [{"asset_name": "core.zip"}],
-                "module_packages": [{"asset_name": "custom_update-0.8.2-update.zip"}],
+                "module_packages": [
+                    {"module": "custom_update", "asset_name": "custom_update-0.8.2-update.zip"},
+                    {"module": "sysinfo", "asset_name": "sysinfo-1.2.6-update.zip"},
+                ],
             }))
             result = self.run_python("release_assets.py", "--manifest", str(manifest))
             self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(result.stdout, "custom_update-0.8.2-update.zip\n")
+            self.assertEqual(result.stdout, "custom_update-0.8.2-update.zip\nsysinfo-1.2.6-update.zip\n")
 
-            for name in ("../unsafe.zip", "core.zip"):
+            for name in ("../unsafe.zip", "core.zip", "sysinfo-1.2.6-update.zip"):
                 with self.subTest(name=name):
-                    manifest.write_text(json.dumps({"module_packages": [{"asset_name": name}]}))
+                    manifest.write_text(json.dumps({"module_packages": [{"module": "custom_update", "asset_name": name}]}))
                     result = self.run_python("release_assets.py", "--manifest", str(manifest))
                     self.assertNotEqual(result.returncode, 0)
                     self.assertIn("Invalid asset name", result.stderr)
+
+    def test_release_asset_list_rejects_entries_without_module_or_singular_package(self):
+        with tempfile.TemporaryDirectory() as folder:
+            manifest = Path(folder) / "update-manifest.json"
+            for data in ({"module_packages": [{"asset_name": "custom_update-0.9.0-update.zip"}]},
+                         {"module_package": {"module": "custom_update", "asset_name": "custom_update-0.9.0-update.zip"}}):
+                with self.subTest(data=data):
+                    manifest.write_text(json.dumps(data))
+                    self.assertNotEqual(self.run_python("release_assets.py", "--manifest", str(manifest)).returncode, 0)
+
+    def test_descriptor_is_validated_and_requires_reach_the_entry(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            descriptor = root / "release.json"
+            manifest = root / "update-manifest.json"
+            requires = {"report_helper": {"min_version": "1.1.0", "max_version_exclusive": "2.0.0"}}
+
+            def check(data):
+                descriptor.write_text(json.dumps(data))
+                return self.run_python("module_package_manifest.py", "descriptor", "--descriptor", str(descriptor),
+                                       "--module", "sysinfo", "--to-version", "1.2.6")
+
+            valid = {"module": "sysinfo", "from_version": "1.2.5", "to_version": "1.2.6", "requires": requires}
+            result = check(valid)
+            self.assertEqual((result.returncode, result.stdout), (0, "1.2.5\n"), result.stderr)
+            result = check({"module": "sysinfo", "any_from": True, "to_version": "1.2.6"})
+            self.assertEqual((result.returncode, result.stdout), (0, "any\n"), result.stderr)
+
+            invalid = [
+                dict(valid, module="other"),
+                dict(valid, to_version="1.2.7"),
+                dict(valid, from_version="1.2.6"),
+                dict(valid, from_version="1.2.10"),
+                dict(valid, any_from=True),
+                {"module": "sysinfo", "to_version": "1.2.6"},
+                dict(valid, sha256="a" * 64),
+                dict(valid, requires={"sysinfo": {"min_version": "1.0.0"}}),
+                dict(valid, requires={"report_helper": {"min_version": "2.0.0", "max_version_exclusive": "2.0.0"}}),
+                dict(valid, requires={"report_helper": "1.1.0"}),
+            ]
+            for data in invalid:
+                with self.subTest(data=data):
+                    self.assertNotEqual(check(data).returncode, 0)
+
+            descriptor.write_text(json.dumps(valid))
+            updated = self.run_python(
+                "module_package_manifest.py", "update-manifest", "--manifest", str(manifest), "--module", "sysinfo",
+                "--descriptor", str(descriptor), "--from-version", "1.2.5", "--to-version", "1.2.6",
+                "--asset-name", "sysinfo-1.2.6-update.zip", "--sha256", "b" * 64, input_text="",
+            )
+            self.assertEqual(updated.returncode, 0, updated.stderr)
+            data = json.loads(manifest.read_text())
+            self.assertEqual(set(data), {"module_packages"})
+            self.assertEqual(data["module_packages"][0]["module"], "sysinfo")
+            self.assertEqual(data["module_packages"][0]["requires"], requires)

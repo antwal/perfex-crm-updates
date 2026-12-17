@@ -151,9 +151,9 @@ its own scenarios, see its guide):
 | `module-update` | Module update available and installable |
 | `absolute-url` | Module package resolved from an absolute same-host `url` (needs a reachable `--public-url`) |
 | `up-to-date` | "Up to date" |
-| `no-package` | Newer module version, no compatible package |
-| `foreign-url` | Package refused (other host) |
-| `http-url` | Package refused (plain http) |
+| `no-package` | "Up to date": nothing applies to the installed version |
+| `foreign-url` | Entry discarded and listed in the channel card (other host) |
+| `http-url` | Entry discarded and listed in the channel card (plain http) |
 | `missing-asset` | Check OK, download fails with 404 |
 | `empty-zip` | "Downloaded package is empty" |
 | `corrupt-zip` | ZIP rejected |
@@ -162,7 +162,7 @@ its own scenarios, see its guide):
 | `other-module-zip` | ZIP rejected (path in another module folder) |
 | `version-mismatch` | ZIP rejected (`Version:` header differs from the manifest) |
 | `invalid-json` | Check error: invalid manifest |
-| `empty-manifest` | Up to date / nothing offered |
+| `empty-manifest` | Check error: `module_packages` missing or empty |
 | `server-error` | Check error: HTTP 500 |
 | `not-found` | Check error: HTTP 404 |
 | `slow` | Check error: timeout (30s) |
