@@ -104,6 +104,14 @@ class Custom_update_channels_model extends App_Model
         ];
 
         if ((int) $id > 0) {
+            // A cached check was computed with the previous settings (URL, hosts, integrity options).
+            $row += [
+                'last_status'     => null,
+                'last_message'    => null,
+                'last_result'     => null,
+                'last_checked_at' => null,
+            ];
+
             $this->db->where('id', (int) $id)->update($this->table(), $row);
 
             return (int) $id;

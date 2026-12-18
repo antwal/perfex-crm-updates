@@ -22,6 +22,7 @@ All notable changes to this module are documented in this file.
 - Report a failed module database migration as a failed update.
 - Search older GitHub releases only for installed modules that still have no offer, and stop as soon as none is missing.
 - Clear cached channel checks during the upgrade, because they describe a single package.
+- Clear the cached check of a channel when its settings are saved, so the next check uses them.
 
 ### Removed
 - Retire the legacy manifest forms: the singular `module_package`, entries implicitly attributed to `custom_update`, numeric versions, top-level release notes and the package lookup by release asset filename without a manifest.

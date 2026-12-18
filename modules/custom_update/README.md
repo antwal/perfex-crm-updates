@@ -44,7 +44,7 @@ Server contract (base URL such as `https://updates.example.com/perfex`):
 ## Aggregated Check and Cache
 
 - **Check all channels** queries every enabled channel sequentially and shows which ones offer updates. The download icon on a row selects that channel's offers already on the page, or performs a non-forced check that may use the cache. Neither it nor **Select** on a card installs anything; use **Download and Install** separately.
-- Successful results are cached per channel for 15 minutes. The cache is skipped when any installed module, its version or its state changed, and the per-row check button always bypasses it. Applying an update always re-resolves the offer from the channel. Migration 0.9.0 clears the cached results of earlier versions.
+- Successful results are cached per channel for 15 minutes. The cache is skipped when any installed module, its version or its state changed, saving a channel clears its cached result, and the per-row check button always bypasses it. Applying an update always re-resolves the offer from the channel. Migration 0.9.0 clears the cached results of earlier versions.
 
 ## Package Integrity and Signatures
 
