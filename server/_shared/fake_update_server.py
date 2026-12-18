@@ -31,8 +31,9 @@ MANIFEST_NAME = "update-manifest.json"
 
 
 def bump_module(version):
+    """Next minor version with one digit per component, as required by the module (0.9.0 -> 1.0.0)."""
     major, minor, _patch = (int(p) for p in version.split("."))
-    return "%d.%d.0" % (major, minor + 1)
+    return "%d.0.0" % (major + 1) if minor == 9 else "%d.%d.0" % (major, minor + 1)
 
 
 def build_zip(entries):

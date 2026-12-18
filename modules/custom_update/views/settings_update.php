@@ -137,8 +137,10 @@ $custom_update_js_keys = [
     'custom_update_skipped_unattributed',
 ];
 $custom_update_js_text = [];
+// Raw lines: _l() runs sprintf() and would strip the %s placeholders the script fills in.
 foreach ($custom_update_js_keys as $custom_update_js_key) {
-    $custom_update_js_text[$custom_update_js_key] = _l($custom_update_js_key);
+    $custom_update_js_line = get_instance()->lang->line($custom_update_js_key, false);
+    $custom_update_js_text[$custom_update_js_key] = is_string($custom_update_js_line) ? $custom_update_js_line : $custom_update_js_key;
 }
 ?>
 <script>

@@ -8,7 +8,7 @@ from urllib.parse import urlparse
 SERVER = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SERVER / "_shared"))
 
-from fake_update_server import MANIFEST_NAME, build_github_scenarios
+from fake_update_server import MANIFEST_NAME, build_github_scenarios, bump_module
 
 
 class GitHubScenarioDefinitionTests(unittest.TestCase):
@@ -25,6 +25,10 @@ class GitHubScenarioDefinitionTests(unittest.TestCase):
         self.assertEqual(package_url.query, "signature=fake")
         self.assertNotIn("asset_name", package)
         self.assertEqual(set(release["files"]), {MANIFEST_NAME})
+
+    def test_offered_versions_keep_one_digit_per_component(self):
+        self.assertEqual([bump_module(v) for v in ("0.6.7", "0.8.0", "0.9.0", "1.9.3")],
+                         ["0.7.0", "0.9.0", "1.0.0", "2.0.0"])
 
 
 if __name__ == "__main__":
