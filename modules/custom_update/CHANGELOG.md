@@ -2,6 +2,14 @@
 
 All notable changes to this module are documented in this file.
 
+## [1.0.1] - Unreleased
+
+### Added
+- Add migration file `101` to match module version `1.0.1`.
+
+### Fixed
+- Add localized enable and disable labels for update-channel actions.
+
 ## [1.0.0] - Unreleased
 
 ### Added

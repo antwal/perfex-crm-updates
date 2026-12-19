@@ -13,7 +13,7 @@ Module URI: https://github.com/antwal/perfex-crm-updates
 Author: Walter Antolini
 Author URI: https://github.com/antwal
 Description: Example module that adds its update channel to Custom Update Channel 1.0.0 or later.
-Version: 0.1.0
+Version: 0.1.1
 Requires at least: 3.4.*
 */
 
@@ -37,8 +37,22 @@ hooks()->add_action('admin_init', 'install_example_retry_on_update_settings');
 
 function install_example_activation_hook()
 {
+    install_example_load_activation_language();
+
     // Not require_once: install.php must run at every activation (see install.php).
     require __DIR__ . '/install.php';
+}
+
+function install_example_load_activation_language()
+{
+    $language = $GLOBALS['language'] ?? 'english';
+    if (!is_string($language)
+        || !preg_match('/^[a-zA-Z0-9_-]+$/D', $language)
+        || !is_file(__DIR__ . '/language/' . $language . '/install_example_lang.php')) {
+        $language = 'english';
+    }
+
+    get_instance()->lang->load('install_example/install_example', $language);
 }
 
 /**

@@ -15,6 +15,8 @@ $GLOBALS['request']  = ['class' => 'dashboard', 'group' => null, 'admin' => true
 $GLOBALS['channels'] = [];
 $GLOBALS['logs']     = [];
 $GLOBALS['register_calls'] = 0;
+$GLOBALS['language'] = 'italian';
+$GLOBALS['translations'] = [];
 
 class FakeHooks
 {
@@ -53,12 +55,25 @@ class FakeCI
     public $app_modules;
     public $router;
     public $input;
+    public $lang;
 
     public function __construct()
     {
         $this->app_modules = new FakeModules();
         $this->router      = new FakeRouter();
         $this->input       = new FakeInput();
+        $this->lang        = new FakeLang();
+    }
+}
+
+class FakeLang
+{
+    public function load($file, $language)
+    {
+        $path = dirname(__DIR__) . '/language/' . $language . '/install_example_lang.php';
+        $lang = [];
+        include $path;
+        $GLOBALS['translations'] = array_merge($GLOBALS['translations'], $lang);
     }
 }
 
@@ -88,7 +103,9 @@ function register_language_files($module, $files)
 
 function _l($key, $label = '')
 {
-    return $key . ($label !== '' ? ':' . $label : '');
+    $translation = $GLOBALS['translations'][$key] ?? $key;
+
+    return $label !== '' ? sprintf($translation, $label) : $translation;
 }
 
 function set_alert($type, $message)
@@ -145,6 +162,9 @@ function fire($tag, $argument = null)
     }
 }
 
+// On an inactive module's activation request, Perfex has already fired this language hook.
+fire('after_load_admin_language', $GLOBALS['language']);
+
 function activate_install_example()
 {
     $GLOBALS['alerts'] = [];
@@ -158,7 +178,10 @@ check('hooks are registered', isset($GLOBALS['hooks']['module_activated'], $GLOB
 
 // custom_update not installed: warning only, no fatal error.
 activate_install_example();
-check('missing custom_update: warning shown', $GLOBALS['alerts'] === [['warning', 'install_example_custom_update_missing']]);
+check('missing custom_update: warning is translated during activation', $GLOBALS['alerts'] === [[
+    'warning',
+    'Install Example: per aggiungere il canale di aggiornamento serve Custom Update Channel 1.0.0 o successivo, installato e attivo.',
+]]);
 check('missing custom_update: option kept at 0', get_option('install_example_channel_registered') === 0);
 
 $GLOBALS['request'] = ['class' => 'settings', 'group' => 'update', 'admin' => true];
@@ -209,7 +232,10 @@ $GLOBALS['api_version'] = 1;
 // custom_update installed but inactive (its file loaded only while Perfex activates it).
 $GLOBALS['request'] = ['class' => 'modules', 'group' => null, 'admin' => true];
 activate_install_example();
-check('inactive custom_update: warning, no channel', $GLOBALS['alerts'] === [['warning', 'install_example_custom_update_missing']] && $GLOBALS['channels'] === []);
+check('inactive custom_update: translated warning, no channel', $GLOBALS['alerts'] === [[
+    'warning',
+    'Install Example: per aggiungere il canale di aggiornamento serve Custom Update Channel 1.0.0 o successivo, installato e attivo.',
+]] && $GLOBALS['channels'] === []);
 
 // R1: custom_update activated later; is_active() is still false in that request.
 fire('module_activated', ['system_name' => 'other_module']);
@@ -254,13 +280,19 @@ $GLOBALS['options']     = [];
 $GLOBALS['channels']    = [];
 $GLOBALS['api_version'] = 0;
 activate_install_example();
-check('older API version: warning, no channel', $GLOBALS['alerts'] === [['warning', 'install_example_custom_update_missing']] && $GLOBALS['channels'] === []);
+check('older API version: translated warning, no channel', $GLOBALS['alerts'] === [[
+    'warning',
+    'Install Example: per aggiungere il canale di aggiornamento serve Custom Update Channel 1.0.0 o successivo, installato e attivo.',
+]] && $GLOBALS['channels'] === []);
 $GLOBALS['api_version'] = 1;
 
 // API error: reported, option not set.
 $GLOBALS['api_error'] = 'Maximum number of update channels reached (25).';
 activate_install_example();
-check('API error shown as warning', $GLOBALS['alerts'] === [['warning', 'install_example_channel_failed:Maximum number of update channels reached (25).']]);
+check('API error shown as translated warning', $GLOBALS['alerts'] === [[
+    'warning',
+    'Install Example: impossibile aggiungere il canale di aggiornamento: Maximum number of update channels reached (25).',
+]]);
 check('API error leaves retries enabled', get_option('install_example_channel_registered') === 0);
 unset($GLOBALS['api_error']);
 
@@ -279,9 +311,10 @@ check('uninstall logs channel cleanup failures', $GLOBALS['logs'] === [['error',
     && !array_key_exists('install_example_channel_registered', $GLOBALS['options']));
 unset($GLOBALS['unregister_error']);
 
-$migration = file_get_contents($moduleDir . '/migrations/010_version_010.php');
+$migrationPath = $moduleDir . '/migrations/011_version_011.php';
+$migration = is_file($migrationPath) ? file_get_contents($migrationPath) : '';
 preg_match('/^Version:\s*(\S+)/m', file_get_contents($moduleDir . '/install_example.php'), $version);
-check('version 0.1.0 has migration 010', ($version[1] ?? '') === '0.1.0' && strpos($migration, 'class Migration_Version_010') !== false);
+check('version 0.1.1 has migration 011', ($version[1] ?? '') === '0.1.1' && strpos($migration, 'class Migration_Version_011') !== false);
 
 $english = $italian = null;
 $lang = [];

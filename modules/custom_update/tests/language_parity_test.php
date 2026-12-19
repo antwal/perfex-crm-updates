@@ -25,6 +25,13 @@ if (count($englishKeys) !== count($englishCounts)) {
 }
 
 $failures = 0;
+$requiredChannelActions = ['custom_update_channel_enable', 'custom_update_channel_disable'];
+foreach ($requiredChannelActions as $key) {
+    if (!in_array($key, $englishKeys, true)) {
+        echo 'FAIL  english is missing channel action key ' . $key . "\n";
+        $failures++;
+    }
+}
 
 // Keys of the core update features removed in 0.8.9 must not come back.
 $removedCoreKeys = [

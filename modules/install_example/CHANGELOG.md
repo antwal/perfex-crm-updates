@@ -2,6 +2,14 @@
 
 All notable changes to this module are documented in this file.
 
+## [0.1.1] - Unreleased
+
+### Added
+- Add migration file `011` to match module version `0.1.1`.
+
+### Fixed
+- Load the selected module language before showing activation warnings.
+
 ## [0.1.0] - Unreleased
 
 ### Added
