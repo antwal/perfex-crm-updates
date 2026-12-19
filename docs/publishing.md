@@ -58,7 +58,6 @@ and never packaged:
 | `from_version` | Required unless `any_from` is `true`; lower than `to_version`. An explicit `--from-version` must match it. |
 | `any_from` | Optional, default `false`; `true` omits `from_version` from the manifest. Use it only for packages verified to upgrade every older version, and for the first release of a module (see below). |
 | `requires` | Optional; copied to the manifest entry (see [manifest.md](manifest.md#requirements-between-modules)). |
-| `package_storage` | Optional, `"github"` (default) or `"r2"`. `"r2"` stores the update ZIP in Cloudflare R2 (see [Cloudflare R2 storage](#cloudflare-r2-storage-optional)). |
 
 Checksums, signatures, notes, URLs and asset names do not belong in the
 descriptor: the builder computes them.
@@ -139,21 +138,23 @@ Actions are pinned to commit SHAs.
 
 ### Cloudflare R2 storage (optional)
 
-By default every asset is attached to the GitHub release. A release can instead
-store its update ZIP in a Cloudflare R2 bucket, for example when packages are
-large. The choice is made per release in `release.json`; the tag is the same.
+By default every asset is attached to the GitHub release. When Cloudflare R2 is
+configured in the repository, the workflow stores the update ZIP in an R2 bucket
+instead, for example when packages are large. The tag stays `<module>-vX.Y.Z`
+and `release.json` does not change: the repository configuration decides.
 
 **One-time setup**
 
 1. In Cloudflare, create an R2 bucket (for example `perfex-modules`) and make it
    publicly readable through its `r2.dev` URL or a custom domain. Note the public
-   bucket URL, for example `https://pub-1a2b3c.r2.dev`.
+   URL, for example `https://pub-1a2b3c.r2.dev`. You may add a folder, for
+   example `https://pub-1a2b3c.r2.dev/modules`.
 2. Create an R2 API token with **Object Read & Write** permission limited to that
    bucket. Note its access key ID, secret access key and your account ID.
 3. In the GitHub repository, open **Settings > Secrets and variables > Actions**:
-   - variables: `R2_ACCOUNT_ID`, `R2_BUCKET` and `R2_PUBLIC_BASE_URL` (the public
-     bucket URL, https, without a trailing slash);
-   - secrets: `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`.
+   - variables: `R2_PUBLIC_BASE_URL` (the public URL above, https, no trailing
+     slash) and `R2_BUCKET` (the bucket name, needed by the R2 S3 API);
+   - secrets: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`.
 4. In every Perfex installation, add the exact public host (for example
    `pub-1a2b3c.r2.dev`) to **Additional package download hosts** of the GitHub
    channel. Without it, the entry is discarded and the channel card shows the
@@ -161,27 +162,24 @@ large. The choice is made per release in `release.json`; the tag is the same.
 
 **Publishing a release on R2**
 
-1. Add `"package_storage": "r2"` to `modules/<module>/release.json`, for example:
+Commit the module version on the default branch and push the tag
+`<module>-vX.Y.Z` as usual. With `R2_PUBLIC_BASE_URL` set:
 
-   ```json
-   { "module": "sysinfo", "from_version": "1.0.0", "to_version": "1.0.1", "package_storage": "r2" }
-   ```
+- the build writes the entry `url` as
+  `<R2_PUBLIC_BASE_URL>/<module>/<module>-X.Y.Z-update.zip`; the SHA-256 and
+  the optional signature still cover the ZIP;
+- before creating the draft, the publish job uploads the ZIP to the matching
+  object key (the URL path below the host) with the AWS CLI on the R2 S3
+  endpoint. An identical existing object is kept; a different one stops the
+  release without overwriting it;
+- it downloads the ZIP again from the public URL and compares it byte by byte;
+- the GitHub release receives only `update-manifest.json` and the install ZIP,
+  because a release asset named like the update ZIP would take precedence over R2.
 
-2. Commit on the default branch and push the tag `<module>-vX.Y.Z` as usual.
-
-The build writes the entry `url` as
-`<R2_PUBLIC_BASE_URL>/<module>/<module>-X.Y.Z-update.zip`; the SHA-256 and the
-optional signature still cover the ZIP. Before creating the draft, the publish
-job uploads the ZIP to that key with the AWS CLI on the R2 S3 endpoint; an
-existing identical object is kept and a different one stops the release. It
-then downloads the ZIP from the public URL and compares it byte by byte. The
-GitHub release receives only `update-manifest.json` and the install ZIP: a
-release asset named like the update ZIP would take precedence over R2.
-
-If `package_storage` is `"r2"` and the variables or secrets are missing, the
-release stops without publishing. Releases without `package_storage` never
-use R2, even when it is configured. Remove the field, or set it to `"github"`,
-for the next release that should go back to GitHub assets.
+Without `R2_PUBLIC_BASE_URL` the release uses GitHub assets only, even if the
+R2 secrets exist. Delete the variable to go back to GitHub assets for the next
+releases. If the variable is set but `R2_BUCKET` or one of the secrets is
+missing, the publish job stops before creating the release.
 
 ## Publish on GitHub manually
 

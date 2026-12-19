@@ -16,8 +16,8 @@ Steps:
   4. Publish the draft as the latest release.
 A failure after step 2 leaves the draft in place for inspection; it is never reused automatically.
 
-When the manifest entry has a "url" (release descriptor "package_storage": "r2"), the update ZIP
-is first uploaded to Cloudflare R2 under <module>/<asset> without replacing a different existing
+When the manifest entry has a "url" (the build ran with R2_PUBLIC_BASE_URL set), the update ZIP
+is first uploaded to Cloudflare R2 under <base folder>/<module>/<asset> without replacing a different existing
 object, downloaded again from its public URL and compared; it is then not attached to the release,
 so channels download it from R2.
 
@@ -97,11 +97,10 @@ EXISTING="$(gh api --paginate "repos/${REPO}/releases?per_page=100" \
   --jq ".[] | select(.tag_name == \"${TAG}\") | .id")"
 PACKAGE_URL="$(python3 "${ROOT_DIR}/scripts/lib/release_assets.py" --package-url "${ASSETS_DIR}")"
 UPDATE_ASSET="${MODULE_NAME}-${VERSION}-update.zip"
-R2_KEY="${MODULE_NAME}/${UPDATE_ASSET}"
 if [[ -n "${PACKAGE_URL}" ]]; then
   for name in R2_ACCOUNT_ID R2_BUCKET R2_PUBLIC_BASE_URL AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
     if [[ -z "$(printenv "${name}" || true)" ]]; then
-      echo "The release stores its package in Cloudflare R2 but ${name} is not set." >&2
+      echo "R2_PUBLIC_BASE_URL enables Cloudflare R2 but ${name} is not set; nothing is published." >&2
       exit 1
     fi
   done
@@ -109,7 +108,15 @@ if [[ -n "${PACKAGE_URL}" ]]; then
     echo "Invalid R2_ACCOUNT_ID or R2_BUCKET." >&2
     exit 1
   fi
-  if [[ "${PACKAGE_URL}" != "${R2_PUBLIC_BASE_URL%/}/${R2_KEY}" ]]; then
+  # The object key is the URL path below the bucket host, including any folder of the base URL.
+  R2_BASE="${R2_PUBLIC_BASE_URL%/}"
+  R2_BASE_PATH=""
+  R2_BASE_REST="${R2_BASE#https://}"
+  if [[ "${R2_BASE_REST}" == */* ]]; then
+    R2_BASE_PATH="${R2_BASE_REST#*/}/"
+  fi
+  R2_KEY="${R2_BASE_PATH}${MODULE_NAME}/${UPDATE_ASSET}"
+  if [[ "${PACKAGE_URL}" != "${R2_BASE}/${MODULE_NAME}/${UPDATE_ASSET}" ]]; then
     echo "The manifest package url ${PACKAGE_URL} does not match R2_PUBLIC_BASE_URL." >&2
     exit 1
   fi

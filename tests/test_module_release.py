@@ -42,15 +42,15 @@ FAKE_AWS = textwrap.dedent('''\
 
 FAKE_CURL = textwrap.dedent('''\
     #!/usr/bin/env python3
-    """Stand-in for curl that serves $FAKE_GH_STATE/r2/ at R2_PUBLIC_BASE_URL."""
+    """Stand-in for curl that serves $FAKE_GH_STATE/r2/<key> at https://<bucket host>/<key>."""
     import os, shutil, sys
     from pathlib import Path
 
     args = sys.argv[1:]
     url = args[-1]
-    base = os.environ["R2_PUBLIC_BASE_URL"].rstrip("/") + "/"
-    target = Path(os.environ["FAKE_GH_STATE"]) / "r2" / url[len(base):]
-    if not url.startswith(base) or not target.exists():
+    host = "https://pub-abc123.r2.dev/"
+    target = Path(os.environ["FAKE_GH_STATE"]) / "r2" / url[len(host):]
+    if not url.startswith(host) or not target.exists():
         sys.exit(22)
     shutil.copyfile(target, args[args.index("-o") + 1])
 ''')
@@ -311,7 +311,7 @@ class PublishModuleReleaseTests(unittest.TestCase):
         result, state, calls = self.run_publish(
             {"releases": [], "tags": ["sysinfo-v1.0.0"]}, url=self.R2_URL, env_extra=self.R2_ENV)
         self.assertEqual(result.returncode, 0, result.stderr)
-        stored = self.state_dir / "r2" / "sysinfo" / "sysinfo-1.0.0-update.zip"
+        stored = self.state_dir / "r2" / "modules" / "sysinfo" / "sysinfo-1.0.0-update.zip"
         self.assertEqual(stored.read_bytes(), (self.assets / "sysinfo-1.0.0-update.zip").read_bytes())
         release = state["releases"][0]
         self.assertEqual(sorted(release["assets"]), ["sysinfo-1.0.0.zip", "update-manifest.json"])
@@ -321,29 +321,28 @@ class PublishModuleReleaseTests(unittest.TestCase):
     def test_r2_release_never_replaces_a_different_object(self):
         result, state, calls = self.run_publish(
             {"releases": [], "tags": ["sysinfo-v1.0.0"]}, url=self.R2_URL, env_extra=self.R2_ENV,
-            r2_objects={"sysinfo/sysinfo-1.0.0-update.zip": b"other"})
+            r2_objects={"modules/sysinfo/sysinfo-1.0.0-update.zip": b"other"})
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("different sysinfo/sysinfo-1.0.0-update.zip", result.stderr)
+        self.assertIn("different modules/sysinfo/sysinfo-1.0.0-update.zip", result.stderr)
         self.assertNotIn("put-object", calls)
         self.assertEqual(state["releases"], [])
 
-    def test_r2_release_needs_its_configuration(self):
-        env = dict(self.R2_ENV, R2_BUCKET="")
-        result, state, calls = self.run_publish(
-            {"releases": [], "tags": ["sysinfo-v1.0.0"]}, url=self.R2_URL, env_extra=env)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("R2_BUCKET is not set", result.stderr)
-        self.assertEqual(state["releases"], [])
+    def test_partial_r2_configuration_stops_before_publishing(self):
+        for missing in ("R2_BUCKET", "R2_ACCOUNT_ID", "AWS_SECRET_ACCESS_KEY"):
+            with self.subTest(missing=missing):
+                env = dict(self.R2_ENV, **{missing: ""})
+                result, state, calls = self.run_publish(
+                    {"releases": [], "tags": ["sysinfo-v1.0.0"]}, url=self.R2_URL, env_extra=env)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(f"{missing} is not set", result.stderr)
+                self.assertEqual(state["releases"], [])
 
 
 class PackageStorageTests(unittest.TestCase):
-    def write_entry(self, folder, storage, base_url=None):
+    def write_entry(self, folder, base_url=None):
         root = Path(folder)
         descriptor = root / "release.json"
-        data = {"module": "sysinfo", "to_version": "1.0.0", "any_from": True}
-        if storage is not None:
-            data["package_storage"] = storage
-        descriptor.write_text(json.dumps(data))
+        descriptor.write_text(json.dumps({"module": "sysinfo", "to_version": "1.0.0", "any_from": True}))
         env = dict(os.environ, MODULE_ANY_FROM="1")
         env.pop("MODULE_R2_PUBLIC_BASE_URL", None)
         if base_url is not None:
@@ -359,29 +358,38 @@ class PackageStorageTests(unittest.TestCase):
         entry = json.loads(manifest.read_text())["module_packages"][0] if manifest.exists() else None
         return result, entry
 
-    def test_github_is_the_default_storage(self):
-        with tempfile.TemporaryDirectory() as folder:
-            result, entry = self.write_entry(folder, None, base_url=R2_BASE)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertNotIn("url", entry)
+    def test_github_is_the_default_without_r2_base_url(self):
+        for base_url in (None, ""):
+            with self.subTest(base_url=base_url), tempfile.TemporaryDirectory() as folder:
+                result, entry = self.write_entry(folder, base_url)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertNotIn("url", entry)
 
-    def test_r2_storage_adds_the_public_package_url(self):
+    def test_r2_base_url_adds_the_public_package_url(self):
         with tempfile.TemporaryDirectory() as folder:
-            result, entry = self.write_entry(folder, "r2", base_url=R2_BASE + "/")
+            result, entry = self.write_entry(folder, base_url=R2_BASE + "/")
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(entry["url"], R2_BASE + "/sysinfo/sysinfo-1.0.0-update.zip")
             self.assertEqual(entry["asset_name"], "sysinfo-1.0.0-update.zip")
 
-    def test_r2_storage_needs_a_valid_base_url_and_known_storage(self):
-        cases = [("r2", None, "needs MODULE_R2_PUBLIC_BASE_URL"),
-                 ("r2", "http://pub-abc123.r2.dev", "must be an https URL"),
-                 ("r2", "https://user@pub-abc123.r2.dev", "must be an https URL"),
-                 ("s3", R2_BASE, 'must be "github" or "r2"')]
-        for storage, base_url, message in cases:
-            with self.subTest(storage=storage, base_url=base_url), tempfile.TemporaryDirectory() as folder:
-                result, _ = self.write_entry(folder, storage, base_url)
+    def test_r2_base_url_must_be_a_plain_https_url(self):
+        for base_url in ("http://pub-abc123.r2.dev", "https://user@pub-abc123.r2.dev", "https://pub-abc123.r2.dev/?a=1"):
+            with self.subTest(base_url=base_url), tempfile.TemporaryDirectory() as folder:
+                result, _ = self.write_entry(folder, base_url)
                 self.assertNotEqual(result.returncode, 0)
-                self.assertIn(message, result.stderr)
+                self.assertIn("must be an https URL", result.stderr)
+
+    def test_descriptor_rejects_a_storage_field(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "release.json").write_text(json.dumps(
+                {"module": "sysinfo", "to_version": "1.0.0", "any_from": True, "package_storage": "r2"}))
+            result = subprocess.run(
+                [sys.executable, str(LIB / "module_package_manifest.py"), "descriptor",
+                 "--descriptor", str(root / "release.json"), "--module", "sysinfo", "--to-version", "1.0.0"],
+                capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Unknown release descriptor fields: package_storage", result.stderr)
 
     def test_verify_release_rejects_a_foreign_package_url(self):
         with tempfile.TemporaryDirectory() as folder:

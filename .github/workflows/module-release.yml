@@ -2,8 +2,9 @@ name: Module release
 
 # Push a <module>-vX.Y.Z tag on a commit of the default branch to test, build and publish that
 # module version. The first release of custom_update 0.9.0 was built and published manually.
-# Packages are attached to the GitHub release by default; a release descriptor with
-# "package_storage": "r2" stores the update ZIP in Cloudflare R2 instead (docs/publishing.md).
+# Packages are attached to the GitHub release by default. Setting the repository variable
+# R2_PUBLIC_BASE_URL (with the R2 secrets) stores the update ZIP in Cloudflare R2 instead
+# (docs/publishing.md).
 on:
   push:
     tags:
@@ -84,7 +85,7 @@ jobs:
       - name: Create the draft, verify it and publish
         env:
           GH_TOKEN: ${{ github.token }}
-          R2_ACCOUNT_ID: ${{ vars.R2_ACCOUNT_ID }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_BUCKET: ${{ vars.R2_BUCKET }}
           R2_PUBLIC_BASE_URL: ${{ vars.R2_PUBLIC_BASE_URL }}
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
