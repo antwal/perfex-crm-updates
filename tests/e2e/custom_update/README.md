@@ -142,9 +142,12 @@ changing the CRM's PHP trust configuration and remains recommended.
 ## Scenario inventory
 
 Run every listed fake scenario through the UI check flow. Public-access and
-purchase-code servers share the 21 scenarios below. GitHub-specific cases are
-listed separately. Expected error responses are part of the test; compare the
-result with the documented behavior rather than treating every error as a defect.
+purchase-code servers share the 18 check scenarios below. The servers also expose
+`other-module-zip` and `version-mismatch`, which require downloading a package to
+reach validation and are not executed in this check-only UI procedure.
+GitHub-specific cases are listed separately. Expected error responses are part
+of the test; compare the result with the documented behavior rather than treating
+every error as a defect.
 
 | Public-access and purchase-code scenario | Expected check result / scope |
 |---|---|

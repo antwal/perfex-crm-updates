@@ -1,7 +1,7 @@
 name: Module release
 
 # Push a <module>-vX.Y.Z tag on a commit of the default branch to test, build and publish that
-# module version. The first release of custom_update 0.9.0 was built and published manually.
+# module version. The first planned public custom_update release is 1.0.0, upgrading from 0.9.0.
 # Packages are attached to the GitHub release by default. Setting the repository variable
 # R2_PUBLIC_BASE_URL (with the R2 secrets) stores the update ZIP in Cloudflare R2 instead
 # (docs/publishing.md).

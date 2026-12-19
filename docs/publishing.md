@@ -7,7 +7,7 @@ upload Perfex core packages. Generated files in `dist/` stay untracked.
 ## Build
 
 ```bash
-./scripts/build-custom-update-module-package.sh --from-version 0.8.9 --to-version 0.9.0
+./scripts/build-custom-update-module-package.sh --from-version 0.9.0 --to-version 1.0.0
 ./scripts/build-custom-update-module-package.sh --module sysinfo
 ```
 
@@ -77,6 +77,13 @@ empty `module_packages`, which would also stop updates of every other module of
 that channel. Installations without the module ignore the entry; an older
 version installed by hand is offered the update.
 
+`custom_update` is an exception to that general first-release example: its
+first planned public release is `1.0.0`, with `from_version: 0.9.0` in that
+release's descriptor. Keep that explicit upgrade path;
+do not use `any_from` or publish `0.9.0` as a prerequisite. Follow-up releases
+use the immediately preceding version; for example, `1.0.1` uses
+`from_version: 1.0.0`.
+
 ## Minimum Perfex version
 
 A module can declare the oldest Perfex version it supports in the header of its
@@ -107,13 +114,14 @@ to flag modules that need a newer CRM version.
 ## Automated GitHub release
 
 `.github/workflows/module-release.yml` publishes a module version when its tag
-is pushed. The first `custom_update` release (0.9.0) is published manually;
-later releases use the workflow.
+is pushed. The first planned public `custom_update` release is `1.0.0`, upgrading
+from `0.9.0`; later releases use the same module-tag workflow.
 
 1. On the default branch, commit the module version: `Version:` header,
-   migration, `CHANGELOG.md` section and `release.json`.
+   migration, `CHANGELOG.md` section and `release.json`. For `custom_update`
+   1.0.0, use `from_version: 0.9.0`; for 1.0.1, use `from_version: 1.0.0`.
 2. Create and push the tag `<module>-vX.Y.Z` on that commit, for example
-   `custom_update-v0.9.1` or `sysinfo-v1.0.0`.
+   `custom_update-v1.0.0` or `sysinfo-v1.0.0`.
 
 The **Verify and build** job (`contents: read`) stops unless the tagged commit
 belongs to the default branch and the tag matches the module header and
