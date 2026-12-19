@@ -1,0 +1,89 @@
+name: Module release
+
+# Push a <module>-vX.Y.Z tag on a commit of the default branch to test, build and publish that
+# module version. The first release of custom_update 0.9.0 was built and published manually.
+on:
+  push:
+    tags:
+      - "*-v[0-9].[0-9].[0-9]"
+
+permissions: {}
+
+concurrency:
+  group: module-release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Verify and build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Require the tagged commit on the default branch
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" "refs/remotes/origin/$DEFAULT_BRANCH"; then
+            echo "::error::Tag $GITHUB_REF_NAME does not point to a commit of $DEFAULT_BRANCH."
+            exit 1
+          fi
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: "8.3"
+          extensions: curl, json, mbstring, openssl, sodium, zip
+          coverage: none
+          tools: none
+
+      - name: Test and build the release assets
+        env:
+          MODULE_SIGNING_KEY: ${{ secrets.MODULE_SIGNING_KEY }}
+        run: |
+          ./scripts/build-module-release.sh \
+            --tag "$GITHUB_REF_NAME" \
+            --output "$RUNNER_TEMP/release/assets" \
+            --notes "$RUNNER_TEMP/release/notes.md"
+
+      - name: Keep the verified assets for publishing
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the release scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the verified assets
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: ${{ runner.temp }}/release
+
+      - name: Create the draft, verify it and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ./scripts/publish-module-release.sh \
+            --repo "$GITHUB_REPOSITORY" \
+            --tag "$GITHUB_REF_NAME" \
+            --assets "$RUNNER_TEMP/release/assets" \
+            --notes "$RUNNER_TEMP/release/notes.md"

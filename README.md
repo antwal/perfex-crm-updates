@@ -69,6 +69,11 @@ Scripts are provided in `scripts/`:
 
 The upload script publishes only module metadata and module ZIPs from `dist/modules/`.
 
+After `custom_update` 0.9.0, pushing a `<module>-vX.Y.Z` tag on the default branch runs
+`.github/workflows/module-release.yml`, which tests, builds, verifies and publishes the release.
+Run the same checks locally with `./scripts/run-module-tests.sh --module <module>`.
+See [docs/publishing.md](docs/publishing.md#automated-github-release).
+
 Module release notes come from the complete section in `modules/custom_update/CHANGELOG.md` matching the module's `Version` header. The section contents (such as `Changed`, `Fixed`, and `Added`) are stored in the module package's `additional_data` and formatted in the update screen.
 
 ### Module ZIP files: which one to use

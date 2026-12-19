@@ -6,6 +6,9 @@ entry points; they validate inputs and call the implementation files in `lib/`.
 | Script | Purpose |
 |---|---|
 | `build-custom-update-module-package.sh` | Build the install and remote-update ZIPs for `custom_update` or another module (`--module`), then update the module manifest entry. |
+| `run-module-tests.sh` | Run the PHP tests of a module (`--module`) and the Python tests of the repository. |
+| `build-module-release.sh` | Check a `<module>-vX.Y.Z` tag, run the tests, build from the committed tree and verify the three release assets. Used by the release workflow. |
+| `publish-module-release.sh` | Create a draft GitHub release, verify the uploaded assets and publish it, never overwriting an existing release. Used by the release workflow. |
 | `test-custom-update-signing.sh` | Build and verify a signed module update ZIP in an isolated test workspace. |
 | `upload-github-release-assets.sh` | Upload a module-only manifest and its module release assets to GitHub. |
 | `custom-update-sign.php` | Generate an Ed25519 key pair or sign a module update ZIP checksum. |
@@ -21,10 +24,10 @@ artifacts to the ignored `dist/signs/` directory by default.
 `lib/` contains the Python implementation modules used by the wrappers:
 
 - `module_package_manifest.py` reads module changelog notes, validates the
-  release descriptor `modules/<module>/release.json` and updates the
-  module-only `update-manifest.json`;
-- `release_assets.py` lists assets selected from the manifest for upload and
-  writes the module-only manifest copy.
+  release descriptor `modules/<module>/release.json` and a release tag, and
+  updates the module-only `update-manifest.json`;
+- `release_assets.py` lists assets selected from the manifest for upload,
+  writes the module-only manifest copy and verifies the assets of one release.
 
 These are internal commands. Invoke the shell wrappers rather than relying on
 their arguments directly.

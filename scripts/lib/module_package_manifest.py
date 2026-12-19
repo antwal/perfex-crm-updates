@@ -63,6 +63,34 @@ def read_descriptor(path, module, to_version):
     return data
 
 
+TAG = re.compile(r"([A-Za-z0-9_-]{1,100})-v([0-9]\.[0-9]\.[0-9])")
+HEADER_VERSION = re.compile(r"^[ \t]*Version:[ \t]*([0-9]\.[0-9]\.[0-9])[ \t]*$", re.MULTILINE)
+
+
+def check_release_tag(tag, root):
+    """Check that a <module>-vX.Y.Z tag matches the module header and its release descriptor."""
+    match = TAG.fullmatch(tag)
+    if not match:
+        raise ValueError(f"Tag {tag!r} must look like <module>-vX.Y.Z with one digit per component.")
+    module, version = match.groups()
+    main_file = root / "modules" / module / f"{module}.php"
+    if not main_file.is_file():
+        raise ValueError(f"Tag {tag!r} names a module without modules/{module}/{module}.php.")
+    header = HEADER_VERSION.search(main_file.read_text(encoding="utf-8"))
+    if not header or header.group(1) != version:
+        raise ValueError(f"The Version header of {module} does not match the tag version {version}.")
+    descriptor_path = root / "modules" / module / "release.json"
+    if not descriptor_path.is_file():
+        raise ValueError(f"A tagged release needs modules/{module}/release.json.")
+    read_descriptor(descriptor_path, module, version)
+    return module, version
+
+
+def release_tag(args):
+    module, version = check_release_tag(args.tag, args.root)
+    sys.stdout.write(f"module={module}\nversion={version}\n")
+
+
 def descriptor(args):
     data = read_descriptor(args.descriptor, args.module, args.to_version)
     sys.stdout.write("any\n" if data.get("any_from") else data["from_version"] + "\n")
@@ -140,6 +168,11 @@ def main():
     release.add_argument("--module", required=True)
     release.add_argument("--to-version", required=True)
     release.set_defaults(handler=descriptor)
+
+    tag = commands.add_parser("release-tag", help="Check a <module>-vX.Y.Z tag and print module and version")
+    tag.add_argument("--tag", required=True)
+    tag.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2])
+    tag.set_defaults(handler=release_tag)
 
     update = commands.add_parser("update-manifest", help="Write the latest module manifest entry")
     update.add_argument("--manifest", type=Path, required=True)
