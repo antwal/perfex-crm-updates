@@ -70,6 +70,14 @@ Generate keys and signatures with `php scripts/custom-update-sign.php keygen <se
 
 No backup is made. If an extraction is interrupted, the module folder can be left inconsistent: restore it by uploading the contents of the module install ZIP (`<module>-<version>.zip`) to `modules/<module>/` via FTP or your hosting file manager, then run **Upgrade database** from **Setup > Modules** if requested. Until then, the offers of that module and of modules that require it stay blocked.
 
+## Channels Added by Other Modules
+
+Since 1.0.0 other modules can add a preconfigured channel of the built-in types through
+`custom_update_register_channel()`. Such a channel shows **Added by <module>** under its name, or
+*(module not installed)* when that module is gone, and stays fully editable. It is kept when the module is
+deactivated and deleted when the module is uninstalled. The table holds at most 25 channels in total. See
+`docs/integration.md` in the repository and the example module `install_example`.
+
 ## Priority
 
 Channels are ordered with the up/down buttons. **Check all channels** selects, for each module, the offer of the first channel in that order; blocked offers are never selected.

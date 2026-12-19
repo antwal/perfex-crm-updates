@@ -117,7 +117,8 @@ later releases use the workflow.
 
 The **Verify and build** job (`contents: read`) stops unless the tagged commit
 belongs to the default branch and the tag matches the module header and
-`release.json`. It runs `./scripts/run-module-tests.sh`, then
+`release.json`. It runs `./scripts/run-module-tests.sh` (the module's PHP tests, the
+PHP tests of the unreleased `install_example` module and the Python suites), then
 `./scripts/build-module-release.sh`, which builds from the committed tree and
 checks that the release holds exactly the install ZIP, the update ZIP and a
 one-entry manifest whose SHA-256 matches. When the `MODULE_SIGNING_KEY` secret

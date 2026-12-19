@@ -10,7 +10,8 @@ Usage:
   ./scripts/run-module-tests.sh [--module NAME]
 
 Runs modules/<module>/tests/run.php and every modules/<module>/tests/*_test.php when present,
-then the Python tests under tests/ and server/tests/. Stops at the first failing suite.
+always followed by the PHP tests of the unreleased install_example module (it uses the
+custom_update channel API), then the Python tests under tests/ and server/tests/. Stops at the first failing suite.
 USAGE
 }
 
@@ -40,10 +41,18 @@ if [[ ! "${MODULE_NAME}" =~ ^[A-Za-z0-9_-]{1,100}$ || ! -d "${ROOT_DIR}/modules/
   exit 1
 fi
 
-TESTS_DIR="${ROOT_DIR}/modules/${MODULE_NAME}/tests"
-if [[ -d "${TESTS_DIR}" ]]; then
+run_php_tests() {
+  local module="$1"
+  local tests_dir="${ROOT_DIR}/modules/${module}/tests"
+  local test_file output
+
+  if [[ ! -d "${tests_dir}" ]]; then
+    echo "No module tests in modules/${module}/tests."
+    return 0
+  fi
+
   shopt -s nullglob
-  for test_file in "${TESTS_DIR}/run.php" "${TESTS_DIR}"/*_test.php; do
+  for test_file in "${tests_dir}/run.php" "${tests_dir}"/*_test.php; do
     [[ -f "${test_file}" ]] || continue
     echo "==> php ${test_file#"${ROOT_DIR}/"}"
     output="$(php "${test_file}" 2>&1)" || {
@@ -54,8 +63,13 @@ if [[ -d "${TESTS_DIR}" ]]; then
     printf '%s\n' "${output}" | tail -n 1
   done
   shopt -u nullglob
-else
-  echo "No module tests in modules/${MODULE_NAME}/tests."
+}
+
+run_php_tests "${MODULE_NAME}"
+
+# install_example is not released, but it exercises the custom_update channel API.
+if [[ "${MODULE_NAME}" != "install_example" && -d "${ROOT_DIR}/modules/install_example" ]]; then
+  run_php_tests install_example
 fi
 
 for suite in tests server/tests; do

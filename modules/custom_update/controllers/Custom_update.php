@@ -8,8 +8,6 @@ use app\services\zip\Unzip;
 
 class Custom_update extends AdminController
 {
-    private const MAX_CHANNELS = 25;
-
     // Seconds a successful check stays valid for non-forced requests.
     private const CHECK_CACHE_TTL = 900;
 
@@ -55,10 +53,6 @@ class Custom_update extends AdminController
                 'purchase_code' => $this->input->post('purchase_code', false),
                 'enabled'       => $this->input->post('enabled', false),
             ], $existingConfig);
-
-            if ($id === 0 && count($this->custom_update_channels_model->get_all()) >= self::MAX_CHANNELS) {
-                throw new Exception('Maximum number of update channels reached (' . self::MAX_CHANNELS . ').');
-            }
 
             $this->custom_update_channels_model->save($data, $id);
 

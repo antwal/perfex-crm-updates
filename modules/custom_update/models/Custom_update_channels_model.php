@@ -6,6 +6,8 @@ require_once dirname(__DIR__) . '/libraries/custom_update/bootstrap.php';
 
 class Custom_update_channels_model extends App_Model
 {
+    public const MAX_CHANNELS = 25;
+
     private static $schemaChecked = false;
 
     public function __construct()
@@ -90,11 +92,36 @@ class Custom_update_channels_model extends App_Model
     }
 
     /**
-     * @param array{name:string,type:string,config:array,enabled:int} $data Normalized channel definition
+     * Channel registered by another module through the custom_update API.
+     */
+    public function get_by_owner($module, $key)
+    {
+        $row = $this->db
+            ->where('owner_module', (string) $module)
+            ->where('owner_key', (string) $key)
+            ->get($this->table())
+            ->row_array();
+
+        return $row ?: null;
+    }
+
+    /**
+     * @return int number of deleted channels
+     */
+    public function delete_by_owner($module)
+    {
+        $this->db->where('owner_module', (string) $module)->delete($this->table());
+
+        return (int) $this->db->affected_rows();
+    }
+
+    /**
+     * @param array{name:string,type:string,config:array,enabled:int} $data  Normalized channel definition
+     * @param array{module:string,key:string}|null                    $owner Owner of a new channel added by a module
      *
      * @return int channel id
      */
-    public function save(array $data, $id = 0)
+    public function save(array $data, $id = 0, ?array $owner = null)
     {
         $row = [
             'name'    => $data['name'],
@@ -115,6 +142,16 @@ class Custom_update_channels_model extends App_Model
             $this->db->where('id', (int) $id)->update($this->table(), $row);
 
             return (int) $id;
+        }
+
+        // Applies to the settings page and to channels added by other modules alike.
+        if ((int) $this->db->count_all_results($this->table()) >= self::MAX_CHANNELS) {
+            throw new Exception('Maximum number of update channels reached (' . self::MAX_CHANNELS . ').');
+        }
+
+        if ($owner !== null) {
+            $row['owner_module'] = (string) $owner['module'];
+            $row['owner_key']    = (string) $owner['key'];
         }
 
         $max = $this->db->select_max('priority', 'max_priority')->get($this->table())->row_array();

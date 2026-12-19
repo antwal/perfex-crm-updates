@@ -12,6 +12,7 @@ of the module: use the official Perfex update for the core.
 | [manifest.md](manifest.md) | Complete reference of `update-manifest.json` with examples |
 | [integrity.md](integrity.md) | SHA-256 checksums and Ed25519 signatures |
 | [publishing.md](publishing.md) | Building packages and publishing a release with the helper scripts |
+| [integration.md](integration.md) | API for other modules to add their own update channel (since 1.0.0) |
 
 ## How it works
 

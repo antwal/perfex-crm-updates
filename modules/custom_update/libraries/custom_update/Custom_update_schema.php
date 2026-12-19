@@ -27,6 +27,15 @@ class Custom_update_schema
                 $CI->db->query('ALTER TABLE `' . $table . '` ADD `last_result` TEXT NULL AFTER `last_message`');
             }
 
+            // 1.0.0: channels added by other modules. Applied here too, so the API works before
+            // "Upgrade database" when the 1.0.0 files are copied by hand.
+            if (!$CI->db->field_exists('owner_module', $table)) {
+                $CI->db->query('ALTER TABLE `' . $table . '`
+                    ADD `owner_module` VARCHAR(100) NULL DEFAULT NULL AFTER `last_result`,
+                    ADD `owner_key` VARCHAR(100) NULL DEFAULT NULL AFTER `owner_module`,
+                    ADD UNIQUE KEY `owner` (`owner_module`, `owner_key`)');
+            }
+
             return false;
         }
 
@@ -41,8 +50,11 @@ class Custom_update_schema
             `last_status` VARCHAR(32) NULL DEFAULT NULL,
             `last_message` VARCHAR(255) NULL DEFAULT NULL,
             `last_result` TEXT NULL,
+            `owner_module` VARCHAR(100) NULL DEFAULT NULL,
+            `owner_key` VARCHAR(100) NULL DEFAULT NULL,
             `created_at` DATETIME NOT NULL,
-            PRIMARY KEY (`id`)
+            PRIMARY KEY (`id`),
+            UNIQUE KEY `owner` (`owner_module`, `owner_key`)
         ) ENGINE=InnoDB DEFAULT CHARSET=' . $CI->db->char_set . ';');
 
         self::importLegacyOptions($CI, $table);

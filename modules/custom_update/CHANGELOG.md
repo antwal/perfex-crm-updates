@@ -2,7 +2,21 @@
 
 All notable changes to this module are documented in this file.
 
+## [1.0.0] - Unreleased
+
+### Added
+- Public PHP API for other modules to add preconfigured channels of the built-in types (`github`, `http`, `license`): `custom_update_api_version()` (returns `1`), `custom_update_register_channel()`, `custom_update_update_channel()` and `custom_update_unregister_channels()`. The functions never throw; they return an array with `success` and `error`.
+- `custom_update_register_channel()` adds a channel only if the module has no channel with that key, so a channel edited by the administrator is never overwritten; `custom_update_update_channel()` changes its type and settings, keeps its name, state and priority, and clears its cached check.
+- Store the owning module and key of a channel (`owner_module`, `owner_key`, added by migration `100`) and show "Added by <module>" under its name, with "(module not installed)" when the module was removed. These channels remain fully editable.
+- Delete the channels of a module when Perfex uninstalls it (`module_uninstalled`); deactivating a module keeps its channels.
+- Add the example module `install_example` 0.1.0 (not released) and the integration guide `docs/integration.md`.
+- Add migration file `100` to match module version `1.0.0`.
+
+### Changed
+- Enforce the limit of 25 channels in the channel model, for the settings page and the API alike.
+
 ## [0.9.0] - Unreleased
+
 
 ### Added
 - Offer updates for every installed Perfex module, including disabled ones, from the existing channels: each channel card lists one row per module with its versions, notes and its own install button.

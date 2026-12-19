@@ -59,6 +59,10 @@ $total = count($custom_update_channels);
                     <?php } elseif (!empty($config['require_checksum'])) { ?>
                         <i class="fa-solid fa-hashtag text-info" title="<?= _l('custom_update_channel_checksum_required'); ?>"></i>
                     <?php } ?>
+                    <?php if (!empty($channel['owner_module'])) { ?>
+                        <br><small class="text-muted"><?= html_escape(_l('custom_update_channel_added_by', $channel['owner_module'])); ?><?php
+                        if (!get_instance()->app_modules->get($channel['owner_module'])) { ?> <?= _l('custom_update_channel_owner_missing'); ?><?php } ?></small>
+                    <?php } ?>
                 </td>
                 <td><?= nl2br(html_escape(preg_replace('/\s+\(/', "\n(", _l('custom_update_channel_type_' . $channel['type']), 1)), false); ?></td>
                 <td><?= html_escape(Custom_update_channel_factory::sourceLabel($channel['type'], $config)); ?></td>

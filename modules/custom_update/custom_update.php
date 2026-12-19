@@ -10,15 +10,18 @@ defined('BASEPATH') or exit('No direct script access allowed');
 /*
 Module Name: Custom Update Channel
 Description: Adds update channels for module updates to the system update page.
-Version: 0.9.0
+Version: 1.0.0
 Requires at least: 3.4.*
 */
 
 define('CUSTOM_UPDATE_MODULE_NAME', 'custom_update');
+// Public API version for other modules: raised only for incompatible changes (see docs/integration.md).
+define('CUSTOM_UPDATE_API_VERSION', 1);
 
 hooks()->add_action('after_settings_group_view', 'custom_update_render_update_section');
 hooks()->add_action('before_start_render_dashboard_content', 'custom_update_render_user_agent_warning');
 hooks()->add_filter('module_custom_update_action_links', 'module_custom_update_action_links');
+hooks()->add_action('module_uninstalled', 'custom_update_remove_uninstalled_module_channels');
 
 register_activation_hook(CUSTOM_UPDATE_MODULE_NAME, 'custom_update_activation_hook');
 register_language_files(CUSTOM_UPDATE_MODULE_NAME, [CUSTOM_UPDATE_MODULE_NAME]);
@@ -91,4 +94,91 @@ function custom_update_render_user_agent_warning()
     custom_update_load_language_fallbacks();
     $CI->load->view('custom_update/user_agent_warning');
     $CI->session->unset_userdata('custom_update_user_agent_warning');
+}
+
+/*
+ * Public API for other modules. These functions exist only while custom_update is active;
+ * check function_exists('custom_update_api_version') before calling them.
+ */
+
+function custom_update_api_version()
+{
+    return CUSTOM_UPDATE_API_VERSION;
+}
+
+/**
+ * Add a preconfigured channel of a built-in type (github, http, license) unless the channel
+ * of $module identified by $key already exists.
+ *
+ * @return array{success:bool,id?:int,created?:bool,error?:string}
+ */
+function custom_update_register_channel($module, $key, $definition)
+{
+    $api = custom_update_channel_api();
+
+    return $api ? $api->register($module, $key, $definition) : ['success' => false, 'error' => 'custom_update is not available.'];
+}
+
+/**
+ * Change the type and settings of an existing channel of $module, keeping its name, state and priority.
+ *
+ * @return array{success:bool,id?:int,created?:bool,error?:string}
+ */
+function custom_update_update_channel($module, $key, $definition)
+{
+    $api = custom_update_channel_api();
+
+    return $api ? $api->update($module, $key, $definition) : ['success' => false, 'error' => 'custom_update is not available.'];
+}
+
+/**
+ * Delete every channel of $module, also after the module has been removed.
+ *
+ * @return int number of deleted channels
+ */
+function custom_update_unregister_channels($module)
+{
+    $api = custom_update_channel_api();
+
+    return $api ? $api->unregister($module) : 0;
+}
+
+/**
+ * @return Custom_update_channel_api|null
+ */
+function custom_update_channel_api()
+{
+    try {
+        $CI = &get_instance();
+        $CI->load->model('custom_update/custom_update_channels_model');
+
+        return new Custom_update_channel_api($CI->custom_update_channels_model, 'custom_update_module_is_installed');
+    } catch (Throwable $e) {
+        log_message('error', 'custom_update API unavailable: ' . $e->getMessage());
+
+        return null;
+    }
+}
+
+/**
+ * Read the modules table directly: Perfex caches the installed state at the start of the request,
+ * so a module being activated for the first time would not be seen yet.
+ */
+function custom_update_module_is_installed($module)
+{
+    return get_instance()->db
+        ->where('module_name', (string) $module)
+        ->count_all_results(db_prefix() . 'modules') > 0;
+}
+
+/**
+ * Perfex removes a module's row and files before firing module_uninstalled with the module array.
+ */
+function custom_update_remove_uninstalled_module_channels($module)
+{
+    $name = is_array($module) ? (string) ($module['system_name'] ?? '') : '';
+
+    if ($name !== '' && $name !== CUSTOM_UPDATE_MODULE_NAME) {
+        custom_update_unregister_channels($name);
+    }
 }

@@ -11,6 +11,10 @@ A channel is configured in **Setup > Settings > Update > Update channels**. Thre
 Every channel can additionally require a SHA-256 checksum and/or a signing public key, see
 [integrity.md](integrity.md).
 
+Since 1.0.0 another module can add a preconfigured channel of these types when it is activated; the channel
+shows **Added by <module>** under its name and can be edited or deleted like any other. See
+[integration.md](integration.md). The table holds at most 25 channels.
+
 ## GitHub Releases
 
 Enter the owner and the repository name (for example `antwal` / `perfex-crm-updates`).

@@ -23,6 +23,7 @@ The repository includes a module at `modules/custom_update` that extends `admin/
 - module-only extraction policy: a package may write only inside `modules/<module>/`, must carry a `Version:` header equal to the manifest `to_version` and may declare a minimum Perfex version with `Requires at least:`
 - since 0.8.9 core update packages and the manual ZIP upload are no longer supported (use the official Perfex update for the core)
 - search of older GitHub releases (up to 5 pages of 4) for installed modules without an offer in the latest release
+- since 1.0.0 a PHP API that lets other modules add their own preconfigured update channel ([integration guide](docs/integration.md)); `modules/install_example` is an unreleased example module
 
 ## End-User Installation and Updates
 
@@ -103,7 +104,7 @@ in its own PHP process because the tests use isolated bootstrap stubs:
 (
     set -e
     php modules/custom_update/tests/run.php
-    for test_file in modules/custom_update/tests/*_test.php; do
+    for test_file in modules/custom_update/tests/*_test.php modules/install_example/tests/*_test.php; do
         php "$test_file"
     done
     python3 -m unittest discover -s tests
