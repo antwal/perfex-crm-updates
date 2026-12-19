@@ -55,6 +55,9 @@ the release asset is downloaded instead of the R2 file. R2 and other external ho
 supported only on GitHub channels; HTTPS server channels accept package URLs on
 their own host and port only.
 
+The release workflow can upload the package to R2 and write this `url` for you:
+see [publishing.md](publishing.md#cloudflare-r2-storage-optional).
+
 Every release used by the updater must carry `update-manifest.json`: since 0.9.0 ZIP assets are no longer
 matched by file name, and a latest release without a manifest puts the channel in error.
 

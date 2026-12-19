@@ -10,6 +10,8 @@ import sys
 
 
 VERSION = re.compile(r"[0-9]\.[0-9]\.[0-9]")
+PACKAGE_STORAGES = ("github", "r2")
+R2_BASE_URL = re.compile(r"https://[A-Za-z0-9.-]+(?::[0-9]{1,5})?(?:/[A-Za-z0-9._~-]+)*")
 MODULE = re.compile(r"[A-Za-z0-9_-]{1,100}")
 
 
@@ -43,7 +45,7 @@ def read_descriptor(path, module, to_version):
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
         raise ValueError("The release descriptor must be a JSON object.")
-    unknown = set(data) - {"module", "to_version", "from_version", "any_from", "requires"}
+    unknown = set(data) - {"module", "to_version", "from_version", "any_from", "requires", "package_storage"}
     if unknown:
         raise ValueError("Unknown release descriptor fields: " + ", ".join(sorted(unknown)) + ".")
     if data.get("module") != module:
@@ -60,7 +62,19 @@ def read_descriptor(path, module, to_version):
         raise ValueError("The release descriptor from_version must be X.Y.Z and lower than to_version.")
     if "requires" in data:
         validate_requires(data["requires"], module)
+    if data.get("package_storage", "github") not in PACKAGE_STORAGES:
+        raise ValueError('"package_storage" must be "github" or "r2".')
     return data
+
+
+def r2_package_url(module, asset_name):
+    """Public URL of an update package stored in Cloudflare R2 under <module>/<asset_name>."""
+    base = os.environ.get("MODULE_R2_PUBLIC_BASE_URL", "").strip().rstrip("/")
+    if not base:
+        raise ValueError('"package_storage": "r2" needs MODULE_R2_PUBLIC_BASE_URL (the public bucket URL).')
+    if not R2_BASE_URL.fullmatch(base):
+        raise ValueError("MODULE_R2_PUBLIC_BASE_URL must be an https URL without credentials, query or fragment.")
+    return f"{base}/{module}/{asset_name}"
 
 
 TAG = re.compile(r"([A-Za-z0-9_-]{1,100})-v([0-9]\.[0-9]\.[0-9])")
@@ -141,9 +155,12 @@ def update_manifest(args):
     if notes:
         entry["additional_data"] = notes
     if args.descriptor is not None and args.descriptor.exists():
-        requires = read_descriptor(args.descriptor, args.module, args.to_version).get("requires")
-        if requires is not None:
-            entry["requires"] = requires
+        release = read_descriptor(args.descriptor, args.module, args.to_version)
+        if release.get("requires") is not None:
+            entry["requires"] = release["requires"]
+        if release.get("package_storage") == "r2":
+            # The release then omits the update ZIP, so the channel downloads it from this URL.
+            entry["url"] = r2_package_url(args.module, args.asset_name)
 
     data = {"module_packages": [entry]}
     # module_latest_version only describes custom_update itself.

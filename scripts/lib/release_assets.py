@@ -103,9 +103,20 @@ def verify_release(directory, module, version):
     if entry.get("sha256") != digest:
         raise ValueError(f"The manifest SHA-256 does not match {update}")
 
+    url = entry.get("url")
+    if url is not None and (not isinstance(url, str) or not url.startswith("https://")
+                            or not url.endswith(f"/{module}/{update}") or "?" in url or "#" in url):
+        raise ValueError(f"The package url must be an https URL ending with /{module}/{update}")
+
     check_archive(directory / install, f"{module}/")
     check_archive(directory / update, f"modules/{module}/")
     return sorted(expected)
+
+
+def package_url(directory):
+    """Print the external package URL of a verified release, or nothing for GitHub-only releases."""
+    entry = json.loads((directory / MANIFEST_NAME).read_text(encoding="utf-8"))["module_packages"][0]
+    return entry.get("url", "")
 
 
 def main():
@@ -114,11 +125,15 @@ def main():
     parser.add_argument("--write-module-manifest", type=Path, metavar="OUTPUT")
     parser.add_argument("--verify-release", type=Path, metavar="DIR",
                         help="Check the assets of one module release; needs --module and --version")
+    parser.add_argument("--package-url", type=Path, metavar="DIR",
+                        help="Print the url of the package entry of a verified release, if any")
     parser.add_argument("--module")
     parser.add_argument("--version")
     args = parser.parse_args()
     try:
-        if args.verify_release is not None:
+        if args.package_url is not None:
+            print(package_url(args.package_url))
+        elif args.verify_release is not None:
             if not args.module or not args.version:
                 parser.error("--verify-release needs --module and --version")
             print(*verify_release(args.verify_release, args.module, args.version), sep="\n")
