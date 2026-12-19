@@ -88,18 +88,18 @@ class Custom_update_channel_api
     /**
      * Delete every channel of $module. The module may already be uninstalled.
      *
-     * @return int number of deleted channels
+     * @return array{success:bool,deleted?:int,error?:string}
      */
     public function unregister($module)
     {
         if (!is_string($module) || !preg_match(self::MODULE_PATTERN, $module)) {
-            return 0;
+            return ['success' => false, 'error' => 'Invalid module name.'];
         }
 
         try {
-            return (int) $this->model->delete_by_owner($module);
+            return ['success' => true, 'deleted' => (int) $this->model->delete_by_owner($module)];
         } catch (Throwable $e) {
-            return 0;
+            return ['success' => false, 'error' => $e->getMessage()];
         }
     }
 

@@ -110,7 +110,10 @@ class Custom_update_channels_model extends App_Model
      */
     public function delete_by_owner($module)
     {
-        $this->db->where('owner_module', (string) $module)->delete($this->table());
+        $deleted = $this->db->where('owner_module', (string) $module)->delete($this->table());
+        if ($deleted === false) {
+            throw new RuntimeException('Unable to delete module update channels.');
+        }
 
         return (int) $this->db->affected_rows();
     }

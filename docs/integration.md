@@ -17,15 +17,15 @@ The example module [`modules/install_example`](../modules/install_example) is a 
 
 ## API
 
-All functions are global functions defined by `custom_update.php`. They never throw: on failure they return
-`['success' => false, 'error' => '<English message>']`, which the caller may log or show.
+All functions are global functions defined by `custom_update.php`. The channel mutation functions never throw:
+they return `['success' => false, 'error' => '<English message>']` on failure, which the caller may log or show.
 
 | Function | Result |
 |----------|--------|
 | `custom_update_api_version()` | `int` API version, currently `1`. Check `function_exists()` first. |
-| `custom_update_register_channel($module, $key, $definition)` | Adds the channel of `$module` identified by `$key` only if it does not exist. Returns `['success' => true, 'id' => <int>, 'created' => true\|false]`. |
-| `custom_update_update_channel($module, $key, $definition)` | Changes the type and settings of an existing channel. Keeps its name, enabled state and priority and clears its cached check. Returns `'Channel not found.'` if the administrator deleted it: it is not recreated. |
-| `custom_update_unregister_channels($module)` | Deletes every channel of `$module`, also after the module has been removed. Returns the number of deleted channels. |
+| `custom_update_register_channel($module, $key, $definition)` | Adds the channel of `$module` identified by `$key` only if it does not exist. Returns `['success' => true, 'id' => <int>, 'created' => true\|false]` or the standard error result. |
+| `custom_update_update_channel($module, $key, $definition)` | Changes the type and settings of an existing channel. Keeps its name, enabled state and priority and clears its cached check. Returns `['success' => true, 'id' => <int>, 'created' => false]` on success or the standard error result, including `['success' => false, 'error' => 'Channel not found.']` if the administrator deleted it; it is not recreated. |
+| `custom_update_unregister_channels($module)` | Deletes every channel of `$module`, also after the module has been removed. Returns `['success' => true, 'deleted' => <int>]` or the standard error result. |
 
 - `$module`: the module system name (its folder name), 1–100 characters `A-Z a-z 0-9 _ -`. `custom_update`
   cannot own channels.
@@ -92,7 +92,10 @@ not recreated by later page visits or by activating `custom_update` again.
 
 ```php
 if (function_exists('custom_update_unregister_channels')) {
-    custom_update_unregister_channels('mymodule');
+    $result = custom_update_unregister_channels('mymodule');
+    if (empty($result['success'])) {
+        log_message('error', 'mymodule: failed to remove update channels: ' . $result['error']);
+    }
 }
 delete_option('mymodule_channel_registered');
 ```
@@ -155,8 +158,8 @@ owner under the channel name and confirms every installation.
 
 ## Compatibility
 
-`custom_update_api_version()` increases only when the API changes incompatibly or gains features a module may
-need to detect. Version `1` functions and fields remain available in later 1.x releases. Check the version
+`custom_update_api_version()` increases only when the API changes incompatibly. Compatible additions do not
+change the version. Version `1` functions and fields remain available in later 1.x releases. Check the version
 before calling the API and treat a missing function as "custom_update not available".
 
 ## Publishing updates for your module

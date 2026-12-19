@@ -9,10 +9,45 @@ define('BASEPATH', __DIR__);
 
 require dirname(__DIR__) . '/libraries/custom_update/bootstrap.php';
 
+$GLOBALS['logs'] = [];
+
+class FakeHooks
+{
+    public function add_action($tag, $callback) {}
+    public function add_filter($tag, $callback) {}
+}
+
+class FakeLoader
+{
+    public $fail = false;
+
+    public function model($name)
+    {
+        if ($this->fail) {
+            throw new RuntimeException('Model unavailable.');
+        }
+
+        $GLOBALS['CI']->custom_update_channels_model = $GLOBALS['channel_model'];
+    }
+}
+
+function hooks()
+{
+    static $hooks;
+
+    return $hooks = $hooks ?: new FakeHooks();
+}
+
+function register_activation_hook($module, $callback) {}
+function register_language_files($module, $files) {}
+function log_message($level, $message) { $GLOBALS['logs'][] = [$level, $message]; }
+function &get_instance() { return $GLOBALS['CI']; }
+
 class FakeChannelsModel
 {
     public $rows = [];
     public $limit = 25;
+    public $deleteError = null;
     private $nextId = 1;
 
     public function get_by_owner($module, $key)
@@ -56,6 +91,10 @@ class FakeChannelsModel
 
     public function delete_by_owner($module)
     {
+        if ($this->deleteError !== null) {
+            throw new Exception($this->deleteError);
+        }
+
         $before     = count($this->rows);
         $this->rows = array_filter($this->rows, function ($row) use ($module) {
             return $row['owner_module'] !== $module;
@@ -81,6 +120,9 @@ $model     = new FakeChannelsModel();
 $api       = new Custom_update_channel_api($model, function ($module) use (&$installed) {
     return !empty($installed[$module]);
 });
+$GLOBALS['channel_model'] = $model;
+$GLOBALS['CI'] = (object) ['load' => new FakeLoader()];
+require dirname(__DIR__) . '/custom_update.php';
 
 $github = ['name' => 'My Module updates', 'type' => 'github', 'owner' => 'example', 'repo' => 'mymodule', 'enabled' => 1];
 
@@ -126,10 +168,27 @@ $model->limit = 2;
 $full = $api->register('install_example', 'http', ['name' => 'X', 'type' => 'http', 'url' => 'https://updates.example.com']);
 check('channel limit reported as an error', $full === ['success' => false, 'error' => 'Maximum number of update channels reached (2).']);
 
+$model->deleteError = 'Database unavailable.';
+$unregisterError = $api->unregister('install_example');
+check('unregister reports cleanup failures', $unregisterError === ['success' => false, 'error' => 'Database unavailable.']
+    && count($model->rows) === 2);
+$model->deleteError = null;
+
 $installed = [];
-check('unregister works after the module is gone', $api->unregister('install_example') === 2 && $model->rows === []);
-check('second unregister deletes nothing', $api->unregister('install_example') === 0);
-check('unregister ignores invalid names', $api->unregister('../x') === 0 && $api->unregister(null) === 0);
+check('unregister works after the module is gone', $api->unregister('install_example') === ['success' => true, 'deleted' => 2] && $model->rows === []);
+check('second unregister succeeds when no channels remain', $api->unregister('install_example') === ['success' => true, 'deleted' => 0]);
+check('unregister reports invalid names', $api->unregister('../x') === ['success' => false, 'error' => 'Invalid module name.']
+    && $api->unregister(null) === ['success' => false, 'error' => 'Invalid module name.']);
+
+$GLOBALS['CI']->load->fail = true;
+$unavailable = custom_update_unregister_channels('install_example');
+check('public unregister reports an unavailable API', $unavailable === ['success' => false, 'error' => 'custom_update is not available.']);
+$GLOBALS['CI']->load->fail = false;
+
+$model->deleteError = 'Database unavailable.';
+$GLOBALS['logs'] = [];
+custom_update_remove_uninstalled_module_channels(['system_name' => 'install_example']);
+check('module uninstall hook logs cleanup failures', $GLOBALS['logs'] === [['error', 'custom_update: failed to remove update channels for install_example: Database unavailable.']]);
 
 echo $failures === 0 ? PHP_EOL . 'All checks passed.' . PHP_EOL : PHP_EOL . $failures . ' failure(s).' . PHP_EOL;
 exit($failures === 0 ? 0 : 1);

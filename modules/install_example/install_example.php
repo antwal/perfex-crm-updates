@@ -9,6 +9,9 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
 /*
 Module Name: Install Example
+Module URI: https://github.com/antwal/perfex-crm-updates
+Author: Walter Antolini
+Author URI: https://github.com/antwal
 Description: Example module that adds its update channel to Custom Update Channel 1.0.0 or later.
 Version: 0.1.0
 Requires at least: 3.4.*

@@ -17,6 +17,7 @@ class FakeDb
 {
     public $updates = [];
     public $rows = [];
+    public $deleteFails = false;
     private $where = [];
     private $affected = 0;
     private $maxAlias;
@@ -80,6 +81,12 @@ class FakeDb
 
     public function delete($table)
     {
+        if ($this->deleteFails) {
+            $this->where = [];
+
+            return false;
+        }
+
         $matching       = $this->matching();
         $this->affected = count($matching);
         $this->rows     = array_diff_key($this->rows, $matching);
@@ -148,6 +155,17 @@ try {
 check('the 26th channel is refused for UI and API alike', $error === 'Maximum number of update channels reached (25).'
     && count($db->rows) === 25);
 check('editing still works at the limit', $model->save($new, $id) === $id);
+
+$db->deleteFails = true;
+$deleteError = null;
+try {
+    $model->delete_by_owner('install_example');
+} catch (RuntimeException $e) {
+    $deleteError = $e->getMessage();
+}
+check('delete_by_owner surfaces database failures', $deleteError === 'Unable to delete module update channels.'
+    && count($db->rows) === 25);
+$db->deleteFails = false;
 
 check('delete_by_owner removes only that module channels', $model->delete_by_owner('install_example') === 1
     && count($db->rows) === 24 && $model->delete_by_owner('install_example') === 0);

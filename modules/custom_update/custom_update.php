@@ -9,6 +9,9 @@ defined('BASEPATH') or exit('No direct script access allowed');
 
 /*
 Module Name: Custom Update Channel
+Module URI: https://github.com/antwal/perfex-crm-updates
+Author: Walter Antolini
+Author URI: https://github.com/antwal
 Description: Adds update channels for module updates to the system update page.
 Version: 1.0.0
 Requires at least: 3.4.*
@@ -134,13 +137,13 @@ function custom_update_update_channel($module, $key, $definition)
 /**
  * Delete every channel of $module, also after the module has been removed.
  *
- * @return int number of deleted channels
+ * @return array{success:bool,deleted?:int,error?:string}
  */
 function custom_update_unregister_channels($module)
 {
     $api = custom_update_channel_api();
 
-    return $api ? $api->unregister($module) : 0;
+    return $api ? $api->unregister($module) : ['success' => false, 'error' => 'custom_update is not available.'];
 }
 
 /**
@@ -179,6 +182,10 @@ function custom_update_remove_uninstalled_module_channels($module)
     $name = is_array($module) ? (string) ($module['system_name'] ?? '') : '';
 
     if ($name !== '' && $name !== CUSTOM_UPDATE_MODULE_NAME) {
-        custom_update_unregister_channels($name);
+        $result = custom_update_unregister_channels($name);
+        if (!is_array($result) || empty($result['success'])) {
+            $error = is_array($result) && isset($result['error']) ? $result['error'] : 'Unknown error.';
+            log_message('error', 'custom_update: failed to remove update channels for ' . $name . ': ' . $error);
+        }
     }
 }

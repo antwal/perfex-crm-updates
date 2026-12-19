@@ -13,7 +13,7 @@ shows the private server channel types (`http` and `license`).
 |------|---------|
 | `install_example.php` | Module header, readiness check and channel registration, `module_activated` and `admin_init` retries. |
 | `install.php` | Runs at every activation and adds the channel if it is missing. |
-| `uninstall.php` | Deletes the module's channels and its option. |
+| `uninstall.php` | Deletes the module's channels, logs a failed API cleanup, and deletes its option. |
 | `migrations/010_version_010.php` | Migration matching version 0.1.0 (no database changes). |
 | `language/` | English and Italian messages. |
 | `tests/install_example_test.php` | Standalone test with a simulated `custom_update` API: `php tests/install_example_test.php`. |

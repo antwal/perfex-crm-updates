@@ -13,6 +13,7 @@ $GLOBALS['hooks']    = [];
 $GLOBALS['active']   = [];
 $GLOBALS['request']  = ['class' => 'dashboard', 'group' => null, 'admin' => true];
 $GLOBALS['channels'] = [];
+$GLOBALS['logs']     = [];
 $GLOBALS['register_calls'] = 0;
 
 class FakeHooks
@@ -97,6 +98,7 @@ function set_alert($type, $message)
 
 function log_message($level, $message)
 {
+    $GLOBALS['logs'][] = [$level, $message];
 }
 
 function is_admin()
@@ -187,6 +189,10 @@ function custom_update_register_channel($module, $key, $definition)
 
 function custom_update_unregister_channels($module)
 {
+    if (!empty($GLOBALS['unregister_error'])) {
+        return ['success' => false, 'error' => $GLOBALS['unregister_error']];
+    }
+
     $deleted = 0;
     foreach (array_keys($GLOBALS['channels']) as $id) {
         if (strpos($id, $module . '/') === 0) {
@@ -195,7 +201,7 @@ function custom_update_unregister_channels($module)
         }
     }
 
-    return $deleted;
+    return ['success' => true, 'deleted' => $deleted];
 }
 
 $GLOBALS['api_version'] = 1;
@@ -262,6 +268,16 @@ unset($GLOBALS['api_error']);
 activate_install_example();
 require $moduleDir . '/uninstall.php';
 check('uninstall removes channels and option', $GLOBALS['channels'] === [] && !array_key_exists('install_example_channel_registered', $GLOBALS['options']));
+
+$GLOBALS['channels']['install_example/github'] = $definition;
+update_option('install_example_channel_registered', 1);
+$GLOBALS['logs'] = [];
+$GLOBALS['unregister_error'] = 'Database is unavailable.';
+require $moduleDir . '/uninstall.php';
+check('uninstall logs channel cleanup failures', $GLOBALS['logs'] === [['error', 'install_example: failed to remove update channels: Database is unavailable.']]
+    && isset($GLOBALS['channels']['install_example/github'])
+    && !array_key_exists('install_example_channel_registered', $GLOBALS['options']));
+unset($GLOBALS['unregister_error']);
 
 $migration = file_get_contents($moduleDir . '/migrations/010_version_010.php');
 preg_match('/^Version:\s*(\S+)/m', file_get_contents($moduleDir . '/install_example.php'), $version);

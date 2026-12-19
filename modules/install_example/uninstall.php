@@ -8,7 +8,11 @@ defined('BASEPATH') or exit('No direct script access allowed');
  * custom_update also removes these channels on module_uninstalled; a second call deletes nothing.
  */
 if (function_exists('custom_update_unregister_channels')) {
-    custom_update_unregister_channels('install_example');
+    $result = custom_update_unregister_channels('install_example');
+    if (!is_array($result) || empty($result['success'])) {
+        $error = is_array($result) && isset($result['error']) ? $result['error'] : 'Unknown error.';
+        log_message('error', 'install_example: failed to remove update channels: ' . $error);
+    }
 }
 
 delete_option('install_example_channel_registered');
