@@ -85,7 +85,7 @@ All notable changes to this module are documented in this file.
 - Add `--module-only-manifest` to the release upload script to publish manifests without core keys.
 - Add migration file `089` to match module version `0.8.9`.
 
-## [0.8.8] - 2026-11-16
+## [0.8.8] - Unreleased
 
 ### Changed
 - Identify channel checks and downloads as `Custom-Update-Channel/<module-version>`, without the core version or CRM URL in the User-Agent.
@@ -102,7 +102,7 @@ All notable changes to this module are documented in this file.
 - Add isolated regressions for User-Agent construction, warning responses and dashboard rendering, plus checksum-only integrity coverage.
 - Add migration file `088` to match module version `0.8.8`.
 
-## [0.8.7] - 2026-11-16
+## [0.8.7] - Unreleased
 
 ### Fixed
 - Show the write-permission error as localized plain text with line breaks and identify the first file that is not writable, without suggesting an inferred server user or permission commands.
@@ -112,13 +112,13 @@ All notable changes to this module are documented in this file.
 - Add regression coverage for controller write-permission errors and evaluated permission-message translations.
 - Add migration file `087` to match module version `0.8.7`.
 
-## [0.8.6] - 2026-11-14
+## [0.8.6] - Unreleased
 
 ### Added
 - Allow the integrity regression test to verify signed package artifacts from a specified directory.
 - Add migration file `086` to match module version `0.8.6`.
 
-## [0.8.5] - 2026-11-14
+## [0.8.5] - Unreleased
 
 ### Changed
 - Add translations for the additional package download host settings to every shipped language.
@@ -127,7 +127,7 @@ All notable changes to this module are documented in this file.
 - Add a regression test that checks language-key parity against English.
 - Add migration file `085` to match module version `0.8.5`.
 
-## [0.8.4] - 2026-11-14
+## [0.8.4] - Unreleased
 
 ### Security
 - Restrict GitHub package URLs and every redirect to HTTPS destinations on the channel's exact-host allowlist; validate dependency URLs and resolved packages.
@@ -141,14 +141,14 @@ All notable changes to this module are documented in this file.
 ### Removed
 - Remove unused package-resolution and formatting code.
 
-## [0.8.3] - 2026-11-14
+## [0.8.3] - Unreleased
 
 ### Added
 - Added Apache License 2.0 and NOTICE files to the module distribution.
 - Added SPDX license identifier to the module entry point.
 - Added migration file `083` to match module version `0.8.3`.
 
-## [0.8.2] - 2026-11-13
+## [0.8.2] - Unreleased
 
 ### Fixed
 - Treat an empty JSON object from a private update server as having no updates.
@@ -156,7 +156,7 @@ All notable changes to this module are documented in this file.
 ### Added
 - Added migration file `082` to match module version `0.8.2`.
 
-## [0.8.1] - 2026-11-11
+## [0.8.1] - Unreleased
 
 ### Removed
 - Removed internal testing instructions and roadmap notes from the official module README.
@@ -164,19 +164,19 @@ All notable changes to this module are documented in this file.
 ### Added
 - Added migration file `081` to match module version `0.8.1`.
 
-## [0.8.0] - 2026-11-10
+## [0.8.0] - Unreleased
 
 ### Changed
 - The "Download and Install" button now shows the selected channel name in parentheses instead of its source.
 - Added migration file `080` to match module version `0.8.0`.
 
-## [0.7.9] - 2026-11-10
+## [0.7.9] - Unreleased
 
 ### Fixed
 - Update blocks respect the channel scope: a core-only channel no longer shows the custom_update module block, and a modules-only channel no longer shows the Core block.
 - Added migration file `079` to match module version `0.7.9`.
 
-## [0.7.8] - 2026-11-10
+## [0.7.8] - Unreleased
 
 ### Changed
 - The apply button now reads "Download and Install" followed by the selected repository in parentheses.
@@ -184,14 +184,14 @@ All notable changes to this module are documented in this file.
 - Completed the translations of every language file shipped with the module (same keys as English); removed unused keys.
 - Added migration file `078` to match module version `0.7.8`.
 
-## [0.7.7] - 2026-11-10
+## [0.7.7] - Unreleased
 
 ### Changed
 - Update cards: the channel name is followed by a colon and the source, and the GitHub release list is no longer shown.
 - The "New version" of an available update links to the GitHub release that carries its package.
 - Added migration file `077` to match module version `0.7.7`.
 
-## [0.7.6] - 2026-11-10
+## [0.7.6] - Unreleased
 
 ### Changed
 - Renamed the manual tab to "Core only (Manual)"; manual uploads are now strictly core only and refuse `modules/custom_update` and installed third-party modules (channel updates keep their policy).
@@ -199,37 +199,37 @@ All notable changes to this module are documented in this file.
 - Check all keeps its summary and no longer shows the "Custom update available" message.
 - Added migration file `076` to match module version `0.7.6`.
 
-## [0.7.5] - 2026-11-10
+## [0.7.5] - Unreleased
 
 ### Changed
 - Channels table: the actions column is now 20% wide.
 - Added migration file `075` to match module version `0.7.5`.
 
-## [0.7.4] - 2026-11-10
+## [0.7.4] - Unreleased
 
 ### Changed
 - Channels table: the actions column is 15% wide and the icons are a single group again, wrapping according to the available width.
 - Added migration file `074` to match module version `0.7.4`.
 
-## [0.7.3] - 2026-11-10
+## [0.7.3] - Unreleased
 
 ### Changed
 - Channels table: the actions column is narrower and always uses two rows of icons, and the part of the type in parentheses goes on its own line.
 - Added migration file `073` to match module version `0.7.3`.
 
-## [0.7.2] - 2026-11-10
+## [0.7.2] - Unreleased
 
 ### Changed
 - Remove the "Available" column from the channels table; the update details are shown below the table after a check.
 - Added migration file `072` to match module version `0.7.2`.
 
-## [0.7.1] - 2026-11-10
+## [0.7.1] - Unreleased
 
 ### Added
 - Optional `CUSTOM_UPDATE_GITHUB_API_BASE` constant (set in `app-config.php`) to point GitHub channels at a test server such as the fake GitHub Releases server; it is not configurable from the UI.
 - Added migration file `071` to match module version `0.7.1`.
 
-## [0.7.0] - 2026-11-10
+## [0.7.0] - Unreleased
 
 ### Added
 - Optional "Updates to show" scope (core only or modules only) for GitHub channels.
@@ -241,14 +241,14 @@ All notable changes to this module are documented in this file.
 - A newer module-only release no longer hides core updates published in earlier releases.
 - A module that is several releases behind finds its next package by reading older release manifests.
 
-## [0.6.9] - 2026-11-09
+## [0.6.9] - Unreleased
 
 ### Changed
 - Render module release notes from the matching `CHANGELOG.md` section.
 - Format changelog headings, lists, and inline styles safely in the update screen.
 - Added migration file `069` to match module version `0.6.9`.
 
-## [0.6.8] - 2026-11-08
+## [0.6.8] - Unreleased
 
 ### Changed
 - Support core and module package manifests with per-package release notes.
@@ -256,26 +256,26 @@ All notable changes to this module are documented in this file.
 - Find older core packages using paginated GitHub releases or a server history index, preserving their integrity metadata.
 - Added migration file `068` to match module version `0.6.8`.
 
-## [0.6.7] - 2026-11-05
+## [0.6.7] - Unreleased
 
 ### Changed
 - "You are already using the latest version." is now shown only inside the **Core** and **custom_update module** blocks when they are up to date; the generic message above the output was removed and the text no longer says "custom".
 - Added migration file `067` to match module version `0.6.7`.
 
-## [0.6.6] - 2026-11-05
+## [0.6.6] - Unreleased
 
 ### Changed
 - Remote check output redesigned into distinct blocks: source header, **Core** (current version, new version, package, `additional_data`) and **custom_update module** (current version, new version, package, `module_additional_data`).
 - Notes are shown only for a pending update; a priority notice explains that the core update is applied first when both are pending.
 - Added migration file `066` to match module version `0.6.6`. (Version `0.6.5` already ships migration `065`.)
 
-## [0.6.5] - 2026-11-05
+## [0.6.5] - Unreleased
 
 ### Fixed
 - Added no-op migration files `031`-`039`, `041`-`049`, `051`-`059` so the database can be upgraded from old versions (for example 0.2.6) without hitting the "migration sequence gap" error.
 - Added migration file `065` to match module version `0.6.5`.
 
-## [0.6.4] - 2026-11-05
+## [0.6.4] - Unreleased
 
 ### Fixed
 - Module self-update now runs the module database migrations right after extraction (module headers were cached with the old version, so nothing ran).
@@ -286,25 +286,25 @@ All notable changes to this module are documented in this file.
 - Tests for the release note rendering.
 - Added migration file `064` to match module version `0.6.4`.
 
-## [0.6.3] - 2026-11-05
+## [0.6.3] - Unreleased
 
 ### Changed
 - Test release identical to 0.6.2 in code, used only to verify remote self-updates from a release channel.
 - Added no-op migration file `063` to match module version `0.6.3`.
 
-## [0.6.2] - 2026-11-05
+## [0.6.2] - Unreleased
 
 ### Removed
 - The "Latest Version" box; the update state is already shown in the channel table and messages.
 - Added no-op migration file `062` to match module version `0.6.2`.
 
-## [0.6.1] - 2026-11-05
+## [0.6.1] - Unreleased
 
 ### Removed
 - The "Your custom version" box: the default current-version field already reflects the custom version after an update.
 - Added no-op migration file `061` to match module version `0.6.1`.
 
-## [0.6.0] - 2026-11-05
+## [0.6.0] - Unreleased
 
 ### Added
 - Package integrity: manifest entries may declare `sha256` and `signature` (Ed25519 over the lowercase hex SHA-256); the downloaded ZIP is verified before extraction and deleted on failure.
@@ -314,7 +314,7 @@ All notable changes to this module are documented in this file.
 - `scripts/custom-update-sign.php` (keygen/sign) and automatic `sha256` (plus optional `signature` via `CUSTOM_UPDATE_SIGNING_KEY_FILE`) in the module manifest entry written by the build script.
 - Added no-op migration file `060` to match module version `0.6.0`.
 
-## [0.5.0] - 2026-11-05
+## [0.5.0] - Unreleased
 
 ### Added
 - **Check all channels** button: checks every enabled channel one request at a time and summarizes how many have updates.
@@ -323,7 +323,7 @@ All notable changes to this module are documented in this file.
 - New "Available" column listing the package offered by each channel and a select button to prepare applying it.
 - Migration `050` adds the cache column to existing installations (also applied lazily on load).
 
-## [0.4.0] - 2026-11-05
+## [0.4.0] - Unreleased
 
 ### Added
 - Channel type **Private server (public access)**: HTTPS base URL serving `update-manifest.json` and package ZIPs.
@@ -332,7 +332,7 @@ All notable changes to this module are documented in this file.
 - Unit tests for the HTTP provider and the extended channel factory.
 - Added no-op migration file `040` to match module version `0.4.0`.
 
-## [0.3.0] - 2026-11-05
+## [0.3.0] - Unreleased
 
 ### Added
 - Update channels: a user-managed list (table `custom_update_channels`) of update sources, each checked and applied independently from the update settings page.
@@ -345,7 +345,7 @@ All notable changes to this module are documented in this file.
 ### Changed
 - Removed the single owner/repository inputs from the settings page in favor of the channel list.
 
-## [0.2.9] - 2026-11-05
+## [0.2.9] - Unreleased
 
 ### Changed
 - Refactored the monolithic controller into `libraries/custom_update/`: a provider interface, a GitHub provider, a provider-agnostic manifest resolver and a ZIP package policy class. No behavior change; this prepares support for multiple update channels.
@@ -353,7 +353,7 @@ All notable changes to this module are documented in this file.
 - Added characterization tests (`tests/`, excluded from release ZIPs) comparing the new code against the legacy implementation output.
 - Added no-op migration file `029` to match module version `0.2.9`.
 
-## [0.2.8] - 2026-10-28
+## [0.2.8] - Unreleased
 
 ### Changed
 - Added dynamic release tooling for core/module packaging and release uploads in `scripts/`.
@@ -361,7 +361,7 @@ All notable changes to this module are documented in this file.
 - Extended remote resolver to detect and apply compatible `custom_update` module packages from GitHub releases in addition to core packages.
 - Added no-op migration file `028` to match module version `0.2.8`.
 
-## [0.2.7] - 2026-10-26
+## [0.2.7] - Unreleased
 
 ### Changed
 - Updated GitHub remote placeholders to `antwal` (owner) and `perfex-crm-updates` (repository).
@@ -370,7 +370,7 @@ All notable changes to this module are documented in this file.
 - Added module language packs for all Perfex core-supported locales under `modules/custom_update/language/*/custom_update_lang.php`.
 - Added no-op migration file `027` to match module version `0.2.7`.
 
-## [0.2.6] - 2026-10-26
+## [0.2.6] - Unreleased
 
 ### Changed
 - Replaced the remote source configuration with GitHub-only settings: **GitHub owner** and **GitHub repository**.
@@ -380,7 +380,7 @@ All notable changes to this module are documented in this file.
 - Extended ZIP whitelist policy to allow self-update for `modules/custom_update` while preserving core-restricted behavior.
 - Added no-op migration file `026` to match module version `0.2.6`.
 
-## [0.2.5] - 2026-10-25
+## [0.2.5] - Unreleased
 
 ### Changed
 - Split the custom update UI into native tabs: **Remote** (custom endpoints flow) and **Manual** (ZIP upload flow).
@@ -389,39 +389,39 @@ All notable changes to this module are documented in this file.
 - In remote checks, render `additional_data` as HTML below endpoint controls (matching core update behavior where provider content can appear even when already up-to-date).
 - Added no-op migration file `025` to match module version `0.2.5`.
 
-## [0.2.4] - 2026-10-25
+## [0.2.4] - Unreleased
 
 ### Fixed
 - After ZIP/remote apply, force a full navigation to `admin/` with cache-busting instead of a plain page reload, so the "Database upgrade is required" screen appears immediately.
 - Added post-apply runtime cache refresh (`clearstatcache` and `opcache_reset` when available) to reduce stale file/config reads right after extraction.
 - Added no-op migration file `024` to match module version `0.2.4`.
 
-## [0.2.3] - 2026-10-25
+## [0.2.3] - Unreleased
 
 ### Fixed
 - Accepted root directory entries (`application`, `assets`, `system`, `modules`) in ZIP validation, so valid update archives that include directory entries are no longer rejected.
 - Added no-op migration file `023` to match module version `0.2.3`.
 
-## [0.2.2] - 2026-10-25
+## [0.2.2] - Unreleased
 
 ### Fixed
 - Added missing no-op migration files `011` through `021` to match module version `0.2.1`/`0.2.2` upgrade expectations in Perfex module migration flow.
 - Resolved "Upgrade database" failure caused by missing sequential migration files.
 - Added missing no-op migration file `022` required by module version `0.2.2`.
 
-## [0.2.1] - 2026-10-25
+## [0.2.1] - Unreleased
 
 ### Fixed
 - Prevented early JavaScript execution errors on `admin/settings?group=update` by deferring custom update bindings until jQuery is available.
 - Restored button behavior for the "Apply uploaded ZIP package" action after page load.
 
-## [0.2.0] - 2026-10-25
+## [0.2.0] - Unreleased
 
 ### Changed
 - Moved the module from `./perfex-crm/modules/custom_update` to `./modules/custom_update`.
 - Kept feature set unchanged while aligning directory layout with project expectations.
 
-## [0.1.0] - 2026-10-25
+## [0.1.0] - Unreleased
 
 ### Added
 - Initial module release.
