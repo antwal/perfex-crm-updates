@@ -91,17 +91,27 @@ class Custom_update_resolver
      */
     public static function manifestError($manifest)
     {
+        $problem = self::manifestProblem($manifest);
+
+        return $problem === null ? '' : $problem->getMessage();
+    }
+
+    /**
+     * @return Custom_update_exception|null Null when the manifest is usable
+     */
+    private static function manifestProblem($manifest)
+    {
         if (!is_array($manifest)) {
-            return 'The channel manifest is not a JSON object.';
+            return new Custom_update_exception('custom_update_err_manifest_not_object', 'The channel manifest is not a JSON object.');
         }
 
         $packages = $manifest['module_packages'] ?? null;
 
         if (!is_array($packages) || $packages === [] || array_keys($packages) !== range(0, count($packages) - 1)) {
-            return 'The channel manifest is not valid: "module_packages" is missing, empty or not a list.';
+            return new Custom_update_exception('custom_update_err_manifest_packages_invalid', 'The channel manifest is not valid: "module_packages" is missing, empty or not a list.');
         }
 
-        return '';
+        return null;
     }
 
     /**
@@ -117,10 +127,10 @@ class Custom_update_resolver
     {
         $inventory = self::normalizeInventory($installedModules);
         $manifest  = $context['manifest'] ?? null;
-        $error     = self::manifestError($manifest);
+        $problem   = self::manifestProblem($manifest);
 
-        if ($error !== '') {
-            throw new Exception($error);
+        if ($problem !== null) {
+            throw $problem;
         }
 
         $result  = $this->evaluateManifest($context, $manifest, $inventory, null);

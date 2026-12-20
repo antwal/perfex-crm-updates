@@ -62,7 +62,7 @@ class SyntheticUnzip
 class_alias('SyntheticUnzip', 'app\\services\\zip\\Unzip');
 
 require dirname(__DIR__) . '/language/english/custom_update_lang.php';
-foreach (['provider_interface', 'resolver', 'integrity', 'package_installer', 'check_cache'] as $library) {
+foreach (['provider_interface', 'exception', 'resolver', 'integrity', 'package_installer', 'check_cache'] as $library) {
     require_once dirname(__DIR__) . '/libraries/custom_update/Custom_update_' . $library . '.php';
 }
 

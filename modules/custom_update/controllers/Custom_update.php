@@ -58,7 +58,7 @@ class Custom_update extends AdminController
 
             return $this->jsonSuccess(['channels_html' => $this->renderChannelsTable()]);
         } catch (Exception $e) {
-            return $this->jsonError($e->getMessage());
+            return $this->jsonError(Custom_update_exception::localize($e));
         }
     }
 
@@ -163,10 +163,10 @@ class Custom_update extends AdminController
             ]));
         } catch (Exception $e) {
             if ($channel) {
-                $this->custom_update_channels_model->record_check($channel['id'], 'error', $e->getMessage());
+                $this->custom_update_channels_model->record_check($channel['id'], 'error', Custom_update_exception::localize($e));
             }
 
-            return $this->jsonError($e->getMessage(), 400, $channel ? ['channels_html' => $this->renderChannelsTable()] : []);
+            return $this->jsonError(Custom_update_exception::localize($e), 400, $channel ? ['channels_html' => $this->renderChannelsTable()] : []);
         }
     }
 
@@ -282,7 +282,7 @@ class Custom_update extends AdminController
                 ));
             }
 
-            return $this->jsonError($e->getMessage());
+            return $this->jsonError(Custom_update_exception::localize($e));
         } finally {
             if ($zipFile !== null && file_exists($zipFile)) {
                 @unlink($zipFile);
@@ -305,7 +305,7 @@ class Custom_update extends AdminController
         $handle = fopen($tmpDir . '/custom_update.lock', 'c');
 
         if ($handle === false) {
-            throw new Exception('Unable to create the update lock file in ' . $tmpDir);
+            throw new Custom_update_exception('custom_update_err_lock_file_failed', 'Unable to create the update lock file in %s', [$tmpDir]);
         }
 
         if (!flock($handle, LOCK_EX | LOCK_NB)) {
@@ -444,12 +444,12 @@ class Custom_update extends AdminController
             $channel = $this->custom_update_channels_model->get_default();
 
             if (!$channel) {
-                throw new Exception('No enabled update channel is configured.');
+                throw new Custom_update_exception('custom_update_err_no_enabled_channel', 'No enabled update channel is configured.');
             }
         }
 
         if ((int) $channel['enabled'] !== 1) {
-            throw new Exception('Update channel is disabled.');
+            throw new Custom_update_exception('custom_update_err_channel_disabled', 'Update channel is disabled.');
         }
 
         $provider = Custom_update_channel_factory::createProvider(
@@ -529,7 +529,7 @@ class Custom_update extends AdminController
         }
 
         if (!is_writable($tmpDir)) {
-            throw new Exception('Temporary directory not writable: ' . $tmpDir);
+            throw new Custom_update_exception('custom_update_err_temp_dir_not_writable', 'Temporary directory not writable: %s', [$tmpDir]);
         }
 
         return $tmpDir;

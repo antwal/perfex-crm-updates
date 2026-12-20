@@ -13,7 +13,7 @@ Module URI: https://github.com/antwal/perfex-crm-updates
 Author: Walter Antolini
 Author URI: https://github.com/antwal
 Description: Adds update channels for module updates to the system update page.
-Version: 1.0.2
+Version: 1.0.3
 Requires at least: 3.4.*
 */
 

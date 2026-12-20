@@ -36,7 +36,7 @@ class Custom_update_channels_model extends App_Model
             $plain = $this->encryption->decrypt(base64_decode((string) $config['purchase_code'], true) ?: '');
 
             if ($plain === false || $plain === '') {
-                throw new Exception('Unable to decrypt the stored purchase code. Please re-enter it.');
+                throw new Custom_update_exception('custom_update_err_purchase_code_decrypt', 'Unable to decrypt the stored purchase code. Please re-enter it.');
             }
 
             $config['purchase_code'] = $plain;
@@ -53,7 +53,7 @@ class Custom_update_channels_model extends App_Model
             $encrypted = $this->encryption->encrypt((string) $config['purchase_code']);
 
             if ($encrypted === false) {
-                throw new Exception('Unable to encrypt the purchase code.');
+                throw new Custom_update_exception('custom_update_err_purchase_code_encrypt', 'Unable to encrypt the purchase code.');
             }
 
             $config['purchase_code'] = base64_encode($encrypted);
@@ -149,7 +149,7 @@ class Custom_update_channels_model extends App_Model
 
         // Applies to the settings page and to channels added by other modules alike.
         if ((int) $this->db->count_all_results($this->table()) >= self::MAX_CHANNELS) {
-            throw new Exception('Maximum number of update channels reached (' . self::MAX_CHANNELS . ').');
+            throw new Custom_update_exception('custom_update_err_channels_limit', 'Maximum number of update channels reached (%s).', [self::MAX_CHANNELS]);
         }
 
         if ($owner !== null) {

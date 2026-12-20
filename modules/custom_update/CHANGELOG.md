@@ -2,6 +2,12 @@
 
 All notable changes to this module are documented in this file.
 
+## [1.0.3] - 2026-12-20
+
+### Fixed
+- Show channel, download, integrity and installation errors in the administrator's language instead of English on the System Update page and in the stored channel status. Errors returned by the channel API to other modules and activity-log entries stay in English.
+- Add migration file `103` to match module version `1.0.3`.
+
 ## [1.0.2] - 2026-12-20
 
 ### Fixed

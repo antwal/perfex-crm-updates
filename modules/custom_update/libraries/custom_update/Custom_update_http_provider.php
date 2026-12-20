@@ -43,21 +43,21 @@ class Custom_update_http_provider implements Custom_update_provider_interface
         $url = trim((string) $url);
 
         if ($url === '' || strlen($url) > self::MAX_URL_LENGTH) {
-            throw new Exception('Server URL is required (max ' . self::MAX_URL_LENGTH . ' characters).');
+            throw new Custom_update_exception('custom_update_err_server_url_required', 'Server URL is required (max %s characters).', [self::MAX_URL_LENGTH]);
         }
 
         $parts = parse_url($url);
 
         if ($parts === false || empty($parts['host']) || strtolower($parts['scheme'] ?? '') !== 'https') {
-            throw new Exception('Server URL must be a valid https:// URL.');
+            throw new Custom_update_exception('custom_update_err_server_url_not_https', 'Server URL must be a valid https:// URL.');
         }
 
         if (isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])) {
-            throw new Exception('Server URL must not contain credentials, query string or fragment.');
+            throw new Custom_update_exception('custom_update_err_server_url_parts', 'Server URL must not contain credentials, query string or fragment.');
         }
 
         if (preg_match('/[\s\x00-\x1f]/', $url)) {
-            throw new Exception('Server URL contains invalid characters.');
+            throw new Custom_update_exception('custom_update_err_server_url_characters', 'Server URL contains invalid characters.');
         }
 
         return rtrim($url, '/');
@@ -68,7 +68,7 @@ class Custom_update_http_provider implements Custom_update_provider_interface
         $code = trim((string) $code);
 
         if ($code === '' || strlen($code) > 128 || !preg_match('/^[A-Za-z0-9._-]+$/', $code)) {
-            throw new Exception('Purchase code is invalid (letters, digits, "-", "_" and "." only, max 128 characters).');
+            throw new Custom_update_exception('custom_update_err_purchase_code_invalid', 'Purchase code is invalid (letters, digits, "-", "_" and "." only, max 128 characters).');
         }
 
         return $code;
@@ -81,7 +81,7 @@ class Custom_update_http_provider implements Custom_update_provider_interface
 
         // The manifest must be a JSON object; lists and scalars are rejected.
         if (!is_array($manifest) || !(json_decode($response['body']) instanceof stdClass)) {
-            throw new Exception('The server returned an invalid ' . self::MANIFEST_FILE . '.');
+            throw new Custom_update_exception('custom_update_err_server_manifest_invalid', 'The server returned an invalid %s.', [self::MANIFEST_FILE]);
         }
 
         return ['manifest' => $manifest];
@@ -154,17 +154,17 @@ class Custom_update_http_provider implements Custom_update_provider_interface
 
             $code = method_exists($e, 'getCode') ? (int) $e->getCode() : 0;
             if ($code === 401 || $code === 403) {
-                throw new Exception('The server rejected the request (HTTP ' . $code . '). Check the purchase code.');
+                throw new Custom_update_exception('custom_update_err_server_rejected', 'The server rejected the request (HTTP %s). Check the purchase code.', [$code]);
             }
 
-            throw new Exception('Unable to download package: ' . $e->getMessage());
+            throw new Custom_update_exception('custom_update_err_download_failed', 'Unable to download package: %s', [$e]);
         }
 
         if (!file_exists($zipFile) || filesize($zipFile) === 0) {
             if (file_exists($zipFile)) {
                 @unlink($zipFile);
             }
-            throw new Exception('Downloaded package is empty.');
+            throw new Custom_update_exception('custom_update_err_package_empty', 'Downloaded package is empty.');
         }
     }
 
@@ -197,7 +197,7 @@ class Custom_update_http_provider implements Custom_update_provider_interface
             || isset($target['user'])
             || isset($target['pass'])
         ) {
-            throw new Exception('Package download URL must be an https URL on the configured server.');
+            throw new Custom_update_exception('custom_update_err_download_url_not_server', 'Package download URL must be an https URL on the configured server.');
         }
     }
 
@@ -214,15 +214,15 @@ class Custom_update_http_provider implements Custom_update_provider_interface
         $code = (int) $response['status_code'];
 
         if ($code === 401 || $code === 403) {
-            throw new Exception('The server rejected the request (HTTP ' . $code . '). Check the purchase code.');
+            throw new Custom_update_exception('custom_update_err_server_rejected', 'The server rejected the request (HTTP %s). Check the purchase code.', [$code]);
         }
 
         if ($code >= 400) {
-            throw new Exception('The server returned HTTP ' . $code . '.');
+            throw new Custom_update_exception('custom_update_err_server_http', 'The server returned HTTP %s.', [$code]);
         }
 
         if (strlen($response['body']) > self::MAX_BODY_BYTES) {
-            throw new Exception('The server response is too large.');
+            throw new Custom_update_exception('custom_update_err_server_response_too_large', 'The server response is too large.');
         }
 
         return $response;
@@ -257,7 +257,7 @@ class Custom_update_http_provider implements Custom_update_provider_interface
             $message = curl_error($curl);
             $errno   = curl_errno($curl);
             curl_close($curl);
-            throw new Exception('Server request failed: ' . $message . ' (code ' . $errno . ').');
+            throw new Custom_update_exception('custom_update_err_server_request_failed', 'Server request failed: %1$s (code %2$s).', [$message, $errno]);
         }
 
         curl_close($curl);

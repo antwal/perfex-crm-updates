@@ -33,7 +33,7 @@ class Custom_update_integrity
             $raw = base64_decode($key, true);
 
             if ($raw === false || strlen($raw) !== 32) {
-                throw new Exception('Public key must be a base64 encoded Ed25519 key (32 bytes).');
+                throw new Custom_update_exception('custom_update_err_public_key_invalid', 'Public key must be a base64 encoded Ed25519 key (32 bytes).');
             }
 
             $options['public_key']       = $key;
@@ -60,20 +60,20 @@ class Custom_update_integrity
 
         if ($expected === '') {
             if ($required) {
-                throw new Exception('This channel requires a SHA-256 checksum, but the package does not provide one.');
+                throw new Custom_update_exception('custom_update_err_checksum_required', 'This channel requires a SHA-256 checksum, but the package does not provide one.');
             }
 
             return 'none';
         }
 
         if (!preg_match('/^[0-9a-f]{64}$/', $expected)) {
-            throw new Exception('The package checksum is not a valid SHA-256 value.');
+            throw new Custom_update_exception('custom_update_err_checksum_invalid', 'The package checksum is not a valid SHA-256 value.');
         }
 
         $actual = is_file($zipFile) ? hash_file('sha256', $zipFile) : false;
 
         if ($actual === false || !hash_equals($expected, $actual)) {
-            throw new Exception('Package checksum mismatch: the downloaded file is corrupted or has been tampered with.');
+            throw new Custom_update_exception('custom_update_err_checksum_mismatch', 'Package checksum mismatch: the downloaded file is corrupted or has been tampered with.');
         }
 
         if ($publicKey === '') {
@@ -81,19 +81,19 @@ class Custom_update_integrity
         }
 
         if (!function_exists('sodium_crypto_sign_verify_detached')) {
-            throw new Exception('The PHP sodium extension is required to verify package signatures.');
+            throw new Custom_update_exception('custom_update_err_sodium_missing', 'The PHP sodium extension is required to verify package signatures.');
         }
 
         $rawSignature = base64_decode($signature, true);
         $rawKey       = base64_decode($publicKey, true);
 
         if ($signature === '' || $rawSignature === false || strlen($rawSignature) !== SODIUM_CRYPTO_SIGN_BYTES) {
-            throw new Exception('This channel requires a signed package, but the signature is missing or malformed.');
+            throw new Custom_update_exception('custom_update_err_signature_required', 'This channel requires a signed package, but the signature is missing or malformed.');
         }
 
         if ($rawKey === false || strlen($rawKey) !== SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES
             || !sodium_crypto_sign_verify_detached($rawSignature, $expected, $rawKey)) {
-            throw new Exception('Package signature verification failed.');
+            throw new Custom_update_exception('custom_update_err_signature_failed', 'Package signature verification failed.');
         }
 
         return 'signature';

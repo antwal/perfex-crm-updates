@@ -22,13 +22,13 @@ class Custom_update_package_installer
         $moduleName = (string) $moduleName;
 
         if (!self::isValidModuleName($moduleName)) {
-            throw new Exception('Invalid module name: ' . $moduleName);
+            throw new Custom_update_exception('custom_update_err_module_name_invalid', 'Invalid module name: %s', [$moduleName]);
         }
 
         $zip = new ZipArchive();
 
         if ($zip->open($zipFile) !== true) {
-            throw new Exception('Failed to open the update package.');
+            throw new Custom_update_exception('custom_update_err_package_open_failed', 'Failed to open the update package.');
         }
 
         $mainFile = 'modules/' . $moduleName . '/' . $moduleName . '.php';
@@ -51,7 +51,7 @@ class Custom_update_package_installer
                 }
 
                 if (!self::isValidZipPath($path) || !self::isAllowedModulePath(rtrim($path, '/'), $moduleName)) {
-                    throw new Exception('Disallowed path found in module package: ' . $path);
+                    throw new Custom_update_exception('custom_update_err_package_path_disallowed', 'Disallowed path found in module package: %s', [$path]);
                 }
 
                 if (substr($path, -1) !== '/' && basename($path) !== '.DS_Store') {
@@ -64,7 +64,7 @@ class Custom_update_package_installer
             }
 
             if (!$hasFiles || $mainIndex === null) {
-                throw new Exception('Package does not contain ' . $mainFile . '.');
+                throw new Custom_update_exception('custom_update_err_package_main_file_missing', 'Package does not contain %s.', [$mainFile]);
             }
 
             $contents = $zip->getFromIndex($mainIndex);
@@ -76,11 +76,11 @@ class Custom_update_package_installer
         $expected       = Custom_update_resolver::parseVersion((string) $expectedVersion);
 
         if ($packageVersion === null || $expected === null || $packageVersion !== $expected) {
-            throw new Exception(sprintf(
-                'Package version %s does not match the manifest version %s.',
-                $packageVersion ?? 'unknown',
-                (string) $expectedVersion
-            ));
+            throw new Custom_update_exception(
+                'custom_update_err_package_version_mismatch',
+                'Package version %1$s does not match the manifest version %2$s.',
+                [$packageVersion ?? 'unknown', (string) $expectedVersion]
+            );
         }
 
         if ($perfexVersion !== null) {

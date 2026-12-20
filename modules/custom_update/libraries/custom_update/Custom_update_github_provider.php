@@ -41,15 +41,15 @@ class Custom_update_github_provider implements Custom_update_provider_interface
     public static function validateRepositoryInput($owner, $repo)
     {
         if ($owner === '' || $repo === '') {
-            throw new Exception('GitHub owner and repository are required.');
+            throw new Custom_update_exception('custom_update_err_github_repository_required', 'GitHub owner and repository are required.');
         }
 
         if (!preg_match('/^[A-Za-z0-9_.-]+$/', $owner)) {
-            throw new Exception('GitHub owner contains invalid characters.');
+            throw new Custom_update_exception('custom_update_err_github_owner_invalid', 'GitHub owner contains invalid characters.');
         }
 
         if (!preg_match('/^[A-Za-z0-9_.-]+$/', $repo)) {
-            throw new Exception('GitHub repository contains invalid characters.');
+            throw new Custom_update_exception('custom_update_err_github_repository_invalid', 'GitHub repository contains invalid characters.');
         }
     }
 
@@ -60,7 +60,7 @@ class Custom_update_github_provider implements Custom_update_provider_interface
 
         foreach ($values as $value) {
             if (!is_string($value) && !is_numeric($value)) {
-                throw new Exception('Allowed download hosts must be host names, optionally followed by a port.');
+                throw new Custom_update_exception('custom_update_err_download_hosts_invalid', 'Allowed download hosts must be host names, optionally followed by a port.');
             }
 
             $value = strtolower(trim((string) $value));
@@ -74,13 +74,13 @@ class Custom_update_github_provider implements Custom_update_provider_interface
                 $host = $matches[1];
                 $port = (int) $matches[2];
                 if ($port < 1 || $port > 65535) {
-                    throw new Exception('Allowed download host port is invalid.');
+                    throw new Custom_update_exception('custom_update_err_download_host_port_invalid', 'Allowed download host port is invalid.');
                 }
             }
 
             $label = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?';
             if (strlen($host) > 253 || !preg_match('/^' . $label . '(?:\.' . $label . ')*$/', $host)) {
-                throw new Exception('Allowed download host is invalid: use exact host names without wildcards.');
+                throw new Custom_update_exception('custom_update_err_download_host_wildcard', 'Allowed download host is invalid: use exact host names without wildcards.');
             }
 
             $entry = $host . ($port === null ? '' : ':' . $port);
@@ -99,7 +99,7 @@ class Custom_update_github_provider implements Custom_update_provider_interface
         $manifest      = $this->fetchReleaseManifest($latestRelease);
 
         if ($manifest === null) {
-            throw new Exception('The latest release does not include ' . self::MANIFEST_FILE . '.');
+            throw new Custom_update_exception('custom_update_err_github_manifest_missing', 'The latest release does not include %s.', [self::MANIFEST_FILE]);
         }
 
         return [
@@ -191,20 +191,20 @@ class Custom_update_github_provider implements Custom_update_provider_interface
             || isset($parts['user'])
             || isset($parts['pass'])
         ) {
-            throw new Exception('Package download URL must be an https URL without credentials.');
+            throw new Custom_update_exception('custom_update_err_download_url_not_https', 'Package download URL must be an https URL without credentials.');
         }
 
         $host = strtolower($parts['host']);
         if (isset($parts['port'])) {
             $port = (int) $parts['port'];
             if ($port < 1 || $port > 65535) {
-                throw new Exception('Package download URL port is invalid.');
+                throw new Custom_update_exception('custom_update_err_download_url_port_invalid', 'Package download URL port is invalid.');
             }
             $host .= ':' . $port;
         }
 
         if (!in_array($host, $this->allowedDownloadHosts, true)) {
-            throw new Exception('Package download host is not allowed for this channel.');
+            throw new Custom_update_exception('custom_update_err_download_host_not_allowed', 'Package download host is not allowed for this channel.');
         }
     }
 
@@ -236,14 +236,14 @@ class Custom_update_github_provider implements Custom_update_provider_interface
                 @unlink($zipFile);
             }
 
-            throw new Exception('Unable to download GitHub package: ' . $e->getMessage());
+            throw new Custom_update_exception('custom_update_err_github_download_failed', 'Unable to download GitHub package: %s', [$e]);
         }
 
         if (!file_exists($zipFile) || filesize($zipFile) === 0) {
             if (file_exists($zipFile)) {
                 @unlink($zipFile);
             }
-            throw new Exception('Downloaded package is empty.');
+            throw new Custom_update_exception('custom_update_err_package_empty', 'Downloaded package is empty.');
         }
     }
 
@@ -270,7 +270,7 @@ class Custom_update_github_provider implements Custom_update_provider_interface
         $payload = $this->requestJson($this->repoApiUrl() . '/releases/latest');
 
         if (!is_array($payload) || !isset($payload['tag_name'])) {
-            throw new Exception('Invalid GitHub latest release response.');
+            throw new Custom_update_exception('custom_update_err_github_latest_invalid', 'Invalid GitHub latest release response.');
         }
 
         return $payload;
@@ -281,7 +281,7 @@ class Custom_update_github_provider implements Custom_update_provider_interface
         $payload = $this->requestJson($this->repoApiUrl() . '/releases?per_page=' . (int) $perPage . '&page=' . (int) $page);
 
         if (!is_array($payload)) {
-            throw new Exception('Invalid GitHub releases list response.');
+            throw new Custom_update_exception('custom_update_err_github_releases_invalid', 'Invalid GitHub releases list response.');
         }
 
         return $payload;
@@ -293,7 +293,7 @@ class Custom_update_github_provider implements Custom_update_provider_interface
         $decoded  = json_decode($response['body'], true);
 
         if (!is_array($decoded)) {
-            throw new Exception('GitHub API returned invalid JSON.');
+            throw new Custom_update_exception('custom_update_err_github_json_invalid', 'GitHub API returned invalid JSON.');
         }
 
         return $decoded;
@@ -308,7 +308,7 @@ class Custom_update_github_provider implements Custom_update_provider_interface
         $curl = curl_init();
         if (!defined('CURLOPT_REDIR_PROTOCOLS') || !defined('CURLPROTO_HTTPS')) {
             curl_close($curl);
-            throw new Exception('cURL does not support HTTPS-only GitHub redirects.');
+            throw new Custom_update_exception('custom_update_err_curl_redirects_unsupported', 'cURL does not support HTTPS-only GitHub redirects.');
         }
 
         $configured = curl_setopt_array($curl, [
@@ -327,7 +327,7 @@ class Custom_update_github_provider implements Custom_update_provider_interface
         if (!$configured) {
             $message = curl_error($curl);
             curl_close($curl);
-            throw new Exception('Unable to configure HTTPS-only GitHub redirects: ' . $message);
+            throw new Custom_update_exception('custom_update_err_curl_redirects_failed', 'Unable to configure HTTPS-only GitHub redirects: %s', [$message]);
         }
 
         $body = curl_exec($curl);
@@ -337,23 +337,23 @@ class Custom_update_github_provider implements Custom_update_provider_interface
             $message = curl_error($curl);
             $errno   = curl_errno($curl);
             curl_close($curl);
-            throw new Exception('GitHub API request failed: ' . $message . ' (code ' . $errno . ').');
+            throw new Custom_update_exception('custom_update_err_github_request_failed', 'GitHub API request failed: %1$s (code %2$s).', [$message, $errno]);
         }
 
         curl_close($curl);
 
         if ($code >= 400) {
-            $message = 'GitHub API returned HTTP ' . $code . '.';
-            $parsed  = json_decode($body, true);
+            $error  = new Custom_update_exception('custom_update_err_github_http', 'GitHub API returned HTTP %s.', [$code]);
+            $parsed = json_decode($body, true);
             if (is_array($parsed) && isset($parsed['message']) && is_string($parsed['message'])) {
-                $message = 'GitHub API error: ' . $parsed['message'] . ' (HTTP ' . $code . ').';
+                $error = new Custom_update_exception('custom_update_err_github_api', 'GitHub API error: %1$s (HTTP %2$s).', [$parsed['message'], $code]);
             }
 
             if ($code === 403 || $code === 429) {
-                $message .= ' Rate limit may have been reached.';
+                $error = new Custom_update_exception('custom_update_err_github_rate_limit', '%s Rate limit may have been reached.', [$error]);
             }
 
-            throw new Exception($message);
+            throw $error;
         }
 
         return ['body' => $body, 'status_code' => $code];
@@ -391,7 +391,7 @@ class Custom_update_github_provider implements Custom_update_provider_interface
         $manifest         = json_decode($manifestResponse['body'], true);
 
         if (!is_array($manifest) || !(json_decode($manifestResponse['body']) instanceof stdClass)) {
-            throw new Exception('The release ' . self::MANIFEST_FILE . ' is not a valid JSON object.');
+            throw new Custom_update_exception('custom_update_err_github_manifest_not_object', 'The release %s is not a valid JSON object.', [self::MANIFEST_FILE]);
         }
 
         return $this->manifestCache[$manifestAssetUrl] = $manifest;

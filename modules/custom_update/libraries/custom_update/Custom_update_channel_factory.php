@@ -36,15 +36,15 @@ class Custom_update_channel_factory
         $type = trim((string) ($input['type'] ?? self::TYPE_GITHUB));
 
         if ($name === '') {
-            throw new Exception('Channel name is required.');
+            throw new Custom_update_exception('custom_update_err_channel_name_required', 'Channel name is required.');
         }
 
         if (mb_strlen($name) > self::MAX_NAME_LENGTH) {
-            throw new Exception('Channel name is too long (max ' . self::MAX_NAME_LENGTH . ' characters).');
+            throw new Custom_update_exception('custom_update_err_channel_name_too_long', 'Channel name is too long (max %s characters).', [self::MAX_NAME_LENGTH]);
         }
 
         if (!array_key_exists($type, self::types())) {
-            throw new Exception('Unsupported channel type.');
+            throw new Custom_update_exception('custom_update_err_channel_type_unsupported', 'Unsupported channel type.');
         }
 
         $enabled = 1;
@@ -96,7 +96,7 @@ class Custom_update_channel_factory
             return $config;
         }
 
-        throw new Exception('Unsupported channel type.');
+        throw new Custom_update_exception('custom_update_err_channel_type_unsupported', 'Unsupported channel type.');
     }
 
     public static function decodeConfig($config)
@@ -163,6 +163,6 @@ class Custom_update_channel_factory
             return new Custom_update_http_provider($config['url'] ?? '', $code, $userAgent, null, $siteUrl);
         }
 
-        throw new Exception('Unsupported channel type.');
+        throw new Custom_update_exception('custom_update_err_channel_type_unsupported', 'Unsupported channel type.');
     }
 }

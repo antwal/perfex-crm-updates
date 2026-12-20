@@ -83,6 +83,7 @@ class_alias('SyntheticUnzip', 'app\\services\\zip\\Unzip');
 
 require $moduleRoot . '/language/english/custom_update_lang.php';
 require $moduleRoot . '/libraries/custom_update/Custom_update_provider_interface.php';
+require_once $moduleRoot . '/libraries/custom_update/Custom_update_exception.php';
 
 $realFactory = in_array($case, ['github', 'http', 'license', 'github_previous', 'http_previous', 'license_previous',
     'file_fallback', 'invalid_metadata', 'prerelease_metadata', 'file_missing', 'fallback'], true);
