@@ -2,6 +2,13 @@
 
 All notable changes to this module are documented in this file.
 
+## [1.0.2] - Unreleased
+
+### Fixed
+- Run the 1.0.0 channel-owner migration even when the previous schema class is already loaded during a self-update.
+- Display database migration errors as readable text instead of HTML entities.
+- Add migration file `102` to match module version `1.0.2`.
+
 ## [1.0.1] - Unreleased
 
 ### Added

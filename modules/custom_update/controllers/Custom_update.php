@@ -605,7 +605,13 @@ class Custom_update extends AdminController
         }
 
         if ($result !== true) {
-            throw new Exception(sprintf(_l('custom_update_msg_migration_failed'), $moduleName, $toVersion, (string) $result));
+            $message = sprintf(
+                html_entity_decode(_l('custom_update_msg_migration_failed'), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+                $moduleName,
+                $toVersion,
+                (string) $result
+            );
+            throw new Exception($message);
         }
     }
 

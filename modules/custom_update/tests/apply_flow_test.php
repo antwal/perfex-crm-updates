@@ -23,7 +23,9 @@ function _l($key)
 {
     global $lang;
 
-    return $lang[$key] ?? $key;
+    $line = $lang[$key] ?? $key;
+
+    return strpos($line, '"') !== false ? html_escape($line) : $line;
 }
 
 function html_escape($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
@@ -206,6 +208,9 @@ check('a Perfex minimum not met stops before extraction (D4c)', $out->body['succ
 $out = run_apply($apply, ['module_packages' => [$sysinfo]], $modules, [], false);
 check('a failed migration is an error, not a success (D4b)', $out->body['success'] === false
     && strpos($out->body['message'], 'database migration failed: Synthetic migration error') !== false && count($GLOBALS['extracted']) === 1);
+check('migration error text is not double-escaped for display',
+    strpos($out->body['message'], '&quot;') === false && strpos($out->body['message'], '&gt;') === false
+    && strpos($out->body['message'], '"Upgrade database" in Setup > Modules') !== false);
 check('a failed migration is logged as a failed update', strpos($GLOBALS['activity'][0] ?? '', 'failed') !== false);
 
 // Check results sent to the browser and cached on the channel.
