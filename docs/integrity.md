@@ -51,6 +51,9 @@ For authenticity, sign the package and give the channel the public key. The modu
 4. In the channel, paste the **public key** into *Signing public key* (base64, 32 bytes). This also enables
    *Require SHA-256 checksum*.
 
+The `custom_update` releases published by this project are signed with the public key
+`whVlHcaFFjXDoXsP74HTaqc3Gn1wTVz3zXjbVtiZ3+Q=`.
+
 The module build script signs automatically when `CUSTOM_UPDATE_SIGNING_KEY_FILE` points to the secret key:
 
 ```bash

@@ -31,7 +31,7 @@ The repository includes a module at `modules/custom_update` that extends `admin/
 
 - Perfex CRM 3.4.x and module update packages compatible with the installed module versions.
 - PHP with the `curl` and `zip` extensions enabled.
-- The PHP `sodium` extension is optional; it is needed only when verifying Ed25519 package signatures.
+- The PHP `sodium` extension is needed to verify Ed25519 package signatures, including the signed `custom_update` releases of this project.
 - The web server user must be able to write to the folder of the module being updated (`modules/<module>/`); the module checks write permissions there before applying an update.
 - Only Perfex administrators can access the module; managing or applying updates also requires permission to edit settings.
 
@@ -44,9 +44,18 @@ The repository includes a module at `modules/custom_update` that extends `admin/
 ### Configure the GitHub channel
 
 1. Open **Setup > Settings > Update** and add a GitHub Releases channel.
-2. Enter owner `antwal` and repository `perfex-crm-updates`, then save the channel.
-3. Select **Check all channels** to look for compatible updates.
-4. Review the available update and select **Download and Install** to apply it.
+2. Enter owner `antwal` and repository `perfex-crm-updates`.
+3. Paste the project's signing public key into **Signing public key** and save the channel:
+
+   ```text
+   whVlHcaFFjXDoXsP74HTaqc3Gn1wTVz3zXjbVtiZ3+Q=
+   ```
+
+   `custom_update` releases are signed with this key; the channel then accepts
+   only packages with a valid signature and checksum. This requires the PHP
+   `sodium` extension.
+4. Select **Check all channels** to look for compatible updates.
+5. Review the available update and select **Download and Install** to apply it.
 
 The GitHub channel can be checked only after a release has been published. If no
 release is available, GitHub will return **Not Found**; if a release does not
