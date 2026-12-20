@@ -2,14 +2,14 @@
 
 All notable changes to this module are documented in this file.
 
-## [1.0.2] - Unreleased
+## [1.0.2] - 2026-12-20
 
 ### Fixed
 - Run the 1.0.0 channel-owner migration even when the previous schema class is already loaded during a self-update.
 - Display database migration errors as readable text instead of HTML entities.
 - Add migration file `102` to match module version `1.0.2`.
 
-## [1.0.1] - Unreleased
+## [1.0.1] - 2026-12-19
 
 ### Added
 - Add migration file `101` to match module version `1.0.1`.
@@ -17,7 +17,7 @@ All notable changes to this module are documented in this file.
 ### Fixed
 - Add localized enable and disable labels for update-channel actions.
 
-## [1.0.0] - Unreleased
+## [1.0.0] - 2026-12-19
 
 ### Added
 - Public PHP API for other modules to add preconfigured channels of the built-in types (`github`, `http`, `license`): `custom_update_api_version()` (returns `1`), `custom_update_register_channel()`, `custom_update_update_channel()` and `custom_update_unregister_channels()`. Channel mutations never throw and return structured success/error results.
