@@ -2,8 +2,8 @@
 
 This independent, unofficial project provides update channels for Perfex CRM
 modules through the `custom_update` module. It is not affiliated with or endorsed by Perfex CRM.
-Core patch tooling has been retired. Historical patches remain in Git history;
-local copies under `security/` are ignored and are not release inputs.
+Core patch tooling has been retired; only module updates are supported. A local
+`security/` folder, if present, is ignored and is not a release input.
 
 Generated release assets and `dist/update-manifest.json` are stored in the
 Git-ignored `dist/` directory.
