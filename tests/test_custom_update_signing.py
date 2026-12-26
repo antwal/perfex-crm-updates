@@ -8,6 +8,8 @@ ROOT = Path(__file__).resolve().parents[1]
 TEST_SCRIPT = ROOT / "scripts/test-custom-update-signing.sh"
 
 
+# The signing integration test builds custom_update itself; a repository that hosts another module skips it.
+@unittest.skipUnless((ROOT / "modules/custom_update").is_dir(), "modules/custom_update is not in this repository")
 class CustomUpdateSigningTests(unittest.TestCase):
     def test_signed_build_reuses_key_pair_and_verifies_package(self):
         with tempfile.TemporaryDirectory() as temp:

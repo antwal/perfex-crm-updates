@@ -8,10 +8,12 @@ from urllib.parse import urlparse
 SERVER = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SERVER / "_shared"))
 
-from fake_update_server import MANIFEST_NAME, build_github_scenarios, bump_module
+from fake_update_server import MANIFEST_NAME, MODULE_SOURCE, build_github_scenarios, bump_module
 
 
 class GitHubScenarioDefinitionTests(unittest.TestCase):
+    # Scenario packages are built from the custom_update sources; a repository hosting another module skips this.
+    @unittest.skipUnless(MODULE_SOURCE.is_dir(), "modules/custom_update is not in this repository")
     def test_additional_download_host_scenario_uses_a_direct_url(self):
         scenario = build_github_scenarios("0.6.7")["additional-download-host"]
         release = scenario.releases[0]

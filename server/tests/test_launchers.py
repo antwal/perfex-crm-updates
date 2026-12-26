@@ -12,6 +12,9 @@ import urllib.request
 
 
 SERVER = Path(__file__).resolve().parents[1]
+MODULE = SERVER.parent / "modules" / "custom_update"
+# The servers build custom_update packages from that folder; a repository hosting another module skips those tests.
+needs_custom_update = unittest.skipUnless(MODULE.is_dir(), "modules/custom_update is not in this repository")
 sys.path.insert(0, str(SERVER / "_shared"))
 from run_artifacts import capture_process, get_run, start_process
 
@@ -44,7 +47,7 @@ class LauncherTests(unittest.TestCase):
         self.env.pop("NGROK_DOMAIN", None)
         self.env.pop("VIRTUAL_ENV", None)
         self.env["NGROK_DOMAIN"] = "ignored.example.test"
-        self.env["CUSTOM_UPDATE_MODULE_SOURCE"] = str(SERVER.parent / "modules" / "custom_update")
+        self.env["CUSTOM_UPDATE_MODULE_SOURCE"] = str(MODULE)
 
     def run_launcher(self, name, *args):
         artifacts = get_run().directory("processes", name)
@@ -150,6 +153,7 @@ class LauncherTests(unittest.TestCase):
         self.assertIn("https://external.example.test", result.stdout)
         self.assertFalse(self.args_file.exists())
 
+    @needs_custom_update
     def test_local_servers_serve_manifests_and_enforce_purchase_code(self):
         for name in ("public-access", "purchase-code"):
             with self.subTest(name=name):
@@ -182,6 +186,7 @@ class LauncherTests(unittest.TestCase):
                         process.terminate()
                         process.wait(timeout=5)
 
+    @needs_custom_update
     @unittest.skipUnless(shutil.which("openssl"), "openssl is required for generated TLS")
     def test_generated_tls_and_explicit_log_stay_in_the_run_directory(self):
         artifacts = get_run().directory("manual-tls", "restarts")

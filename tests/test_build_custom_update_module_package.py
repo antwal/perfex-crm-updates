@@ -11,9 +11,14 @@ import zipfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
+CUSTOM_UPDATE = ROOT / "modules/custom_update"
+# The repository may hold another module in place of custom_update (docs/publishing.md); the tests
+# that package custom_update itself are then skipped, while the generic module test still runs.
+needs_custom_update = unittest.skipUnless(CUSTOM_UPDATE.is_dir(), "modules/custom_update is not in this repository")
 
 
 class ModulePackageTests(unittest.TestCase):
+    @needs_custom_update
     def test_build_migrates_manifest_and_preserves_existing_artifacts(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -57,6 +62,7 @@ class ModulePackageTests(unittest.TestCase):
             self.assertNotEqual(second.returncode, 0)
             self.assertEqual(archive.read_bytes(), before)
 
+    @needs_custom_update
     def test_invalid_manifest_is_not_overwritten_or_packaged(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -71,6 +77,7 @@ class ModulePackageTests(unittest.TestCase):
             self.assertEqual(manifest.read_text(), "{bad")
             self.assertFalse((root / "dist/modules").exists())
 
+    @needs_custom_update
     def test_missing_changelog_version_stops_before_packaging(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -97,6 +104,7 @@ class ModulePackageTests(unittest.TestCase):
             self.assertIn(f"Missing CHANGELOG.md section for module version {module_version}", result.stderr)
             self.assertFalse((root / "dist/modules").exists())
 
+    @needs_custom_update
     def test_release_descriptor_conflicts_stop_before_packaging(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

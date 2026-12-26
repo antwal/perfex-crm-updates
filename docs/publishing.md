@@ -143,7 +143,11 @@ or rerunning the workflow.
 
 To reuse the workflow for another module, clone the repository and replace
 `modules/custom_update/` with the module; scripts and workflow stay the same.
-Actions are pinned to commit SHAs.
+The Python tests that package `custom_update` itself
+(`tests/test_build_custom_update_module_package.py`,
+`tests/test_custom_update_signing.py`) and the server tests that emulate
+`custom_update` updates from its sources are skipped when that module is absent;
+the generic module tests still run. Actions are pinned to commit SHAs.
 
 ### Cloudflare R2 storage (optional)
 

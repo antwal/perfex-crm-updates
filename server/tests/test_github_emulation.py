@@ -13,6 +13,8 @@ import urllib.request
 
 SERVER = Path(__file__).resolve().parents[1]
 MODULE = SERVER.parent / "modules" / "custom_update"
+# The emulation serves custom_update packages built from that folder; a repository hosting another module skips it.
+needs_custom_update = unittest.skipUnless(MODULE.is_dir(), "modules/custom_update is not in this repository")
 sys.path.insert(0, str(SERVER / "_shared"))
 from run_artifacts import capture_process, get_run, start_process
 
@@ -39,6 +41,7 @@ try {
 """
 
 
+@needs_custom_update
 class GitHubEmulationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
