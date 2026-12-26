@@ -10,7 +10,7 @@ entry points; they validate inputs and call the implementation files in `lib/`.
 | `build-module-release.sh` | Check a `<module>-vX.Y.Z` tag, run the tests, build from the committed tree and verify the three release assets. Used by the release workflow. |
 | `publish-module-release.sh` | Create a draft GitHub release, verify the uploaded assets and publish it, never overwriting an existing release; when the build set an R2 `url` (repository variable `R2_PUBLIC_BASE_URL`), the update ZIP goes to Cloudflare R2. Used by the release workflow. |
 | `test-custom-update-signing.sh` | Build and verify a signed module update ZIP in an isolated test workspace. |
-| `upload-github-release-assets.sh` | Upload a module-only manifest and its module release assets to GitHub. |
+| `upload-github-release-assets.sh` | Upload a module-only manifest and its module release assets to a new GitHub release; a tag that already has a release or draft stops it. |
 | `custom-update-sign.php` | Generate an Ed25519 key pair or sign a module update ZIP checksum. |
 
 Use `--help` on each shell script for command options. Detailed release steps

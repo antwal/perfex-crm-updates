@@ -204,9 +204,11 @@ The script uploads a module-only copy of the manifest (`module_latest_version`
 and `module_packages`), the referenced ZIPs from `dist/modules/`, and the
 matching first-install ZIPs if present. Every entry must name its `module` and
 an `asset_name` starting with `<module>-`. It leaves the local manifest
-unchanged. A newly created release is marked as latest. Keep older module
-releases available: the updater can search up to five pages of four releases for
-a compatible step.
+unchanged. The tag must not have a release or draft yet: the script stops
+instead of overwriting published assets. The new release is marked as latest and
+titled `<module> X.Y.Z` for a `<module>-vX.Y.Z` tag, otherwise with the tag
+itself. Keep older module releases available: the updater can search up to five
+pages of four releases for a compatible step.
 
 Use the [local GitHub Releases emulation](../server/github-release/README.md)
 to test without publishing.

@@ -32,7 +32,8 @@ class UploadTests(unittest.TestCase):
             gh.write_text(
                 '#!/bin/sh\n'
                 'printf "%s\\n" "$*" >> "$CALLS"\n'
-                'if [ "$1" = "release" ] && [ "$2" = "view" ]; then exit 1; fi\n'
+                '# The releases API lists the ids of existing releases; empty when the tag has none.\n'
+                'if [ "$1" = "api" ]; then printf "%s" "${EXISTING_RELEASE:-}"; exit 0; fi\n'
             )
             gh.chmod(0o755)
             calls = root / "calls"
@@ -45,7 +46,21 @@ class UploadTests(unittest.TestCase):
             self.assertIn("custom_update-0.6.8.zip", upload)
             self.assertNotIn("core.zip", upload)
             self.assertRegex(upload, r"release create v1 .* --latest")
-            self.assertIn("--title Custom Update Channel v1", upload)
+            self.assertIn("--title v1", upload)
+            self.assertNotIn("--clobber", upload)
+            calls.unlink()
+
+            result = subprocess.run([script, "o/r", "custom_update-v1.0.0"], env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("--title custom_update 1.0.0", calls.read_text())
+            calls.unlink()
+
+            refused = subprocess.run([script, "o/r", "v1"], env=dict(env, EXISTING_RELEASE="123"),
+                                     capture_output=True, text=True)
+            self.assertNotEqual(refused.returncode, 0)
+            self.assertIn("already exists", refused.stderr)
+            self.assertNotIn("release create", calls.read_text())
+            self.assertNotIn("release upload", calls.read_text())
             calls.unlink()
 
             result = subprocess.run([script, "--only", "core", "o/r", "v1"], env=env, capture_output=True, text=True)
@@ -56,7 +71,7 @@ class UploadTests(unittest.TestCase):
             gh.write_text(
                 '#!/bin/sh\n'
                 'printf "%s\\n" "$*" >> "$CALLS"\n'
-                'if [ "$1" = "release" ] && [ "$2" = "view" ]; then exit 1; fi\n'
+                'if [ "$1" = "api" ]; then printf "%s" "${EXISTING_RELEASE:-}"; exit 0; fi\n'
                 'if [ "$1" = "release" ] && [ "$2" = "upload" ]; then\n'
                 '  for arg in "$@"; do case "$arg" in */update-manifest.json) cp "$arg" "$UPLOADED_MANIFEST";; esac; done\n'
                 'fi\n'

@@ -4,13 +4,16 @@ set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-Upload module release assets to GitHub Releases.
+Upload module release assets to a new GitHub release.
 
 Usage:
   ./scripts/upload-github-release-assets.sh <owner/repo> <tag>
 
 Example:
-  ./scripts/upload-github-release-assets.sh antwal/perfex-crm-updates v0.8.9
+  ./scripts/upload-github-release-assets.sh antwal/perfex-crm-updates custom_update-vX.Y.Z
+
+The tag must not have a release or draft yet: nothing already published is overwritten.
+The release is titled "<module> X.Y.Z" for a <module>-vX.Y.Z tag, otherwise with the tag itself.
 USAGE
 }
 
@@ -24,6 +27,10 @@ TAG="${2:-}"
 
 if [[ $# != 2 || -z "${REPO}" || -z "${TAG}" || "${REPO}" == -* || "${TAG}" == -* ]]; then
   usage >&2
+  exit 1
+fi
+if [[ ! "${REPO}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ || ! "${TAG}" =~ ^[A-Za-z0-9._-]+$ ]]; then
+  echo "Invalid repository '${REPO}' or tag '${TAG}'." >&2
   exit 1
 fi
 
@@ -73,20 +80,31 @@ while IFS= read -r asset_name; do
   fi
 done <<< "${ASSET_LINES}"
 
-RELEASE_TITLE="Custom Update Channel ${TAG}"
-
-if ! gh release view "${TAG}" --repo "${REPO}" >/dev/null 2>&1; then
-  gh release create "${TAG}" \
-    --repo "${REPO}" \
-    --title "${RELEASE_TITLE}" \
-    --notes "Automated release assets upload." \
-    --latest
+# Same title convention as scripts/publish-module-release.sh and the release workflow.
+if [[ "${TAG}" =~ ^([A-Za-z0-9_-]{1,100})-v([0-9]\.[0-9]\.[0-9])$ ]]; then
+  RELEASE_TITLE="${BASH_REMATCH[1]} ${BASH_REMATCH[2]}"
+else
+  RELEASE_TITLE="${TAG}"
 fi
+
+# Never overwrite a release: a published or draft release for the tag stops the upload.
+EXISTING="$(gh api --paginate "repos/${REPO}/releases?per_page=100" \
+  --jq ".[] | select(.tag_name == \"${TAG}\") | .id")"
+if [[ -n "${EXISTING}" ]]; then
+  echo "A release for ${TAG} already exists in ${REPO} (id ${EXISTING//$'\n'/, }); nothing is uploaded or overwritten." >&2
+  echo "Delete that release on GitHub or use a new tag, then run the script again." >&2
+  exit 1
+fi
+
+gh release create "${TAG}" \
+  --repo "${REPO}" \
+  --title "${RELEASE_TITLE}" \
+  --notes "Automated release assets upload." \
+  --latest
 
 gh release upload "${TAG}" \
   "${ASSETS_TO_UPLOAD[@]}" \
-  --repo "${REPO}" \
-  --clobber
+  --repo "${REPO}"
 
 echo "Uploaded assets to ${REPO} release ${TAG}:"
 for asset in "${ASSETS_TO_UPLOAD[@]}"; do

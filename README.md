@@ -77,7 +77,8 @@ Scripts are provided in `scripts/`:
 - Upload release assets from manifest:
   - `./scripts/upload-github-release-assets.sh <owner/repo> <tag>`
 
-The upload script publishes only module metadata and module ZIPs from `dist/modules/`.
+The upload script publishes only module metadata and module ZIPs from `dist/modules/`, and only
+to a new release: a tag that already has a release or draft stops it.
 
 After `custom_update` 0.9.0, pushing a `<module>-vX.Y.Z` tag on the default branch runs
 `.github/workflows/module-release.yml`, which tests, builds, verifies and publishes the release.
