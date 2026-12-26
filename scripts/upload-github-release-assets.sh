@@ -13,6 +13,9 @@ Example:
   ./scripts/upload-github-release-assets.sh antwal/perfex-crm-updates custom_update-vX.Y.Z
 
 The tag must not have a release or draft yet: nothing already published is overwritten.
+The release is created as a draft, the assets are uploaded to it and it is published as the latest
+release only when every upload succeeded; a failed upload leaves the draft on GitHub for inspection
+(publish or delete it by hand before running the script again).
 The release is titled "<module> X.Y.Z" for a <module>-vX.Y.Z tag, otherwise with the tag itself.
 USAGE
 }
@@ -96,17 +99,39 @@ if [[ -n "${EXISTING}" ]]; then
   exit 1
 fi
 
-gh release create "${TAG}" \
-  --repo "${REPO}" \
-  --title "${RELEASE_TITLE}" \
-  --notes "Automated release assets upload." \
-  --latest
+# Draft first, publish last, like scripts/publish-module-release.sh: a failed upload leaves the
+# draft for inspection and the next run stops on the existing-release check above.
+RELEASE_ID=""
+on_error() {
+  if [[ -n "${RELEASE_ID}" ]]; then
+    echo "Draft release ${RELEASE_ID} for ${TAG} is left in place for inspection; publish or delete it by hand before running the script again." >&2
+  fi
+}
+trap on_error ERR
 
-gh release upload "${TAG}" \
-  "${ASSETS_TO_UPLOAD[@]}" \
-  --repo "${REPO}"
+RELEASE_ID="$(gh api -X POST "repos/${REPO}/releases" \
+  -f tag_name="${TAG}" \
+  -f name="${RELEASE_TITLE}" \
+  -f body="Automated release assets upload." \
+  -F draft=true \
+  -F prerelease=false \
+  --jq .id)"
+if [[ ! "${RELEASE_ID}" =~ ^[0-9]+$ ]]; then
+  echo "Unexpected release id '${RELEASE_ID}'." >&2
+  exit 1
+fi
+echo "Draft release ${RELEASE_ID} created for ${TAG}."
 
-echo "Uploaded assets to ${REPO} release ${TAG}:"
+for asset_path in "${ASSETS_TO_UPLOAD[@]}"; do
+  asset_name="$(basename "${asset_path}")"
+  gh api -X POST "https://uploads.github.com/repos/${REPO}/releases/${RELEASE_ID}/assets?name=${asset_name}" \
+    -H "Content-Type: application/octet-stream" \
+    --input "${asset_path}" --jq .name >/dev/null
+  echo "Uploaded ${asset_name}"
+done
+
+RELEASE_URL="$(gh api -X PATCH "repos/${REPO}/releases/${RELEASE_ID}" -F draft=false -f make_latest=true --jq .html_url)"
+echo "Published ${REPO} release ${TAG} (${RELEASE_URL}) with:"
 for asset in "${ASSETS_TO_UPLOAD[@]}"; do
   echo "- ${asset}"
 done
